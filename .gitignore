@@ -1,0 +1,9 @@
+# Local agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Local notes. The `.local.` infix means the file is never committed.
+*.local.md
+
+# Local-only docs. Everything else under docs/ is committed.
+docs/local/
