@@ -1,0 +1,352 @@
+# rekey design
+
+## Summary
+
+rekey makes a Mac keyboard on Windows behave like it does on macOS. It's for one
+setup above all: a Mac keyboard on a KVM switch shared between a MacBook and a
+Windows PC, where switching machines shouldn't change what your hands do.
+Wherever macOS and Windows disagree, macOS wins.
+
+It replaces two tools:
+
+1. PowerToys Keyboard Manager, for the Cmd and Option shortcuts. A PowerToys
+   release can change or drop these remaps.
+2. A compiled AutoHotkey script that turns CapsLock into the language switch.
+   Easy Anti-Cheat kicks players for running AutoHotkey.
+
+rekey is one small Rust program with a tray icon. A settings window opens on
+demand and exits when closed.
+
+## Goals
+
+1. Mac shortcuts work on Windows with the same keys: Cmd+C, Cmd+Q, Cmd+Tab,
+   Cmd+arrows, Option+arrows, and the rest of the tables below.
+2. Windows' own Win+key shortcuts stay reachable through one consistent chord:
+   Ctrl+Cmd+key.
+3. CapsLock switches the input language, and Ctrl+CapsLock toggles CapsLock.
+4. Left Option types the Birman typography characters, as on the Mac.
+5. Games keep working, and the anti-cheat software doesn't kick the player.
+6. The program that's always running stays small: a few MB of memory and no
+   background work beyond the keyboard hook.
+
+## Non-goals
+
+1. A general-purpose remapper. rekey ships one opinionated set. Each group of
+   shortcuts can be switched off, but there's no editor for arbitrary remaps.
+2. Natural scrolling. Windows 11 has it built in: Settings, Bluetooth & devices,
+   Mouse, Scrolling direction.
+3. Remaps inside elevated (administrator) windows in the first version. See
+   [Limits](#limits).
+4. macOS or Linux. rekey is Windows-only.
+
+## Anti-goals
+
+1. A kernel driver or anything that installs below Windows' input stack.
+   Anti-cheat software flags input drivers such as Interception.
+2. A program that logs keystrokes. rekey never writes a key it sees to disk
+   unless a developer turns on tracing for a debugging session.
+3. A resident browser engine. The settings window's WebView2 processes exist
+   only while the window is open.
+
+## Keys
+
+The keyboard is a Mac keyboard. On Windows, Cmd arrives as the Windows key and
+Option as Alt. "Cmd" below means either Windows key and "Option" means left Alt.
+Right Alt is never touched, because the Birman layouts use it as AltGr.
+
+### Rules
+
+1. **Cmd is Cmd.** Both Windows keys act as Mac Cmd.
+2. **Cmd + anything is Ctrl + the same thing**, unless a table below says
+   otherwise. Shift rides along, so Cmd+Shift+T is Ctrl+Shift+T.
+3. **Ctrl + Cmd + key is the Windows key + key**, for every key the tables don't
+   claim. Ctrl+Cmd+R opens Run, Ctrl+Cmd+V opens clipboard history, and
+   Ctrl+Cmd+arrows snap windows.
+4. **Tapping Cmd alone does nothing**, as on a Mac. Windows never sees the
+   Windows key, so the Start menu never opens by accident. Cmd+Space opens
+   search.
+5. **Ctrl and Shift stay as they are.** Physical Ctrl+C still interrupts a
+   terminal.
+6. **Both Option keys type typography.** Left Option + a character key acts as
+   right Alt + that key, so the Birman layouts' typography layer works from
+   either side. Option + a key from the Option table keeps its Mac meaning.
+   Option + any other key, such as Tab or a function key, stays Alt.
+7. **CapsLock switches the input language.** Ctrl+CapsLock toggles CapsLock.
+   CapsLock never turns on by itself.
+
+### Cmd shortcuts that differ from Ctrl
+
+| Mac shortcut               | What it does on a Mac         | rekey sends                   |
+| -------------------------- | ----------------------------- | ----------------------------- |
+| Cmd+Q                      | Quit the app                  | Alt+F4                        |
+| Cmd+Tab, Cmd+Shift+Tab     | App switcher                  | Alt+Tab, held while Cmd is    |
+| Cmd+`                      | Next window of the same app   | rekey activates it            |
+| Cmd+H, Cmd+M               | Hide, minimize                | Minimize the window           |
+| Cmd+Space                  | Spotlight                     | Win+S                         |
+| Cmd+Left, Cmd+Right        | Line start, line end          | Home, End                     |
+| Cmd+Up, Cmd+Down           | Document start, end           | Ctrl+Home, Ctrl+End           |
+| Cmd+Backspace              | Delete to line start          | Shift+Home, then Backspace    |
+| Cmd+Delete                 | Delete to line end            | Shift+End, then Delete        |
+| Cmd+[, Cmd+]               | Back, forward                 | Alt+Left, Alt+Right           |
+| Cmd+Shift+[, Cmd+Shift+]   | Previous tab, next tab        | Ctrl+Shift+Tab, Ctrl+Tab      |
+| Cmd+Option+I, Cmd+Option+J | Browser dev tools, console    | Ctrl+Shift+I, Ctrl+Shift+J    |
+| Cmd+Option+Esc             | Force quit                    | Ctrl+Shift+Esc (Task Manager) |
+| Cmd+Shift+3                | Screenshot of the screen      | Win+PrtScn                    |
+| Cmd+Shift+4, Cmd+Shift+5   | Screenshot of an area         | Win+Shift+S                   |
+| Ctrl+Cmd+Q                 | Lock screen                   | Locks the PC                  |
+| Ctrl+Cmd+F                 | Full screen                   | F11                           |
+| Ctrl+Cmd+Space             | Emoji picker                  | Win+.                         |
+| Cmd+click                  | Open in new tab, multi-select | Ctrl+click                    |
+
+Shift extends the selection on the arrow rows: Cmd+Shift+Left sends Shift+Home.
+Cmd+Option + a key without a row sends Ctrl+Alt + that key.
+
+### Option shortcuts
+
+| Mac shortcut                    | rekey sends                 |
+| ------------------------------- | --------------------------- |
+| Option+Left, Option+Right       | Ctrl+Left, Ctrl+Right       |
+| Option+Shift+arrows             | Ctrl+Shift+the same arrow   |
+| Option+Backspace, Option+Delete | Ctrl+Backspace, Ctrl+Delete |
+
+Plain Option+Up and Option+Down stay Alt+Up and Alt+Down, which is already "move
+line" in VS Code on both systems.
+
+### Per-app shortcuts
+
+| App              | Mac shortcut  | rekey sends                | Why                                 |
+| ---------------- | ------------- | -------------------------- | ----------------------------------- |
+| Explorer         | Cmd+Up        | Alt+Up                     | Parent folder, as in Finder         |
+| Explorer         | Cmd+Down      | Enter                      | Open, as in Finder                  |
+| Explorer         | Cmd+Backspace | Delete                     | Move to Recycle Bin, as in Finder   |
+| Explorer         | Cmd+I         | Alt+Enter                  | Properties, as Get Info in Finder   |
+| Windows Terminal | Cmd+C, Cmd+V  | Ctrl+Shift+C, Ctrl+Shift+V | Cmd+C never kills a running command |
+
+### Groups
+
+Each group can be switched off in settings. All are on by default.
+
+| Group             | What it covers                                                 |
+| ----------------- | -------------------------------------------------------------- |
+| `cmd_as_ctrl`     | Rule 2, and Cmd+click                                          |
+| `text_navigation` | Cmd and Option with arrows, Backspace, and Delete              |
+| `apps_windows`    | Cmd+Q, Cmd+Tab, Cmd+\`, Cmd+H, Cmd+M, Cmd+Space, Cmd+[ and ]   |
+| `system`          | Screenshots, lock, full screen, emoji, Task Manager, dev tools |
+| `win_key_chord`   | Rule 3                                                         |
+| `typography`      | Rule 6                                                         |
+| `language_switch` | Rule 7                                                         |
+| `finder_keys`     | The Explorer rows of the per-app table                         |
+| `terminal_copy`   | The Windows Terminal row of the per-app table                  |
+
+With every group off, Cmd still never reaches Windows alone; it just does
+nothing. Pausing rekey is the way to get the plain Windows key back.
+
+## Games
+
+Easy Anti-Cheat leaves PowerToys alone, and PowerToys uses the same technique
+rekey does: a low-level keyboard hook plus synthetic key presses. Every kick
+report found names AutoHotkey itself. rekey therefore uses the hook for
+everything, CapsLock included, and needs no registry key remap, no admin rights,
+and no restart.
+
+Games still need care, because rekey changes what Option does and holds Cmd
+back. While a game is in focus, rekey pauses its shortcuts and passes every key
+through unchanged. CapsLock keeps switching the language, so chat in both
+languages still works.
+
+rekey treats the window in focus as a game when any of these hold:
+
+1. Its program lives under a game library folder: `steamapps\common`,
+   `Epic Games`, `GOG Games`, or `XboxGames`. On by default.
+2. Its program's file name is in the `games` list in the config file.
+3. It covers its whole monitor, when "Pause in any full-screen app" is on. Off
+   by default, because a full-screen browser video would count too.
+
+The tray icon shows when rekey is paused, whether by hand or for a game.
+
+## Architecture
+
+rekey is one `rekey.exe` that runs in one of two modes.
+
+1. **The daemon** (`rekey.exe`, no arguments) installs the keyboard hook, owns
+   the tray icon, and watches the config file. It's the part that's always
+   running.
+2. **The settings window** (`rekey.exe settings`) is a separate process the
+   daemon starts from the tray. It shows a plain HTML page in WebView2 and exits
+   when the window closes, which also ends WebView2's browser processes.
+
+A second `rekey.exe` with no arguments asks the running daemon to open settings,
+then exits. A second `rekey.exe settings` brings the open window to the front.
+
+### Crates
+
+| Crate               | What it holds                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `crates/rekey-core` | The key engine and the config. Pure Rust, no Windows calls, no `unsafe`, tested on any platform. |
+| `crates/rekey`      | The Windows program: hook, injection, tray, settings window, startup.                            |
+
+### The key engine
+
+The engine is a state machine. The hook hands it each key event and the current
+context: the program in focus, whether rekey is paused, and the config. It
+answers with one decision: pass the event through, or swallow it and send a list
+of outputs instead. An output is a key press or release, or a command the
+Windows side carries out, such as "lock the PC" or "minimize the window in
+focus".
+
+The engine tracks two sets of modifiers: the ones physically held, and the ones
+Windows currently believes are held. To send Ctrl+C for Cmd+C, it moves Windows'
+modifiers to the set the target needs (here, adding Ctrl), then presses the key.
+Injected modifiers stay down while Cmd is held, so Cmd+C then Cmd+V in one hold
+works, and Cmd+Tab keeps the app switcher open. When Cmd comes up, Windows'
+modifiers go back to what's physically held.
+
+1. **Cmd is held back.** A Cmd press is swallowed and never reaches Windows.
+   That stops the Start menu and Windows' own Win+key shortcuts, including
+   Win+L, which a hook can't block once Windows sees the Windows key.
+2. **Option goes through at once**, so games and apps that watch Alt being held
+   still see it. When Option combines with a mapped key, the engine releases Alt
+   and presses what the target needs. Before it releases Alt or the Windows key,
+   it presses an unassigned key code (0xE8), so Windows doesn't treat the
+   release as a tap that opens the menu bar or the Start menu.
+3. **Ctrl and Shift go through at once** and are only adjusted when a target
+   needs them gone.
+4. **Every key rekey sends carries a marker**, a fixed value in the event's
+   extra information. The hook passes marked events straight through, so rekey
+   never remaps its own output.
+
+### Windows side
+
+1. **The hook** runs on its own thread with its own message loop, and does no
+   slow work inside the callback. Windows silently removes a low-level hook that
+   takes too long.
+2. **The program in focus** is looked up when focus changes, through a
+   `SetWinEventHook` focus event, and cached. The hook only reads the cache.
+3. **Cmd+click** installs a low-level mouse hook only while Cmd is held, so
+   rekey adds nothing to mouse input the rest of the time, which matters for
+   high-polling gaming mice.
+4. **The language switch** sends the chord set in Windows' "Input language hot
+   keys" (`HKCU\Keyboard Layout\Toggle`): Ctrl+Shift or Left Alt+Shift. When no
+   hot key is set, it asks the window in focus to switch with
+   `WM_INPUTLANGCHANGEREQUEST`.
+5. **Locking** calls `LockWorkStation`, and minimizing posts `SC_MINIMIZE` to
+   the window in focus.
+6. **After the screen unlocks**, the engine resets its state and releases any
+   modifier it injected, so no key sticks after the secure desktop.
+
+### Config
+
+The config is a TOML file at `%APPDATA%\rekey\config.toml`. The daemon creates
+it with the defaults on first run and rereads it when the file changes; it
+checks the file's modified time every 2 seconds. The settings window edits the
+same file, so a change made there applies within 2 seconds, and so does a change
+made by hand.
+
+```toml
+# rekey config. The settings window edits this file too.
+
+[groups]
+cmd_as_ctrl = true
+text_navigation = true
+apps_windows = true
+system = true
+win_key_chord = true
+typography = true
+language_switch = true
+finder_keys = true
+terminal_copy = true
+
+[games]
+pause_in_game_libraries = true
+pause_in_full_screen = false
+# Program file names that pause rekey's shortcuts, such as "cs2.exe".
+programs = []
+```
+
+Starting with Windows isn't in the config. It's the `rekey` value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, which the settings window
+and tray menu switch on and off.
+
+### Tray
+
+The tray icon is drawn at runtime: a Cmd symbol, dimmed while paused. Clicking
+it opens settings. Its menu holds:
+
+1. Pause (checked while paused by hand)
+2. Settings
+3. Open config file
+4. Start with Windows (checked when on)
+5. Quit
+
+The menu is Windows' own popup menu, so it matches the system theme.
+
+### Settings window
+
+The settings window is one HTML page compiled into `rekey.exe`. It follows the
+Windows 11 look and the system's light or dark mode. It shows:
+
+1. A header with rekey's state (running, paused, or paused for a game).
+2. General switches: start with Windows, pause in game libraries, pause in any
+   full-screen app.
+3. One switch per group, each with the shortcuts it covers.
+4. The games list, with add and remove.
+5. A button to open the config file.
+
+The page talks to Rust through requests to `https://rekey.invalid/api/...`,
+which the host answers from memory through WebView2's resource-request event.
+The page itself is served the same way, so it has one origin and makes no
+network requests. WebView2 keeps its profile in `%LOCALAPPDATA%\rekey\WebView2`.
+
+Measured with a throwaway build on 2026-12-19: the window was ready 249 ms after
+launch, used about 155 MB of private memory across seven processes while open,
+and left no process behind after closing.
+
+### Logs
+
+The daemon writes start, stop, config reloads, and errors to
+`%LOCALAPPDATA%\rekey\rekey.log`, and keeps one previous file. Key events are
+never logged, except with the environment variable `REKEY_TRACE=1`, which is for
+debugging only.
+
+## Limits
+
+1. **Elevated windows.** Windows blocks a normal program from sending keys to an
+   elevated one. When the window in focus belongs to an elevated program, rekey
+   passes every key through unchanged instead of swallowing keys it can't
+   replace. Running rekey elevated is left for a later version.
+2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
+   don't run hooks. Mac shortcuts don't work there.
+3. **Hook removal.** Windows drops a low-level hook whose callback takes too
+   long. rekey keeps the callback short and does all slow work on other threads.
+
+## Approaches
+
+1. **Stack.** Rust, chosen by the user. The always-running part calls Windows
+   directly through Microsoft's `windows-sys` crate.
+2. **Settings toolkit.** Three were weighed: WebView2 directly (as PecoFence
+   does), Slint, and Tauri. Tauri was dropped because it keeps a browser engine
+   around and brings a JavaScript toolchain. Slint was dropped over its license:
+   the free options are GPLv3 or a royalty-free license that needs an
+   attribution badge. WebView2 directly won: the smallest exe (the engine ships
+   with Windows), memory spent only while the window is open, and no license
+   strings. rekey learns from PecoFence's approach but doesn't share its code.
+3. **CapsLock without the hook.** Windows' `Scancode Map` could turn CapsLock
+   into F13 below every program, with no process running. It needs admin rights
+   and a restart, and Easy Anti-Cheat's tolerance of PowerToys made it
+   unnecessary.
+
+## Calls made for the first version
+
+The user asked for the first version to be built and verified without them.
+These calls are the builder's, open to change:
+
+1. Option + a key outside the Option table and outside the character keys stays
+   Alt, so Option+Tab and Option+F4 keep their Windows meaning.
+2. Cmd+Option + a key without a row sends Ctrl+Alt + that key.
+3. Game pausing uses game library folders and a list, with full-screen detection
+   off by default.
+4. CapsLock keeps switching the language while a game pauses the shortcuts.
+5. The config is checked every 2 seconds rather than watched, which also picks
+   up edits made by hand.
+6. The first version doesn't run elevated, and passes keys through in elevated
+   windows.
