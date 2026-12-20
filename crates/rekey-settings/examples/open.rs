@@ -20,7 +20,7 @@ fn main() {
         ["admin-task", on @ ("on" | "off"), instance] => {
             autostart::set_admin_task_for(instance, *on == "on").map_err(|e| e.to_string())
         }
-        [] => rekey_settings::run(),
+        [] => rekey_settings::run().map_err(|e| e.to_string()),
         _ => Err("usage: open [admin-task on|off [instance]]".to_owned()),
     };
     if let Err(error) = result {

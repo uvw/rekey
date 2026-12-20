@@ -42,7 +42,7 @@ use windows_webview::{
 
 use crate::api::{Api, ORIGIN};
 use crate::desktop::{self, Desktop};
-use crate::wide;
+use crate::{RunError, wide};
 
 /// The window's size and smallest size, in pixels at 100% scale.
 const SIZE: (i32, i32) = (760, 720);
@@ -70,10 +70,11 @@ thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
 }
 
-pub fn run() -> Result<(), String> {
+pub fn run() -> Result<(), RunError> {
     let instance = ipc::instance();
     let class = wide(&ipc::settings_class(&instance));
-    let Some(_lock) = Lock::acquire(&ipc::settings_mutex(&instance))? else {
+    let Some(_lock) = Lock::acquire(&ipc::settings_mutex(&instance)).map_err(RunError::Other)?
+    else {
         focus_existing(&class);
         return Ok(());
     };
@@ -85,7 +86,7 @@ pub fn run() -> Result<(), String> {
     } else {
         format!("Rekey settings ({instance})")
     };
-    let hwnd = create_window(&class, &title)?;
+    let hwnd = create_window(&class, &title).map_err(RunError::Other)?;
     let environment = match open_page(hwnd, instance) {
         Ok(environment) => environment,
         // The user closed the window while WebView2 was starting.
@@ -331,7 +332,7 @@ fn webview_folder(instance: &str) -> PathBuf {
     folder.with_file_name(format!("WebView2.{name}"))
 }
 
-fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
+fn open_page(hwnd: HWND, instance: String) -> Result<Environment, RunError> {
     let devtools = std::env::var(DEVTOOLS_VAR).is_ok_and(|value| value == "1");
     if !devtools {
         // SAFETY: the settings process runs this before WebView2 starts any thread, and
@@ -342,7 +343,8 @@ fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
         .user_data_folder(webview_folder(&instance).display().to_string())
         .additional_browser_arguments(BROWSER_ARGS)
         .scrollbar_style(ScrollBarStyle::FluentOverlay);
-    let environment = error(Environment::with_options(&options))?;
+    let environment = Environment::with_options(&options)
+        .map_err(|e| RunError::WebView2Unavailable(format!("WebView2: {e}")))?;
     let controller_options =
         ControllerOptions::new().default_background_color(webview_color(background()));
     // SAFETY: the window outlives the controller, which WM_DESTROY closes.
@@ -420,8 +422,8 @@ fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
     Ok(environment)
 }
 
-fn error<T>(result: windows_webview::Result<T>) -> Result<T, String> {
-    result.map_err(|e| format!("WebView2: {e}"))
+fn error<T>(result: windows_webview::Result<T>) -> Result<T, RunError> {
+    result.map_err(|e| RunError::Other(format!("WebView2: {e}")))
 }
 
 fn resize(controller: &Controller, hwnd: HWND) {

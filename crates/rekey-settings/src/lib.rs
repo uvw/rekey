@@ -7,13 +7,34 @@ mod host;
 mod registry;
 mod store;
 
+use std::fmt;
+
+/// Why the settings window couldn't open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunError {
+    /// The `WebView2` runtime is missing or won't start.
+    WebView2Unavailable(String),
+    Other(String),
+}
+
+impl fmt::Display for RunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WebView2Unavailable(message) | Self::Other(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for RunError {}
+
 /// Opens the settings window and returns when it closes. When the window is already open,
 /// brings it to the front and returns at once.
 ///
 /// # Errors
 ///
-/// When `WebView2` or the window can't start, with a message to show the user.
-pub fn run() -> Result<(), String> {
+/// [`RunError::WebView2Unavailable`] when the `WebView2` environment can't be created, and
+/// [`RunError::Other`] for anything else, each with a message to show the user.
+pub fn run() -> Result<(), RunError> {
     host::run()
 }
 
