@@ -18,6 +18,7 @@ pub const ORIGIN: &str = "https://rekey.invalid";
 const PAGE: &str = include_str!("page/page.html");
 const STYLE: &str = include_str!("page/page.css");
 const SCRIPT: &str = include_str!("page/page.js");
+const ICON: &str = include_str!("../../../assets/icon/icon.svg");
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
                    img-src 'self' data:; base-uri 'none'; form-action 'none'; \
@@ -129,6 +130,7 @@ enum Route {
     Page,
     Style,
     Script,
+    Icon,
     State,
     Set { key: String, on: bool },
     AddGame(String),
@@ -192,6 +194,7 @@ impl<S: System> Api<S> {
                     SCRIPT.into(),
                 ));
             }
+            Route::Icon => return Ok(Response::new(200, "image/svg+xml", ICON.into())),
             Route::State => {}
             Route::Set { key, on } => {
                 store::edit(&self.config, |config| set_flag(config, &key, on))?;
@@ -349,6 +352,7 @@ fn route(method: &str, uri: &str) -> Result<Route, Error> {
         "" | "/" => Route::Page,
         "/page.css" => Route::Style,
         "/page.js" => Route::Script,
+        "/icon.svg" => Route::Icon,
         "/api/state" => Route::State,
         "/api/set" => Route::Set {
             key: param(&query, "key")?.to_owned(),
@@ -366,7 +370,7 @@ fn route(method: &str, uri: &str) -> Result<Route, Error> {
     };
     let reads = matches!(
         route,
-        Route::Page | Route::Style | Route::Script | Route::State
+        Route::Page | Route::Style | Route::Script | Route::Icon | Route::State
     );
     let expected = if reads { "GET" } else { "POST" };
     if method.eq_ignore_ascii_case(expected) {
@@ -665,6 +669,7 @@ mod tests {
         assert_eq!(route("GET", &url("/")), Ok(Route::Page));
         assert_eq!(route("GET", ORIGIN), Ok(Route::Page));
         assert_eq!(route("GET", &url("/page.js")), Ok(Route::Script));
+        assert_eq!(route("GET", &url("/icon.svg")), Ok(Route::Icon));
         assert_eq!(route("GET", &url("/api/state?x=1#top")), Ok(Route::State));
         assert_eq!(
             route("POST", &url("/api/set?key=typography&on=false")),

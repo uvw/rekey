@@ -32,7 +32,6 @@
   --caution-bg: #fff4ce;
   --caution-icon: #9d5d00;
   --neutral: #8a8a8a;
-  --shadow: 0 1.6px 3.6px rgb(0 0 0 / 0.08);
 
   --font:
     "Key Symbols", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -75,7 +74,6 @@
     --caution-bg: #433519;
     --caution-icon: #fce100;
     --neutral: #9d9d9d;
-    --shadow: 0 1.6px 3.6px rgb(0 0 0 / 0.26);
   }
 }
 
@@ -179,16 +177,8 @@ h2 {
 
 .hero-icon {
   flex: none;
-  display: grid;
-  place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 32px;
-  line-height: 1;
-  box-shadow: var(--shadow);
 }
 
 .hero-text {
