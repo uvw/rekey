@@ -10,6 +10,7 @@ mod notation;
 mod png;
 mod replay;
 mod run;
+mod toggle;
 mod win;
 
 use cases::{CASES, Resolved};
@@ -24,24 +25,28 @@ pub const PROGRAM: &str = "rekey-e2e.exe";
 
 const USAGE: &str = "\
 usage: rekey-e2e [--list] [--case <name>] [--skip <name>]... [--inject <steps>]
-                 [--shot <file>] [--no-build] [--trace]
+                 [--shot <file>] [--alt-shift] [--no-build] [--trace]
 
   --list          list the cases and exit
   --case NAME     run one case
   --skip NAME     leave a case out; repeat for more
   --shot FILE     where to save the settings window's screenshot, a PNG
+  --alt-shift     set Windows' language hot key to left Alt+Shift for this run, check
+                  CapsLock really switches the language, then restore both
   --inject STEPS  play steps such as \"+LWin +C -C -LWin\" and show what comes out
   --no-build      use the rekey.exe already built beside this program
   --trace         print every event the hooks saw, and start rekey with REKEY_TRACE=1,
                   which logs every key event";
 
 #[derive(Debug, Default)]
+#[allow(clippy::struct_excessive_bools)]
 struct Options {
     list: bool,
     case: Option<String>,
     inject: Option<String>,
     skip: Vec<String>,
     shot: Option<PathBuf>,
+    alt_shift: bool,
     build: bool,
     trace: bool,
 }
@@ -57,6 +62,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String>
             "--list" => options.list = true,
             "--case" => options.case = Some(args.next().ok_or("--case needs a case name")?),
             "--shot" => options.shot = Some(args.next().ok_or("--shot needs a file path")?.into()),
+            "--alt-shift" => options.alt_shift = true,
             "--skip" => options
                 .skip
                 .push(args.next().ok_or("--skip needs a case name")?),
@@ -95,6 +101,9 @@ fn build_rekey() -> Result<(), String> {
 
 /// Whether the run opens the settings window: on a full run, or when asked for by name.
 fn opens_settings(options: &Options) -> bool {
+    if options.alt_shift {
+        return false;
+    }
     let named = options.case.as_deref() == Some(run::SETTINGS_STEP);
     let skipped = options.skip.iter().any(|name| name == run::SETTINGS_STEP);
     options.inject.is_none() && (named || (options.case.is_none() && !skipped))
@@ -225,11 +234,28 @@ fn live(options: &Options) -> Result<bool, String> {
     if win::is_elevated() {
         return Err("run this unelevated: rekey passes keys through in elevated windows".into());
     }
+    if let Some(saved) = toggle::restore_leftover()? {
+        println!("restored the language hot key a stopped --alt-shift run left: {saved:?}");
+    }
+    let alt_shift = if options.alt_shift {
+        if win::layout_count() < 2 {
+            return Err("--alt-shift needs at least two input languages to switch between".into());
+        }
+        let guard = toggle::AltShift::set()?;
+        println!(
+            "set the language hot key to left Alt+Shift until the run ends; it was {:?}",
+            guard.saved()
+        );
+        Some(guard)
+    } else {
+        None
+    };
     let lang = LangHotkey::parse(
         win::toggle_value("Language Hotkey").as_deref(),
         win::toggle_value("Hotkey").as_deref(),
     );
     let cases = match &options.inject {
+        _ if options.alt_shift => select(lang, Some("capslock"), &[])?,
         Some(steps) => vec![Resolved {
             name: "inject",
             phase: cases::Phase::Defaults,
@@ -270,6 +296,7 @@ fn live(options: &Options) -> Result<bool, String> {
         lang,
         trace: options.trace,
         settings_shot: settings_shot.clone(),
+        language_switch: alt_shift.is_some(),
     };
     let (outcomes, stop) = run::run(&plan);
     let passed = report(&outcomes, stop.as_ref(), total, options.trace);
@@ -340,6 +367,7 @@ mod tests {
             &args(&["--skip", "settings-window"]).unwrap()
         ));
         assert!(!opens_settings(&args(&["--inject", "+C -C"]).unwrap()));
+        assert!(!opens_settings(&args(&["--alt-shift"]).unwrap()));
     }
 
     #[test]

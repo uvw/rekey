@@ -20,7 +20,8 @@ use std::sync::{Mutex, OnceLock, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT,
+    POINT, RECT, WPARAM,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
@@ -36,7 +37,9 @@ use windows_sys::Win32::System::JobObjects::{
     SetInformationJobObject,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+use windows_sys::Win32::System::Registry::{
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+};
 use windows_sys::Win32::System::StationsAndDesktops::{
     CloseDesktop, DESKTOP_READOBJECTS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME,
 };
@@ -45,20 +48,20 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
-    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEINPUT, MapVirtualKeyW, SendInput,
+    GetAsyncKeyState, GetKeyboardLayout, GetKeyboardLayoutList, INPUT, INPUT_0, INPUT_KEYBOARD,
+    INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT, MapVirtualKeyW, SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
     GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, KBDLLHOOKSTRUCT, LLKHF_UP, MSG,
     PostMessageW, PostThreadMessageW, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
-    SW_SHOWNORMAL, SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowsHookExW,
-    ShowWindow, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION,
-    WS_EX_TOPMOST, WS_VISIBLE,
+    SPI_SETLANGTOGGLE, SW_SHOWNORMAL, SendMessageTimeoutW, SetCursorPos, SetForegroundWindow,
+    SetWindowsHookExW, ShowWindow, SystemParametersInfoW, TranslateMessage, UnhookWindowsHookEx,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN,
+    WM_XBUTTONUP, WNDCLASSW, WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
 };
 
 /// Tags the key taps that win the foreground. The harness's hook lets them through unrecorded.
@@ -66,6 +69,7 @@ const FOCUS_TAG: usize = 0xE2E0_0002;
 
 static RECORDS: Mutex<Vec<Raw>> = Mutex::new(Vec::new());
 static STOP: AtomicBool = AtomicBool::new(false);
+static PASS_SENT: AtomicBool = AtomicBool::new(false);
 static EPOCH: OnceLock<Instant> = OnceLock::new();
 /// When a stop was asked for, in milliseconds since [`EPOCH`], or 0.
 static STOP_AT: AtomicU64 = AtomicU64::new(0);
@@ -163,7 +167,16 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         request_stop();
     }
     record(raw);
+    if raw.extra == crate::check::REKEY_MARKER && PASS_SENT.load(Ordering::Relaxed) {
+        // SAFETY: passes the hook's own arguments on unchanged.
+        return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
+    }
     1
+}
+
+/// Lets the keys rekey sends reach Windows, for checking that its language switch works.
+pub fn pass_sent_keys(on: bool) {
+    PASS_SENT.store(on, Ordering::Relaxed);
 }
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -240,6 +253,12 @@ impl Harness {
 
     pub fn window(&self) -> usize {
         self.windows[0]
+    }
+
+    /// The input language of the test windows' thread.
+    pub fn layout(&self) -> usize {
+        // SAFETY: GetKeyboardLayout takes any thread id.
+        unsafe { GetKeyboardLayout(self.thread) as usize }
     }
 
     pub fn other_window(&self) -> usize {
@@ -628,6 +647,51 @@ pub fn toggle_value(name: &str) -> Option<String> {
             .trim_end_matches('\0')
             .to_owned(),
     )
+}
+
+/// Sets or deletes a string value under `HKCU\Keyboard Layout\Toggle`.
+pub fn set_toggle_value(name: &str, value: Option<&str>) -> Result<(), String> {
+    let key = wide(r"Keyboard Layout\Toggle");
+    let wide_name = wide(name);
+    // SAFETY: the strings are null-terminated, and the data length in bytes matches `data`.
+    let status = unsafe {
+        match value {
+            Some(value) => {
+                let data = wide(value);
+                RegSetKeyValueW(
+                    HKEY_CURRENT_USER,
+                    key.as_ptr(),
+                    wide_name.as_ptr(),
+                    REG_SZ,
+                    data.as_ptr().cast(),
+                    u32::try_from(data.len() * 2).unwrap_or_default(),
+                )
+            }
+            None => match RegDeleteKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), wide_name.as_ptr()) {
+                ERROR_FILE_NOT_FOUND => ERROR_SUCCESS,
+                status => status,
+            },
+        }
+    };
+    if status == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(format!(
+            "couldn't write the `{name}` value (error {status})"
+        ))
+    }
+}
+
+/// Makes Windows read the input language hot key from the registry again.
+pub fn reload_lang_toggle() {
+    // SAFETY: this action takes no parameters.
+    unsafe { SystemParametersInfoW(SPI_SETLANGTOGGLE, 0, null_mut(), 0) };
+}
+
+/// How many input languages and layouts the person has.
+pub fn layout_count() -> usize {
+    // SAFETY: a zero-length call only counts.
+    usize::try_from(unsafe { GetKeyboardLayoutList(0, null_mut()) }).unwrap_or_default()
 }
 
 /// A job that kills the processes in it when the harness exits, even if it crashes.

@@ -163,10 +163,15 @@ pub struct Plan<'a> {
     pub trace: bool,
     /// Where to save a screenshot of the settings window, when the run opens it.
     pub settings_shot: Option<PathBuf>,
+    /// Whether to let rekey's language switch reach Windows and check the language changes.
+    pub language_switch: bool,
 }
 
 /// The name the settings window step reports under.
 pub const SETTINGS_STEP: &str = "settings-window";
+pub const LANGUAGE_STEP: &str = "language-changes";
+/// How long a language switch may take to show in the test window's thread.
+const LANGUAGE_WAIT: Duration = Duration::from_secs(1);
 
 pub fn run(plan: &Plan) -> (Vec<Outcome>, Option<Stop>) {
     let mut outcomes = Vec::new();
@@ -241,10 +246,85 @@ fn play(plan: &Plan, outcomes: &mut Vec<Outcome>) -> Result<(), Stop> {
             }
         }
     }
+    if plan.language_switch {
+        outcomes.push(check_language_switch(&mut session)?);
+    }
     if let Some(shot) = &plan.settings_shot {
         outcomes.push(check_settings(&mut session, exe, dir, shot));
     }
     Ok(())
+}
+
+/// Turns the pass-through of rekey's keys off again, however the check ends.
+struct PassSent;
+
+impl Drop for PassSent {
+    fn drop(&mut self) {
+        win::pass_sent_keys(false);
+    }
+}
+
+/// Presses `CapsLock` with rekey's output let through to Windows, and waits for the test
+/// window's input language to change. Returns the language afterwards.
+fn switch_language(session: &mut Session) -> Result<usize, Stop> {
+    let before = session.harness().layout();
+    {
+        let _pass = PassSent;
+        win::pass_sent_keys(true);
+        for down in [true, false] {
+            session
+                .press(Step {
+                    input: Input::Key(rekey_core::keys::CAPITAL),
+                    down,
+                })
+                .map_err(Stop::Failed)?;
+            settle_quiet();
+        }
+    }
+    let start = Instant::now();
+    while session.harness().layout() == before && start.elapsed() < LANGUAGE_WAIT {
+        thread::sleep(Duration::from_millis(20));
+    }
+    Ok(session.harness().layout())
+}
+
+/// Checks that `CapsLock` really changes the input language, then switches back to where the
+/// person had it, since the change applies to their whole session.
+fn check_language_switch(session: &mut Session) -> Result<Outcome, Stop> {
+    let mut problems = Vec::new();
+    if win::foreground() != session.harness().window() {
+        refocus(session)?;
+    }
+    win::clear_records();
+    let before = session.harness().layout();
+    let after = switch_language(session)?;
+    if after == before {
+        problems.push(format!(
+            "the input language stayed {before:#x} after CapsLock"
+        ));
+    }
+    let mut now = after;
+    for _ in 0..win::layout_count() {
+        if now == before {
+            break;
+        }
+        now = switch_language(session)?;
+    }
+    if now != before {
+        problems.push(format!(
+            "couldn't switch the input language back to {before:#x}; it's {now:#x}"
+        ));
+    }
+    let raw = win::records();
+    let actual = raw.iter().copied().filter_map(check::classify).collect();
+    Ok(Outcome {
+        name: LANGUAGE_STEP,
+        expected: Vec::new(),
+        actual,
+        problems,
+        raw,
+        slowest: None,
+    })
 }
 
 /// Opens the settings window as the scratch instance, screenshots it, and closes it.
