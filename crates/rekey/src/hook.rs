@@ -319,8 +319,9 @@ fn run_command(command: Command) {
     match command {
         Command::MouseHook(on) => set_mouse_hook(on),
         other => {
-            let dry_run = with_state(|state| state.dry_run).unwrap_or(true);
-            actions::run(other, dry_run);
+            let (dry_run, trace) =
+                with_state(|state| (state.dry_run, state.trace)).unwrap_or((true, false));
+            actions::run(other, dry_run, trace);
         }
     }
 }

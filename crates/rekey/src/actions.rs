@@ -16,9 +16,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_INPUTLANGCHANGEREQUEST, WM_SYSCOMMAND, WS_EX_TOOLWINDOW,
 };
 
-/// Runs a command, or only logs it when `dry_run` is set for tests.
-pub fn run(command: Command, dry_run: bool) {
-    log!("command: {command:?}");
+/// Runs a command, or only logs it when `dry_run` is set for tests. Commands reach the log
+/// only in a dry run or with tracing on, since a language switch is a key press.
+pub fn run(command: Command, dry_run: bool, trace: bool) {
+    if dry_run || trace {
+        log!("command: {command:?}");
+    }
     if dry_run {
         return;
     }

@@ -1,4 +1,4 @@
-//! The log file: start, stop, config reloads, commands, and errors. One previous file is kept.
+//! The log file: start, stop, config reloads, and errors. One previous file is kept.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
