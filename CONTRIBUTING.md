@@ -86,6 +86,11 @@ Before it starts, it replays each case through the engine and refuses any that
 could press Win+F11 or Win+G, which open the Xbox full screen experience and
 Game Bar. A step fails when its events take over 50 ms to come out of Rekey.
 
+A full run ends by opening the settings window as the same instance and saving a
+screenshot of it (`--shot <file>` picks where). `--alt-shift` sets Windows'
+language hot key to left Alt+Shift for one run, checks that CapsLock really
+changes the input language, switches it back, and restores the hot key.
+
 It needs an unlocked, interactive desktop and takes over the keyboard for about
 15 seconds, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
 hook swallows it. Run it after any change to the engine, the hook, or key
