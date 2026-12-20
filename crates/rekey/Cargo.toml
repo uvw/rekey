@@ -1,0 +1,15 @@
+[package]
+name = "rekey"
+description = "Makes a Mac keyboard behave like macOS on Windows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rekey-core.workspace = true
+rekey-settings = { path = "../rekey-settings" }
+[lints]
+workspace = true
