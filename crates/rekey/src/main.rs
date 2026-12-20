@@ -44,7 +44,14 @@ fn main() {
                 Ok(()) => 0,
                 Err(error) => {
                     log!("error: settings window: {error}");
-                    win::show_error(WEBVIEW2_MISSING);
+                    match error {
+                        rekey_settings::RunError::WebView2Unavailable(_) => {
+                            win::show_error(WEBVIEW2_MISSING);
+                        }
+                        rekey_settings::RunError::Other(_) => {
+                            win::show_error(&format!("Rekey settings couldn't open: {error}"));
+                        }
+                    }
                     1
                 }
             }
