@@ -418,11 +418,13 @@ fn program_name(input: &str) -> Result<String, String> {
     if name.is_empty() {
         return Err("Type a program file name, such as cs2.exe.".to_owned());
     }
-    if name
-        .chars()
-        .any(|c| "<>:\"|?*".contains(c) || c.is_control())
-        || name.len() > 255
-    {
+    // Control and direction-override characters could make the list show a different name
+    // from the one stored, so the message doesn't repeat the name.
+    if name.chars().any(|c| c.is_control() || is_bidi_control(c)) {
+        return Err("That isn't a valid file name.".to_owned());
+    }
+    // Windows drops trailing dots from file names, so `cs2.exe.` never matches a program.
+    if name.chars().any(|c| "<>:\"|?*".contains(c)) || name.ends_with('.') || name.len() > 255 {
         return Err(format!("{name} isn't a valid file name."));
     }
     if name.contains('.') {
@@ -430,6 +432,10 @@ fn program_name(input: &str) -> Result<String, String> {
     } else {
         Ok(format!("{name}.exe"))
     }
+}
+
+fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 fn add_game(config: &mut Config, input: &str) -> Result<(), String> {
@@ -594,6 +600,21 @@ mod tests {
         assert!(program_name("  ").is_err());
         assert!(program_name("a|b.exe").is_err());
         assert!(program_name(r"C:\Games\").is_err());
+        for bad in [
+            ".",
+            "..",
+            "a/..",
+            "cs2.exe.",
+            "x\u{202e}exe.gpj",
+            "a\u{2066}b.exe",
+            "a\u{7}.exe",
+        ] {
+            assert!(program_name(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(
+            program_name("x\u{202e}exe.gpj").unwrap_err(),
+            "That isn't a valid file name."
+        );
     }
 
     #[test]
