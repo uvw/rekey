@@ -1,6 +1,6 @@
 # Third-party notices
 
-The rekey release ZIP ships these files from other projects beside `rekey.exe`.
+The Rekey release ZIP ships these files from other projects beside `rekey.exe`.
 
 ## WebView2Loader.dll
 

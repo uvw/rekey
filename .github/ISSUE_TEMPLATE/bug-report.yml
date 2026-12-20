@@ -1,12 +1,12 @@
 name: Bug report
-description: A key or shortcut did the wrong thing, or rekey misbehaved.
+description: A key or shortcut did the wrong thing, or Rekey misbehaved.
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: The keys you pressed, what rekey did, and what you expected.
+      description: The keys you pressed, what Rekey did, and what you expected.
     validations:
       required: true
   - type: input
@@ -17,7 +17,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: rekey version
+      label: Rekey version
       placeholder: 0.1.0
     validations:
       required: true

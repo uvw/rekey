@@ -1,8 +1,8 @@
-# rekey design
+# Rekey design
 
 ## Summary
 
-rekey makes a Mac keyboard on Windows behave like it does on macOS. It's for one
+Rekey makes a Mac keyboard on Windows behave like it does on macOS. It's for one
 setup above all: a Mac keyboard on a KVM switch shared between a MacBook and a
 Windows PC, where switching machines shouldn't change what your hands do.
 Wherever macOS and Windows disagree, macOS wins.
@@ -14,7 +14,7 @@ It replaces two tools:
 2. A compiled AutoHotkey script that turns CapsLock into the language switch.
    Easy Anti-Cheat kicks players for running AutoHotkey.
 
-rekey is one small Rust program with a tray icon. A settings window opens on
+Rekey is one small Rust program with a tray icon. A settings window opens on
 demand and exits when closed.
 
 ## Goals
@@ -31,19 +31,19 @@ demand and exits when closed.
 
 ## Non-goals
 
-1. A general-purpose remapper. rekey ships one opinionated set. Each group of
+1. A general-purpose remapper. Rekey ships one opinionated set. Each group of
    shortcuts can be switched off, but there's no editor for arbitrary remaps.
 2. Natural scrolling. Windows 11 has it built in: Settings, Bluetooth & devices,
    Mouse, Scrolling direction.
 3. Remaps inside elevated (administrator) windows in the first version. See
    [Limits](#limits).
-4. macOS or Linux. rekey is Windows-only.
+4. macOS or Linux. Rekey is Windows-only.
 
 ## Anti-goals
 
 1. A kernel driver or anything that installs below Windows' input stack.
    Anti-cheat software flags input drivers such as Interception.
-2. A program that logs keystrokes. rekey never writes a key it sees to disk
+2. A program that logs keystrokes. Rekey never writes a key it sees to disk
    unless a developer turns on tracing for a debugging session.
 3. A resident browser engine. The settings window's WebView2 processes exist
    only while the window is open.
@@ -76,7 +76,7 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
 
 ### Cmd shortcuts that differ from Ctrl
 
-| Mac shortcut               | What it does on a Mac         | rekey sends                   |
+| Mac shortcut               | What it does on a Mac         | Rekey sends                   |
 | -------------------------- | ----------------------------- | ----------------------------- |
 | Cmd+Q                      | Quit the app                  | Alt+F4                        |
 | Cmd+Tab, Cmd+Shift+Tab     | App switcher                  | Alt+Tab, held while Cmd is    |
@@ -103,7 +103,7 @@ Cmd+Option + a key without a row sends Ctrl+Alt + that key.
 
 ### Option shortcuts
 
-| Mac shortcut                    | rekey sends                 |
+| Mac shortcut                    | Rekey sends                 |
 | ------------------------------- | --------------------------- |
 | Option+Left, Option+Right       | Ctrl+Left, Ctrl+Right       |
 | Option+Shift+arrows             | Ctrl+Shift+the same arrow   |
@@ -114,7 +114,7 @@ line" in VS Code on both systems.
 
 ### Per-app shortcuts
 
-| App              | Mac shortcut  | rekey sends                | Why                                 |
+| App              | Mac shortcut  | Rekey sends                | Why                                 |
 | ---------------- | ------------- | -------------------------- | ----------------------------------- |
 | Explorer         | Cmd+Up        | Alt+Up                     | Parent folder, as in Finder         |
 | Explorer         | Cmd+Down      | Enter                      | Open, as in Finder                  |
@@ -139,22 +139,22 @@ Each group can be switched off in settings. All are on by default.
 | `terminal_copy`   | The Windows Terminal row of the per-app table                  |
 
 With every group off, Cmd still never reaches Windows alone; it just does
-nothing. Pausing rekey is the way to get the plain Windows key back.
+nothing. Pausing Rekey is the way to get the plain Windows key back.
 
 ## Games
 
 Easy Anti-Cheat leaves PowerToys alone, and PowerToys uses the same technique
-rekey does: a low-level keyboard hook plus synthetic key presses. Every kick
-report found names AutoHotkey itself. rekey therefore uses the hook for
+Rekey does: a low-level keyboard hook plus synthetic key presses. Every kick
+report found names AutoHotkey itself. Rekey therefore uses the hook for
 everything, CapsLock included, and needs no registry key remap, no admin rights,
 and no restart.
 
-Games still need care, because rekey changes what Option does and holds Cmd
-back. While a game is in focus, rekey pauses its shortcuts and passes every key
+Games still need care, because Rekey changes what Option does and holds Cmd
+back. While a game is in focus, Rekey pauses its shortcuts and passes every key
 through unchanged. CapsLock keeps switching the language, so chat in both
 languages still works.
 
-rekey treats the window in focus as a game when any of these hold:
+Rekey treats the window in focus as a game when any of these hold:
 
 1. Its program lives under a game library folder: `steamapps\common`,
    `Epic Games`, `GOG Games`, or `XboxGames`. On by default.
@@ -162,11 +162,11 @@ rekey treats the window in focus as a game when any of these hold:
 3. It covers its whole monitor, when "Pause in any full-screen app" is on. Off
    by default, because a full-screen browser video would count too.
 
-The tray icon shows when rekey is paused, whether by hand or for a game.
+The tray icon shows when Rekey is paused, whether by hand or for a game.
 
 ## Architecture
 
-rekey is one `rekey.exe` that runs in one of two modes.
+Rekey is one `rekey.exe` that runs in one of two modes.
 
 1. **The daemon** (`rekey.exe`, no arguments) installs the keyboard hook, owns
    the tray icon, and watches the config file. It's the part that's always
@@ -188,7 +188,7 @@ then exits. A second `rekey.exe settings` brings the open window to the front.
 ### The key engine
 
 The engine is a state machine. The hook hands it each key event and the current
-context: the program in focus, whether rekey is paused, and the config. It
+context: the program in focus, whether Rekey is paused, and the config. It
 answers with one decision: pass the event through, or swallow it and send a list
 of outputs instead. An output is a key press or release, or a command the
 Windows side carries out, such as "lock the PC" or "minimize the window in
@@ -211,8 +211,8 @@ modifiers go back to what's physically held.
    release as a tap that opens the menu bar or the Start menu.
 3. **Ctrl and Shift go through at once** and are only adjusted when a target
    needs them gone.
-4. **Every key rekey sends carries a marker**, a fixed value in the event's
-   extra information. The hook passes marked events straight through, so rekey
+4. **Every key Rekey sends carries a marker**, a fixed value in the event's
+   extra information. The hook passes marked events straight through, so Rekey
    never remaps its own output.
 
 ### Windows side
@@ -223,7 +223,7 @@ modifiers go back to what's physically held.
 2. **The program in focus** is looked up when focus changes, through a
    `SetWinEventHook` focus event, and cached. The hook only reads the cache.
 3. **Cmd+click** installs a low-level mouse hook only while Cmd is held, so
-   rekey adds nothing to mouse input the rest of the time, which matters for
+   Rekey adds nothing to mouse input the rest of the time, which matters for
    high-polling gaming mice.
 4. **The language switch** sends the chord set in Windows' "Input language hot
    keys" (`HKCU\Keyboard Layout\Toggle`): Ctrl+Shift or Left Alt+Shift. When no
@@ -285,7 +285,7 @@ The menu is Windows' own popup menu, so it matches the system theme.
 The settings window is one HTML page compiled into `rekey.exe`. It follows the
 Windows 11 look and the system's light or dark mode. It shows:
 
-1. A header with rekey's state (running, paused, or paused for a game).
+1. A header with Rekey's state (running, paused, or paused for a game).
 2. General switches: start with Windows, pause in game libraries, pause in any
    full-screen app.
 3. One switch per group, each with the shortcuts it covers.
@@ -311,13 +311,13 @@ debugging only.
 ## Limits
 
 1. **Elevated windows.** Windows blocks a normal program from sending keys to an
-   elevated one. When the window in focus belongs to an elevated program, rekey
+   elevated one. When the window in focus belongs to an elevated program, Rekey
    passes every key through unchanged instead of swallowing keys it can't
-   replace. Running rekey elevated is left for a later version.
+   replace. Running Rekey elevated is left for a later version.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too
-   long. rekey keeps the callback short and does all slow work on other threads.
+   long. Rekey keeps the callback short and does all slow work on other threads.
 
 ## Approaches
 
@@ -329,7 +329,7 @@ debugging only.
    the free options are GPLv3 or a royalty-free license that needs an
    attribution badge. WebView2 directly won: the smallest exe (the engine ships
    with Windows), memory spent only while the window is open, and no license
-   strings. rekey learns from PecoFence's approach but doesn't share its code.
+   strings. Rekey learns from PecoFence's approach but doesn't share its code.
 3. **CapsLock without the hook.** Windows' `Scancode Map` could turn CapsLock
    into F13 below every program, with no process running. It needs admin rights
    and a restart, and Easy Anti-Cheat's tolerance of PowerToys made it

@@ -10,7 +10,7 @@
 | --------------------------------------------- | ----------------------------------------------- |
 | Every doc                                     | `docs/README.md`                                |
 | Setup, checks, or the project layout          | `CONTRIBUTING.md`                               |
-| What rekey does and how                       | `docs/design.md`                                |
+| What Rekey does and how                       | `docs/design.md`                                |
 | The first version's plan                      | `docs/superpowers/plans/2026-12-19-rekey-v1.md` |
 | The key engine or the config                  | `crates/rekey-core`                             |
 | `rekey.exe`: the hook, injection, or tray     | `crates/rekey`                                  |
@@ -20,11 +20,11 @@
 
 ## The user's keyboard
 
-The person you work for may be running their own rekey. Never stop, restart, or
+The person you work for may be running their own Rekey. Never stop, restart, or
 reconfigure it. Leave its config, log, WebView2 profile, and the `rekey` value
 under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` alone.
 
-Test a running rekey only as a named instance with a scratch data folder:
+Test a running Rekey only as a named instance with a scratch data folder:
 `REKEY_INSTANCE=<name>` and `REKEY_DATA_DIR=<scratch>`. Stop every instance you
 start before you finish.
 
@@ -57,12 +57,12 @@ Prettier.
 
 ## Gotchas
 
-1. **A running rekey intercepts every key on the machine.** Stop each test
+1. **A running Rekey intercepts every key on the machine.** Stop each test
    instance before you finish, or the person at the keyboard types through it.
 2. **The hook callback must stay fast.** Windows silently removes a slow
    low-level hook, and remapping stops with no error. Do slow work on another
    thread.
-3. **Every injected key carries rekey's marker in `dwExtraInfo`.** The hook
+3. **Every injected key carries Rekey's marker in `dwExtraInfo`.** The hook
    passes marked events through. An injection without the marker gets remapped
    again.
 4. **Never log key events unless `REKEY_TRACE=1`.**
@@ -76,6 +76,10 @@ Prettier.
    desktop, so CI can't run it. Esc stops it; Ctrl+C can't.
 9. **Prettier wraps Markdown at 80 columns.** Run
    `npx --prefix tools prettier --write <file>` instead of wrapping by hand.
+10. **The product is "Rekey" in prose and `rekey` in what machines read.**
+    Sentences and headings say Rekey. The repo, crates, `rekey.exe`, commands,
+    paths, env vars, the Run value, window classes, identifiers, and log lines
+    stay lowercase.
 
 ## Maintaining this file
 

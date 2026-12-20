@@ -1,6 +1,6 @@
-# Contributing to rekey
+# Contributing to Rekey
 
-How to build rekey, and the rules for changing it. The
+How to build Rekey, and the rules for changing it. The
 [docs index](docs/README.md) lists every document. Coding agents also read
 [AGENTS.md](AGENTS.md).
 
@@ -26,7 +26,7 @@ cargo run -p rekey              # the daemon: keyboard hook and tray icon
 cargo run -p rekey -- settings  # the settings window
 ```
 
-A running rekey remaps every key on the machine. To keep your own copy's config
+A running Rekey remaps every key on the machine. To keep your own copy's config
 and log untouched, run a test copy as a named instance with a scratch data
 folder:
 
@@ -46,7 +46,7 @@ events while debugging; never leave it on.
 | `crates/rekey-core`     | The key engine and the config. Pure Rust, no Windows calls, no `unsafe`.               |
 | `crates/rekey`          | `rekey.exe`: the hook, key injection, tray, and startup                                |
 | `crates/rekey-settings` | The settings window, one HTML page shown in WebView2                                   |
-| `crates/rekey-e2e`      | A dev-only program that checks a running rekey end to end                              |
+| `crates/rekey-e2e`      | A dev-only program that checks a running Rekey end to end                              |
 | `docs`                  | The documents the [docs index](docs/README.md) lists                                   |
 | `tools`                 | The pinned Prettier and markdownlint-cli2 the checks run                               |
 | `.github`               | Templates and CODEOWNERS. CI, release, and Dependabot are drafted in `.github/drafts`. |
@@ -75,7 +75,7 @@ wraps Markdown at 80 columns, so don't wrap by hand.
 
 ### The live check
 
-`cargo run -p rekey-e2e` checks rekey end to end. It builds `rekey.exe`, starts
+`cargo run -p rekey-e2e` checks Rekey end to end. It builds `rekey.exe`, starts
 its own instance named `e2e` with a scratch data folder, presses each case's
 keys through it, and compares what comes out with the design. Its own keyboard
 hook swallows everything, so apps don't receive the keys, though programs that
@@ -84,7 +84,7 @@ cases, `--case <name>` runs one, and `--trace` prints every event the hooks saw.
 
 Before it starts, it replays each case through the engine and refuses any that
 could press Win+F11 or Win+G, which open the Xbox full screen experience and
-Game Bar. A step fails when its events take over 50 ms to come out of rekey.
+Game Bar. A step fails when its events take over 50 ms to come out of Rekey.
 
 It needs an unlocked, interactive desktop and takes over the keyboard for about
 15 seconds, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
@@ -127,12 +127,12 @@ title becomes the commit on `main`, so it follows the commit rules.
 ## Docs
 
 Update a doc in the same change as the code it describes, and add a new doc to
-the [docs index](docs/README.md). `docs/design.md` describes how rekey works
+the [docs index](docs/README.md). `docs/design.md` describes how Rekey works
 today.
 
 ## License
 
-rekey is under the [MIT license](LICENSE). The release ZIP also ships
+Rekey is under the [MIT license](LICENSE). The release ZIP also ships
 `WebView2Loader.dll` and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which
 holds the DLL's BSD-3-Clause license. When the ZIP gains another file from
 another project, add its license there.
