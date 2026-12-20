@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rekey_core::ipc::{self, DaemonState};
+use rekey_core::ipc::{self, DaemonFlags, DaemonState};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_CANCELLED, GetLastError, HWND, INVALID_HANDLE_VALUE,
 };
@@ -266,6 +266,12 @@ impl System for Desktop {
             Some(DaemonState::PausedForGame) => Daemon::PausedForGame,
             None => Daemon::NotRunning,
         }
+    }
+
+    fn daemon_flags(&self) -> DaemonFlags {
+        self.send(ipc::MSG_FLAGS, 0)
+            .map(DaemonFlags::from_reply)
+            .unwrap_or_default()
     }
 
     fn set_paused(&self, paused: bool) -> Result<(), String> {

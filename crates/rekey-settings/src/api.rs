@@ -7,6 +7,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use rekey_core::ipc::DaemonFlags;
 use rekey_core::{Config, Games, Groups};
 
 use crate::autostart::Status as Autostart;
@@ -68,6 +69,8 @@ pub struct Admin {
 /// What the API needs from Windows and the daemon.
 pub trait System {
     fn daemon(&self) -> Daemon;
+    /// How the daemon runs, or the default when it isn't running.
+    fn daemon_flags(&self) -> DaemonFlags;
     fn set_paused(&self, paused: bool) -> Result<(), String>;
     fn start_daemon(&self) -> Result<(), String>;
     fn autostart(&self) -> Autostart;
@@ -217,6 +220,9 @@ impl<S: System> Api<S> {
         let mut out = String::from("{");
         field(&mut out, "version", &string(env!("CARGO_PKG_VERSION")));
         field(&mut out, "daemon", &string(self.system.daemon().name()));
+        let flags = self.system.daemon_flags();
+        field(&mut out, "tracing", &flags.tracing.to_string());
+        field(&mut out, "elevated", &flags.elevated.to_string());
         let (autostart, other) = match self.system.autostart() {
             Autostart::On => ("on", None),
             Autostart::Off => ("off", None),
@@ -423,7 +429,7 @@ fn flag(query: &[(String, String)], name: &str) -> Result<bool, Error> {
 }
 
 /// Every on/off setting in the config, keyed as the page names them.
-fn flags_of(config: &Config) -> [(&'static str, bool); 11] {
+fn flags_of(config: &Config) -> [(&'static str, bool); 12] {
     let Groups {
         cmd_as_ctrl,
         text_navigation,
@@ -436,6 +442,7 @@ fn flags_of(config: &Config) -> [(&'static str, bool); 11] {
         terminal_copy,
     } = config.groups;
     let Games {
+        enabled,
         pause_in_game_libraries,
         pause_in_full_screen,
         ..
@@ -450,6 +457,7 @@ fn flags_of(config: &Config) -> [(&'static str, bool); 11] {
         ("language_switch", language_switch),
         ("finder_keys", finder_keys),
         ("terminal_copy", terminal_copy),
+        ("games_enabled", enabled),
         ("pause_in_game_libraries", pause_in_game_libraries),
         ("pause_in_full_screen", pause_in_full_screen),
     ]
@@ -467,6 +475,7 @@ fn set_flag(config: &mut Config, key: &str, on: bool) -> Result<(), String> {
         "language_switch" => &mut groups.language_switch,
         "finder_keys" => &mut groups.finder_keys,
         "terminal_copy" => &mut groups.terminal_copy,
+        "games_enabled" => &mut games.enabled,
         "pause_in_game_libraries" => &mut games.pause_in_game_libraries,
         "pause_in_full_screen" => &mut games.pause_in_full_screen,
         _ => return Err(format!("There's no setting called {key}.")),
@@ -569,6 +578,12 @@ mod tests {
     impl System for &Fake {
         fn daemon(&self) -> Daemon {
             self.daemon.get().unwrap_or(Daemon::NotRunning)
+        }
+        fn daemon_flags(&self) -> DaemonFlags {
+            DaemonFlags {
+                tracing: self.daemon.get() == Some(Daemon::Running),
+                elevated: false,
+            }
         }
         fn set_paused(&self, paused: bool) -> Result<(), String> {
             match self.daemon.get() {
@@ -793,7 +808,7 @@ mod tests {
         let api = Api::new(&fake, path);
 
         let body = api.handle("GET", &url("/api/state")).body;
-        assert!(body.contains("\"daemon\":\"off\""));
+        assert!(body.contains("\"daemon\":\"off\",\"tracing\":false,\"elevated\":false"));
         assert!(body.contains("\"autostart\":\"off\",\"autostartPath\":null"));
         assert!(body.contains("\"accent\":{\"light\":\"#005fb8\",\"dark\":\"#60cdff\"}"));
         assert!(body.contains("\"configError\":null"));
@@ -807,6 +822,11 @@ mod tests {
         assert_eq!(api.handle("POST", &url("/api/pause?on=true")).status, 500);
 
         fake.daemon.set(Some(Daemon::Running));
+        assert!(
+            api.handle("GET", &url("/api/state"))
+                .body
+                .contains("\"tracing\":true")
+        );
         let body = api.handle("POST", &url("/api/pause?on=true")).body;
         assert!(body.contains("\"daemon\":\"paused\""));
         let body = api.handle("POST", &url("/api/autostart?on=true")).body;

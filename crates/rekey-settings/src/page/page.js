@@ -16,8 +16,14 @@ const GENERAL = [
     text: "Shortcuts work in admin windows too. Windows asks for approval when you change this.",
   },
   {
-    key: "pause_in_game_libraries",
+    key: "games_enabled",
     icon: "\uE7FC",
+    title: "Pause for games and listed apps",
+    text: "Off keeps the shortcuts on in every game and app.",
+  },
+  {
+    key: "pause_in_game_libraries",
+    icon: "\uE8F1",
     title: "Pause in game libraries",
     text: "Steam, Epic, GOG, and Xbox games pause Rekey while they're full screen or borderless.",
   },
@@ -339,7 +345,8 @@ function switchState(key, next) {
       ? { on: true, disabled: true }
       : { on: next.autostart === "on", disabled: false };
   }
-  return { on: next.flags[key], disabled: broken };
+  const followsGames = key === "pause_in_game_libraries" || key === "pause_in_full_screen";
+  return { on: next.flags[key], disabled: broken || (followsGames && !next.flags.games_enabled) };
 }
 
 function render(next) {
@@ -360,7 +367,10 @@ function render(next) {
   const info = DAEMON[daemon] ?? DAEMON.off;
   page.dataset.daemon = daemon;
   $("status-text").textContent = info.label;
-  $("status-detail").textContent = info.detail;
+  $("status-detail").textContent =
+    daemon === "running" && next.elevated
+      ? "Mac shortcuts are on, in admin windows too."
+      : info.detail;
   const pause = $("pause");
   pause.hidden = false;
   pause.textContent = info.action;
@@ -382,6 +392,11 @@ function render(next) {
     : (next.admin.error ?? GENERAL.find((item) => item.key === "admin").text);
   adminText.classList.toggle("warning", !next.admin.pending && next.admin.error !== null);
   const conflicts = next.conflicts.map(conflictText);
+  if (next.tracing) {
+    conflicts.push(
+      "Key tracing is on, so Rekey logs every key you press. Start Rekey without REKEY_TRACE to stop it.",
+    );
+  }
   if ($("conflict-list").textContent !== conflicts.join("")) {
     $("conflict-list").replaceChildren(...conflicts.map((text) => el("li", { text })));
   }
