@@ -1,0 +1,260 @@
+//! What the window in focus is: which app, whether it's a game, and whether it's elevated.
+
+#![allow(unsafe_code)]
+
+use crate::win;
+use rekey_core::engine::Mode;
+use rekey_core::{App, Games, is_game_path};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, HANDLE, HWND, RECT};
+use windows_sys::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow,
+};
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
+};
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetDesktopWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsZoomed,
+};
+
+/// The window in focus, as the hook sees it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Focus {
+    pub path: String,
+    pub app: App,
+    pub game: bool,
+    pub elevated: bool,
+}
+
+impl Focus {
+    pub fn mode(&self, paused: bool) -> Mode {
+        if paused || self.elevated {
+            Mode::Off
+        } else if self.game {
+            Mode::Game
+        } else {
+            Mode::Active
+        }
+    }
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+/// The app a program and its window class stand for, where rekey has per-app shortcuts.
+pub fn app_for(path: &str, class: &str) -> App {
+    let file = file_name(path);
+    if file.eq_ignore_ascii_case("explorer.exe") && class == "CabinetWClass" {
+        App::Explorer
+    } else if file.eq_ignore_ascii_case("WindowsTerminal.exe") {
+        App::Terminal
+    } else {
+        App::Other
+    }
+}
+
+/// Whether a window's rectangle covers its whole monitor.
+pub fn covers(window: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32)) -> bool {
+    window.0 <= monitor.0 && window.1 <= monitor.1 && window.2 >= monitor.2 && window.3 >= monitor.3
+}
+
+/// Windows that belong to the desktop or the shell, never a full-screen app.
+fn is_desktop(hwnd: HWND, class: &str) -> bool {
+    // SAFETY: neither call takes arguments.
+    let (desktop, shell) = unsafe { (GetDesktopWindow(), GetShellWindow()) };
+    hwnd == desktop || hwnd == shell || matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd")
+}
+
+fn rect_tuple(rect: &RECT) -> (i32, i32, i32, i32) {
+    (rect.left, rect.top, rect.right, rect.bottom)
+}
+
+fn is_full_screen(hwnd: HWND, class: &str) -> bool {
+    // A maximized window's frame spills past the work area, so it can look full screen.
+    // SAFETY: IsZoomed reads the window's state.
+    if is_desktop(hwnd, class) || unsafe { IsZoomed(hwnd) } != 0 {
+        return false;
+    }
+    let mut rect = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: `rect` is a valid out pointer.
+    if unsafe { GetWindowRect(hwnd, &raw mut rect) } == 0 {
+        return false;
+    }
+    // SAFETY: MonitorFromWindow returns null for a window on no monitor.
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) };
+    if monitor.is_null() {
+        return false;
+    }
+    let mut info = MONITORINFO {
+        cbSize: u32::try_from(size_of::<MONITORINFO>()).unwrap_or(0),
+        rcMonitor: rect,
+        rcWork: rect,
+        dwFlags: 0,
+    };
+    // SAFETY: `info.cbSize` is set as GetMonitorInfoW requires.
+    if unsafe { GetMonitorInfoW(monitor, &raw mut info) } == 0 {
+        return false;
+    }
+    covers(rect_tuple(&rect), rect_tuple(&info.rcMonitor))
+}
+
+/// Closes a handle when dropped.
+struct Owned(HANDLE);
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        // SAFETY: the handle came from an Open* call and is closed once.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+fn token_elevated(process: HANDLE) -> Result<bool, u32> {
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: `token` is a valid out pointer.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &raw mut token) } == 0 {
+        return Err(win::last_error());
+    }
+    let token = Owned(token);
+    let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+    let mut len = 0u32;
+    // SAFETY: the buffer and its length describe `elevation`.
+    let ok = unsafe {
+        GetTokenInformation(
+            token.0,
+            TokenElevation,
+            (&raw mut elevation).cast(),
+            u32::try_from(size_of::<TOKEN_ELEVATION>()).unwrap_or(0),
+            &raw mut len,
+        )
+    };
+    if ok == 0 {
+        return Err(win::last_error());
+    }
+    Ok(elevation.TokenIsElevated != 0)
+}
+
+/// Whether rekey itself runs elevated.
+pub fn self_elevated() -> bool {
+    // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing.
+    token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false)
+}
+
+/// The program's full path, and whether it runs elevated where rekey doesn't.
+fn inspect_process(pid: u32, rekey_elevated: bool) -> (String, bool) {
+    // SAFETY: OpenProcess returns null on failure.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return (
+            String::new(),
+            !rekey_elevated && win::last_error() == ERROR_ACCESS_DENIED,
+        );
+    }
+    let process = Owned(process);
+    let mut buffer = [0u16; 1024];
+    let mut len = 1024u32;
+    // SAFETY: `len` holds the buffer's length in characters.
+    let path = if unsafe {
+        QueryFullProcessImageNameW(
+            process.0,
+            PROCESS_NAME_WIN32,
+            buffer.as_mut_ptr(),
+            &raw mut len,
+        )
+    } != 0
+    {
+        String::from_utf16_lossy(&buffer[..len as usize])
+    } else {
+        String::new()
+    };
+    let elevated = !rekey_elevated
+        && match token_elevated(process.0) {
+            Ok(elevated) => elevated,
+            Err(code) => code == ERROR_ACCESS_DENIED,
+        };
+    (path, elevated)
+}
+
+/// Looks up the window in focus. Slow enough that the hook callback must never call it.
+pub fn inspect(hwnd: HWND, games: &Games, rekey_elevated: bool) -> Focus {
+    if hwnd.is_null() {
+        return Focus::default();
+    }
+    let mut pid = 0u32;
+    // SAFETY: `pid` is a valid out pointer.
+    unsafe { GetWindowThreadProcessId(hwnd, &raw mut pid) };
+    let (path, elevated) = inspect_process(pid, rekey_elevated);
+    let class = win::class_name(hwnd);
+    let game =
+        is_game_path(&path, games) || (games.pause_in_full_screen && is_full_screen(hwnd, &class));
+    Focus {
+        app: app_for(&path, &class),
+        path,
+        game,
+        elevated,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apps_by_program_and_class() {
+        assert_eq!(
+            app_for(r"C:\Windows\explorer.exe", "CabinetWClass"),
+            App::Explorer
+        );
+        assert_eq!(app_for(r"C:\Windows\Explorer.EXE", "Progman"), App::Other);
+        assert_eq!(
+            app_for(
+                r"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal\WindowsTerminal.exe",
+                "CASCADIA_HOSTING_WINDOW_CLASS"
+            ),
+            App::Terminal
+        );
+        assert_eq!(
+            app_for(
+                r"C:\Program Files\Mozilla Firefox\firefox.exe",
+                "MozillaWindowClass"
+            ),
+            App::Other
+        );
+        assert_eq!(app_for("", ""), App::Other);
+    }
+
+    #[test]
+    fn full_screen_covers_the_monitor() {
+        let monitor = (0, 0, 2560, 1440);
+        assert!(covers((0, 0, 2560, 1440), monitor));
+        assert!(covers((-1, -1, 2561, 1441), monitor));
+        assert!(!covers((0, 0, 2560, 1400), monitor));
+        assert!(!covers((2560, 0, 5120, 1440), monitor));
+    }
+
+    #[test]
+    fn mode_from_pause_elevation_and_games() {
+        let mut focus = Focus::default();
+        assert_eq!(focus.mode(false), Mode::Active);
+        assert_eq!(focus.mode(true), Mode::Off);
+        focus.game = true;
+        assert_eq!(focus.mode(false), Mode::Game);
+        focus.elevated = true;
+        assert_eq!(focus.mode(false), Mode::Off);
+    }
+
+    #[test]
+    fn inspects_the_own_process() {
+        let (path, elevated) = inspect_process(std::process::id(), self_elevated());
+        assert!(path.to_lowercase().ends_with(".exe"), "{path}");
+        assert!(!elevated);
+    }
+}
