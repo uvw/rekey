@@ -3,6 +3,7 @@
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::time::Duration;
 
@@ -52,8 +53,13 @@ const LIGHT_BACKGROUND: u32 = 0xF3_F3_F3;
 const DARK_BACKGROUND: u32 = 0x20_20_20;
 
 const DEVTOOLS_VAR: &str = "REKEY_SETTINGS_DEVTOOLS";
-/// `WebView2` reads this itself, but environment options replace it, so the host passes it on.
+/// `WebView2` appends this variable to the browser arguments itself. The host clears it
+/// unless dev tools are on, so a debugging port set in the user's environment can't expose
+/// the page.
 const BROWSER_ARGS_VAR: &str = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+/// The page loads only from memory, so `SmartScreen` has nothing to check, and it would send
+/// the page's URL to Microsoft.
+const BROWSER_ARGS: &str = "--disable-features=msSmartScreenProtection";
 
 struct Host {
     controller: Controller,
@@ -67,7 +73,7 @@ thread_local! {
 pub fn run() -> Result<(), String> {
     let instance = ipc::instance();
     let class = wide(&ipc::settings_class(&instance));
-    let Some(_lock) = Lock::acquire(&ipc::settings_mutex(&instance)) else {
+    let Some(_lock) = Lock::acquire(&ipc::settings_mutex(&instance))? else {
         focus_existing(&class);
         return Ok(());
     };
@@ -75,9 +81,9 @@ pub fn run() -> Result<(), String> {
     // SAFETY: no arguments to check. It fails harmlessly when a manifest already set it.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let title = if instance == "default" {
-        "rekey settings".to_owned()
+        "Rekey settings".to_owned()
     } else {
-        format!("rekey settings ({instance})")
+        format!("Rekey settings ({instance})")
     };
     let hwnd = create_window(&class, &title)?;
     let environment = match open_page(hwnd, instance) {
@@ -107,29 +113,35 @@ pub fn run() -> Result<(), String> {
 struct Lock(HANDLE);
 
 impl Lock {
-    fn acquire(name: &str) -> Option<Self> {
-        let name = wide(name);
+    /// `None` when another process holds the lock.
+    fn acquire(name: &str) -> Result<Option<Self>, String> {
+        let wide_name = wide(name);
         // SAFETY: `name` is NUL-terminated. GetLastError reads this thread's last error,
         // which CreateMutexW sets to ERROR_ALREADY_EXISTS when another process holds it.
         let (handle, error) = unsafe {
-            let handle = CreateMutexW(null(), 0, name.as_ptr());
+            let handle = CreateMutexW(null(), 0, wide_name.as_ptr());
             (handle, GetLastError())
         };
+        if handle.is_null() {
+            // Opening without the lock could put two windows on one config file.
+            return Err(format!(
+                "can't create the settings window's lock {name}: {}",
+                std::io::Error::from_raw_os_error(error.cast_signed())
+            ));
+        }
         if error == ERROR_ALREADY_EXISTS {
             // SAFETY: the handle is open and owned here.
             unsafe { CloseHandle(handle) };
-            return None;
+            return Ok(None);
         }
-        Some(Self(handle))
+        Ok(Some(Self(handle)))
     }
 }
 
 impl Drop for Lock {
     fn drop(&mut self) {
-        if !self.0.is_null() {
-            // SAFETY: the handle is open and owned here.
-            unsafe { CloseHandle(self.0) };
-        }
+        // SAFETY: the handle is open and owned here.
+        unsafe { CloseHandle(self.0) };
     }
 }
 
@@ -299,13 +311,37 @@ fn webview_color(rgb: u32) -> Color {
     Color { r, g, b, a: 255 }
 }
 
-fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
-    let mut options = EnvironmentOptions::new()
-        .user_data_folder(ipc::webview_dir().display().to_string())
-        .scrollbar_style(ScrollBarStyle::FluentOverlay);
-    if let Ok(arguments) = std::env::var(BROWSER_ARGS_VAR) {
-        options = options.additional_browser_arguments(arguments);
+/// The `WebView2` profile folder. Each named instance gets its own, so a test copy can open
+/// with other browser arguments while the user's window is open.
+fn webview_folder(instance: &str) -> PathBuf {
+    let folder = ipc::webview_dir();
+    if instance == "default" {
+        return folder;
     }
+    let name: String = instance
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    folder.with_file_name(format!("WebView2.{name}"))
+}
+
+fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
+    let devtools = std::env::var(DEVTOOLS_VAR).is_ok_and(|value| value == "1");
+    if !devtools {
+        // SAFETY: the settings process runs this before WebView2 starts any thread, and
+        // nothing else in it reads the environment concurrently.
+        unsafe { std::env::remove_var(BROWSER_ARGS_VAR) };
+    }
+    let options = EnvironmentOptions::new()
+        .user_data_folder(webview_folder(&instance).display().to_string())
+        .additional_browser_arguments(BROWSER_ARGS)
+        .scrollbar_style(ScrollBarStyle::FluentOverlay);
     let environment = error(Environment::with_options(&options))?;
     let controller_options =
         ControllerOptions::new().default_background_color(webview_color(background()));
@@ -315,7 +351,6 @@ fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
     })?;
     let webview = error(controller.webview())?;
 
-    let devtools = std::env::var(DEVTOOLS_VAR).is_ok_and(|value| value == "1");
     let settings = error(webview.settings())?;
     // Browser keys such as F5, Ctrl+P, and Ctrl+F don't fit a settings window. Editing keys
     // like Ctrl+C keep working.
@@ -471,6 +506,9 @@ unsafe extern "system" fn window_proc(
         }
         WM_SETTINGCHANGE if is_theme_change(lparam) => {
             apply_theme(hwnd);
+            with_controller(|controller| {
+                let _ = controller.set_default_background_color(webview_color(background()));
+            });
             // SAFETY: the window belongs to this thread.
             unsafe { InvalidateRect(hwnd, null(), 1) };
         }
@@ -507,4 +545,23 @@ fn is_theme_change(lparam: LPARAM) -> bool {
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_instances_get_their_own_profile() {
+        let default = webview_folder("default");
+        assert_eq!(default, ipc::webview_dir());
+        assert_eq!(
+            webview_folder("e2e"),
+            default.with_file_name("WebView2.e2e")
+        );
+        assert_eq!(
+            webview_folder(r"a\b:c"),
+            default.with_file_name("WebView2.a_b_c")
+        );
+    }
 }
