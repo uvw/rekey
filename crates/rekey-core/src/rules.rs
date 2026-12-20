@@ -61,11 +61,16 @@ pub struct Held {
     pub option: bool,
 }
 
-const DELETE_TO_LINE_START: &[Chord] =
-    &[chord(Mods::SHIFT, keys::HOME), chord(Mods::NONE, keys::BACK)];
-const DELETE_TO_LINE_END: &[Chord] =
-    &[chord(Mods::SHIFT, keys::END), chord(Mods::NONE, keys::DELETE)];
+const DELETE_TO_LINE_START: &[Chord] = &[
+    chord(Mods::SHIFT, keys::HOME),
+    chord(Mods::NONE, keys::BACK),
+];
+const DELETE_TO_LINE_END: &[Chord] = &[
+    chord(Mods::SHIFT, keys::END),
+    chord(Mods::NONE, keys::DELETE),
+];
 
+#[allow(clippy::unnecessary_wraps)]
 fn to(mods: Mods, vk: u16) -> Option<Target> {
     Some(Target::Chord(chord(mods, vk)))
 }
@@ -82,7 +87,11 @@ pub fn cmd_target(vk: u16, held: Held, app: App, groups: &Groups) -> Target {
             .or_else(|| system_cmd(vk, held, groups))
             .or_else(|| apps_cmd(vk, held, groups))
             .or_else(|| text_cmd(vk, held, groups))
-            .or_else(|| groups.cmd_as_ctrl.then_some(Target::Chord(chord(Mods::CTRL | shift, vk))))
+            .or_else(|| {
+                groups
+                    .cmd_as_ctrl
+                    .then_some(Target::Chord(chord(Mods::CTRL | shift, vk)))
+            })
     };
     found.unwrap_or(Target::Nothing)
 }
@@ -96,10 +105,10 @@ fn ctrl_cmd(vk: u16, held: Held, groups: &Groups) -> Option<Target> {
             _ => {}
         }
     }
-    let mods = Mods::WIN
-        | Mods::when(held.shift, Mods::SHIFT)
-        | Mods::when(held.option, Mods::ALT);
-    groups.win_key_chord.then_some(Target::Chord(chord(mods, vk)))
+    let mods = Mods::WIN | Mods::when(held.shift, Mods::SHIFT) | Mods::when(held.option, Mods::ALT);
+    groups
+        .win_key_chord
+        .then_some(Target::Chord(chord(mods, vk)))
 }
 
 fn option_cmd(vk: u16, shift: Mods, groups: &Groups) -> Option<Target> {
@@ -210,7 +219,10 @@ mod tests {
         shift: true,
         ..PLAIN
     };
-    const CTRL: Held = Held { ctrl: true, ..PLAIN };
+    const CTRL: Held = Held {
+        ctrl: true,
+        ..PLAIN
+    };
     const OPTION: Held = Held {
         option: true,
         ..PLAIN
@@ -227,9 +239,16 @@ mod tests {
     #[test]
     fn cmd_letters_become_ctrl() {
         for c in ['A', 'C', 'R', 'L', 'T', 'Z'] {
-            assert_eq!(cmd(letter(c), PLAIN), chord_to(Mods::CTRL, letter(c)), "{c}");
+            assert_eq!(
+                cmd(letter(c), PLAIN),
+                chord_to(Mods::CTRL, letter(c)),
+                "{c}"
+            );
         }
-        assert_eq!(cmd(letter('T'), SHIFT), chord_to(Mods::CTRL | Mods::SHIFT, letter('T')));
+        assert_eq!(
+            cmd(letter('T'), SHIFT),
+            chord_to(Mods::CTRL | Mods::SHIFT, letter('T'))
+        );
         assert_eq!(cmd(0x31, PLAIN), chord_to(Mods::CTRL, 0x31));
     }
 
@@ -238,7 +257,11 @@ mod tests {
         let rows = [
             (letter('Q'), PLAIN, chord_to(Mods::ALT, keys::F4)),
             (keys::TAB, PLAIN, chord_to(Mods::ALT, keys::TAB)),
-            (keys::TAB, SHIFT, chord_to(Mods::ALT | Mods::SHIFT, keys::TAB)),
+            (
+                keys::TAB,
+                SHIFT,
+                chord_to(Mods::ALT | Mods::SHIFT, keys::TAB),
+            ),
             (keys::OEM_3, PLAIN, Target::Command(Command::NextAppWindow)),
             (letter('H'), PLAIN, Target::Command(Command::Minimize)),
             (letter('M'), PLAIN, Target::Command(Command::Minimize)),
@@ -246,19 +269,47 @@ mod tests {
             (keys::LEFT, PLAIN, chord_to(Mods::NONE, keys::HOME)),
             (keys::RIGHT, SHIFT, chord_to(Mods::SHIFT, keys::END)),
             (keys::UP, PLAIN, chord_to(Mods::CTRL, keys::HOME)),
-            (keys::DOWN, SHIFT, chord_to(Mods::CTRL | Mods::SHIFT, keys::END)),
+            (
+                keys::DOWN,
+                SHIFT,
+                chord_to(Mods::CTRL | Mods::SHIFT, keys::END),
+            ),
             (keys::BACK, PLAIN, Target::Sequence(DELETE_TO_LINE_START)),
             (keys::DELETE, PLAIN, Target::Sequence(DELETE_TO_LINE_END)),
             (keys::OEM_4, PLAIN, chord_to(Mods::ALT, keys::LEFT)),
             (keys::OEM_6, PLAIN, chord_to(Mods::ALT, keys::RIGHT)),
-            (keys::OEM_4, SHIFT, chord_to(Mods::CTRL | Mods::SHIFT, keys::TAB)),
+            (
+                keys::OEM_4,
+                SHIFT,
+                chord_to(Mods::CTRL | Mods::SHIFT, keys::TAB),
+            ),
             (keys::OEM_6, SHIFT, chord_to(Mods::CTRL, keys::TAB)),
-            (letter('I'), OPTION, chord_to(Mods::CTRL | Mods::SHIFT, letter('I'))),
-            (keys::ESCAPE, OPTION, chord_to(Mods::CTRL | Mods::SHIFT, keys::ESCAPE)),
-            (letter('K'), OPTION, chord_to(Mods::CTRL | Mods::ALT, letter('K'))),
+            (
+                letter('I'),
+                OPTION,
+                chord_to(Mods::CTRL | Mods::SHIFT, letter('I')),
+            ),
+            (
+                keys::ESCAPE,
+                OPTION,
+                chord_to(Mods::CTRL | Mods::SHIFT, keys::ESCAPE),
+            ),
+            (
+                letter('K'),
+                OPTION,
+                chord_to(Mods::CTRL | Mods::ALT, letter('K')),
+            ),
             (keys::KEY_3, SHIFT, chord_to(Mods::WIN, keys::SNAPSHOT)),
-            (keys::KEY_4, SHIFT, chord_to(Mods::WIN | Mods::SHIFT, letter('S'))),
-            (keys::KEY_5, SHIFT, chord_to(Mods::WIN | Mods::SHIFT, letter('S'))),
+            (
+                keys::KEY_4,
+                SHIFT,
+                chord_to(Mods::WIN | Mods::SHIFT, letter('S')),
+            ),
+            (
+                keys::KEY_5,
+                SHIFT,
+                chord_to(Mods::WIN | Mods::SHIFT, letter('S')),
+            ),
             (letter('Q'), CTRL, Target::Command(Command::Lock)),
             (letter('F'), CTRL, chord_to(Mods::NONE, keys::F11)),
             (keys::SPACE, CTRL, chord_to(Mods::WIN, keys::OEM_PERIOD)),
@@ -280,8 +331,14 @@ mod tests {
         assert_eq!(explorer(letter('I')), chord_to(Mods::ALT, keys::RETURN));
         assert_eq!(explorer(letter('C')), chord_to(Mods::CTRL, letter('C')));
         let terminal = |vk| cmd_target(vk, PLAIN, App::Terminal, &groups);
-        assert_eq!(terminal(letter('C')), chord_to(Mods::CTRL | Mods::SHIFT, letter('C')));
-        assert_eq!(terminal(letter('V')), chord_to(Mods::CTRL | Mods::SHIFT, letter('V')));
+        assert_eq!(
+            terminal(letter('C')),
+            chord_to(Mods::CTRL | Mods::SHIFT, letter('C'))
+        );
+        assert_eq!(
+            terminal(letter('V')),
+            chord_to(Mods::CTRL | Mods::SHIFT, letter('V'))
+        );
         assert_eq!(terminal(letter('X')), chord_to(Mods::CTRL, letter('X')));
     }
 
@@ -300,8 +357,14 @@ mod tests {
             win_key_chord: false,
             ..off
         };
-        assert_eq!(cmd_target(letter('C'), PLAIN, App::Other, &none), Target::Nothing);
-        assert_eq!(cmd_target(letter('R'), CTRL, App::Other, &none), Target::Nothing);
+        assert_eq!(
+            cmd_target(letter('C'), PLAIN, App::Other, &none),
+            Target::Nothing
+        );
+        assert_eq!(
+            cmd_target(letter('R'), CTRL, App::Other, &none),
+            Target::Nothing
+        );
         let no_finder = Groups {
             finder_keys: false,
             ..Groups::default()
@@ -319,13 +382,22 @@ mod tests {
         assert_eq!(opt(keys::LEFT, false), chord_to(Mods::CTRL, keys::LEFT));
         assert_eq!(opt(keys::BACK, false), chord_to(Mods::CTRL, keys::BACK));
         assert_eq!(opt(keys::DELETE, false), chord_to(Mods::CTRL, keys::DELETE));
-        assert_eq!(opt(keys::UP, true), chord_to(Mods::CTRL | Mods::SHIFT, keys::UP));
-        assert_eq!(opt(keys::RIGHT, true), chord_to(Mods::CTRL | Mods::SHIFT, keys::RIGHT));
+        assert_eq!(
+            opt(keys::UP, true),
+            chord_to(Mods::CTRL | Mods::SHIFT, keys::UP)
+        );
+        assert_eq!(
+            opt(keys::RIGHT, true),
+            chord_to(Mods::CTRL | Mods::SHIFT, keys::RIGHT)
+        );
         assert_eq!(opt(keys::UP, false), Target::AsIs);
         assert_eq!(opt(keys::TAB, false), Target::AsIs);
         assert_eq!(opt(keys::F4, false), Target::AsIs);
         assert_eq!(opt(letter('E'), false), chord_to(Mods::ALTGR, letter('E')));
-        assert_eq!(opt(letter('E'), true), chord_to(Mods::ALTGR | Mods::SHIFT, letter('E')));
+        assert_eq!(
+            opt(letter('E'), true),
+            chord_to(Mods::ALTGR | Mods::SHIFT, letter('E'))
+        );
         assert_eq!(opt(keys::SPACE, false), chord_to(Mods::ALTGR, keys::SPACE));
         let plain = Groups {
             typography: false,

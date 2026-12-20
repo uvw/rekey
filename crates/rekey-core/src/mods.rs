@@ -36,7 +36,10 @@ impl ModKeys {
 
     /// The modifier key a virtual-key code names, if it names one.
     pub fn from_vk(vk: u16) -> Option<Self> {
-        Self::ALL.iter().find(|(_, code)| *code == vk).map(|(key, _)| *key)
+        Self::ALL
+            .iter()
+            .find(|(_, code)| *code == vk)
+            .map(|(key, _)| *key)
     }
 
     pub fn vk(self) -> u16 {
@@ -106,7 +109,7 @@ impl BitOr for ModKeys {
 
 /// The modifier kinds a target chord needs Windows to see held.
 ///
-/// Alt is left Alt and AltGr is right Alt, because the Birman layouts give right Alt a
+/// Alt is left Alt and `AltGr` is right Alt, because the Birman layouts give right Alt a
 /// meaning of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mods(u8);
@@ -160,7 +163,10 @@ mod tests {
 
     #[test]
     fn kinds_of_keys() {
-        assert_eq!((ModKeys::RCTRL | ModKeys::LSHIFT).kinds(), Mods::CTRL | Mods::SHIFT);
+        assert_eq!(
+            (ModKeys::RCTRL | ModKeys::LSHIFT).kinds(),
+            Mods::CTRL | Mods::SHIFT
+        );
         assert_eq!(ModKeys::RALT.kinds(), Mods::ALTGR);
         assert_eq!(ModKeys::RWIN.kinds(), Mods::WIN);
         assert_eq!(ModKeys::NONE.kinds(), Mods::NONE);

@@ -52,7 +52,7 @@ pub const OEM_102: u16 = 0xE2;
 pub const DUMMY: u16 = 0xE8;
 
 /// The scan code Windows gives the left Ctrl press it generates for right Alt on layouts with
-/// AltGr. It isn't a key the user pressed.
+/// `AltGr`. It isn't a key the user pressed.
 pub const ALTGR_FAKE_CTRL_SCAN: u16 = 0x21D;
 
 /// The virtual-key code of an uppercase ASCII letter.
@@ -96,7 +96,17 @@ mod tests {
 
     #[test]
     fn character_keys() {
-        for vk in [SPACE, letter('A'), letter('Z'), 0x30, 0x39, OEM_1, OEM_3, OEM_4, OEM_8] {
+        for vk in [
+            SPACE,
+            letter('A'),
+            letter('Z'),
+            0x30,
+            0x39,
+            OEM_1,
+            OEM_3,
+            OEM_4,
+            OEM_8,
+        ] {
             assert!(is_character_key(vk), "{vk:#x}");
         }
         for vk in [TAB, RETURN, LEFT, F4, LMENU, CAPITAL, ESCAPE, BACK] {

@@ -1,0 +1,956 @@
+//! Scenario tests for the key engine. A simulator feeds physical events, applies each decision
+//! to a model of the keys Windows believes are down, and checks for lone Alt or Win taps.
+
+use proptest::prelude::*;
+use rekey_core::keys::{self, letter};
+use rekey_core::{
+    App, Command, Context, Decision, Engine, Groups, KeyEvent, LangHotkey, Mode, MouseButton,
+    Output,
+};
+use std::collections::BTreeSet;
+
+const C: u16 = letter('C');
+const E: u16 = letter('E');
+const I: u16 = letter('I');
+const K: u16 = letter('K');
+const Q: u16 = letter('Q');
+const R: u16 = letter('R');
+const T: u16 = letter('T');
+const V: u16 = letter('V');
+const HOOK_ON: Output = Output::Command(Command::MouseHook(true));
+const HOOK_OFF: Output = Output::Command(Command::MouseHook(false));
+const MENU_KEYS: [u16; 4] = [keys::LMENU, keys::RMENU, keys::LWIN, keys::RWIN];
+
+fn kd(vk: u16) -> Output {
+    Output::Key { vk, down: true }
+}
+
+fn ku(vk: u16) -> Output {
+    Output::Key { vk, down: false }
+}
+
+fn swallow<const N: usize>(outputs: [Output; N]) -> Decision {
+    Decision::Swallow(outputs.to_vec())
+}
+
+const DUMMY_TAP: [Output; 2] = [
+    Output::Key {
+        vk: keys::DUMMY,
+        down: true,
+    },
+    Output::Key {
+        vk: keys::DUMMY,
+        down: false,
+    },
+];
+
+fn with_dummy<const N: usize>(rest: [Output; N]) -> Decision {
+    Decision::Swallow(DUMMY_TAP.iter().chain(rest.iter()).copied().collect())
+}
+
+struct Sim {
+    engine: Engine,
+    ctx: Context,
+    physical: BTreeSet<u16>,
+    windows: BTreeSet<u16>,
+    mouse: BTreeSet<u8>,
+    hook: bool,
+    commands: Vec<Command>,
+    /// Alt and Win keys that went down in Windows with no other key down since.
+    lone: BTreeSet<u16>,
+    lone_taps: Vec<String>,
+}
+
+impl Sim {
+    fn new() -> Self {
+        Self::with(Groups::default(), LangHotkey::CtrlShift)
+    }
+
+    fn with(groups: Groups, lang: LangHotkey) -> Self {
+        Self {
+            engine: Engine::new(groups, lang),
+            ctx: Context::default(),
+            physical: BTreeSet::new(),
+            windows: BTreeSet::new(),
+            mouse: BTreeSet::new(),
+            hook: false,
+            commands: Vec::new(),
+            lone: BTreeSet::new(),
+            lone_taps: Vec::new(),
+        }
+    }
+
+    fn app(mut self, app: App) -> Self {
+        self.ctx.app = app;
+        self
+    }
+
+    fn event(&mut self, event: KeyEvent) -> Decision {
+        if event.down {
+            self.physical.insert(event.vk);
+        } else {
+            self.physical.remove(&event.vk);
+        }
+        let decision = self.engine.on_key(event, &self.ctx);
+        match &decision {
+            Decision::Pass => {
+                // A Windows key passed through is the user's own Win tap.
+                if [keys::LWIN, keys::RWIN].contains(&event.vk) {
+                    self.lone.remove(&event.vk);
+                }
+                self.windows_key(event.vk, event.down, false);
+            }
+            Decision::Swallow(outputs) => self.apply(outputs, false),
+        }
+        decision
+    }
+
+    fn press(&mut self, vk: u16) -> Decision {
+        self.event(KeyEvent {
+            vk,
+            scan: 0,
+            down: true,
+        })
+    }
+
+    fn release(&mut self, vk: u16) -> Decision {
+        self.event(KeyEvent {
+            vk,
+            scan: 0,
+            down: false,
+        })
+    }
+
+    fn mouse(&mut self, button: MouseButton, down: bool) -> Decision {
+        let decision = self.engine.on_mouse_button(button, down);
+        match &decision {
+            Decision::Pass => self.windows_mouse(button, down),
+            Decision::Swallow(outputs) => self.apply(outputs, false),
+        }
+        decision
+    }
+
+    /// Changes the mode the way the daemon does, releasing injected keys when a pause starts.
+    fn set_mode(&mut self, mode: Mode) -> Vec<Output> {
+        let pausing = self.ctx.mode == Mode::Active && mode != Mode::Active;
+        self.ctx.mode = mode;
+        if !pausing {
+            return Vec::new();
+        }
+        let outputs = self.engine.release_injected();
+        self.apply(&outputs, false);
+        outputs
+    }
+
+    /// A key released on the secure desktop, where the hook doesn't run.
+    fn release_unseen(&mut self, vk: u16) {
+        self.physical.remove(&vk);
+        self.windows.remove(&vk);
+    }
+
+    fn reset(&mut self) -> Vec<Output> {
+        let outputs = self.engine.reset();
+        self.apply(&outputs, true);
+        outputs
+    }
+
+    fn apply(&mut self, outputs: &[Output], lenient: bool) {
+        for output in outputs {
+            match *output {
+                // Two held keys can map to one target, so an injected key may already be up.
+                Output::Key { vk, down } => {
+                    let modifier = rekey_core::ModKeys::from_vk(vk).is_some();
+                    self.windows_key(vk, down, lenient || !modifier);
+                }
+                Output::Mouse { button, down } => self.windows_mouse(button, down),
+                Output::Command(Command::MouseHook(on)) => {
+                    assert_ne!(self.hook, on, "mouse hook switched {on} twice");
+                    self.hook = on;
+                }
+                Output::Command(command) => self.commands.push(command),
+            }
+        }
+    }
+
+    fn windows_key(&mut self, vk: u16, down: bool, lenient: bool) {
+        if down {
+            self.lone.retain(|key| *key == vk);
+            if MENU_KEYS.contains(&vk) && !self.windows.contains(&vk) {
+                self.lone.insert(vk);
+            }
+            self.windows.insert(vk);
+        } else {
+            assert!(
+                self.windows.remove(&vk) || lenient,
+                "{vk:#x} released but Windows doesn't see it down"
+            );
+            if self.lone.remove(&vk) && self.ctx.mode == Mode::Active {
+                self.lone_taps.push(format!("{vk:#x}"));
+            }
+        }
+    }
+
+    fn windows_mouse(&mut self, button: MouseButton, down: bool) {
+        let id = button as u8;
+        if down {
+            self.mouse.insert(id);
+        } else {
+            assert!(self.mouse.remove(&id), "{button:?} released but not down");
+        }
+    }
+
+    fn windows(&self) -> Vec<u16> {
+        self.windows.iter().copied().collect()
+    }
+
+    fn assert_idle(&self) {
+        assert!(
+            self.windows.is_empty(),
+            "Windows still sees {:x?}",
+            self.windows
+        );
+        assert!(self.mouse.is_empty(), "a mouse button is stuck");
+        assert!(!self.hook, "the mouse hook is still on");
+        assert!(!self.engine.cmd_held());
+        assert_eq!(
+            self.lone_taps,
+            Vec::<String>::new(),
+            "Alt or Win tapped alone"
+        );
+    }
+}
+
+#[test]
+fn cmd_c_sends_ctrl_c() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LWIN), swallow([HOOK_ON]));
+    assert_eq!(sim.press(C), swallow([kd(keys::LCONTROL), kd(C)]));
+    assert_eq!(sim.release(C), swallow([ku(C)]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_c_then_cmd_v_injects_ctrl_once() {
+    let mut sim = Sim::new();
+    sim.press(keys::RWIN);
+    assert_eq!(sim.press(C), swallow([kd(keys::LCONTROL), kd(C)]));
+    sim.release(C);
+    assert_eq!(sim.press(V), Decision::Pass);
+    assert_eq!(sim.windows(), vec![V, keys::LCONTROL]);
+    assert_eq!(sim.release(V), Decision::Pass);
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_shift_t_keeps_shift() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(keys::LSHIFT), Decision::Pass);
+    assert_eq!(sim.press(T), swallow([kd(keys::LCONTROL), kd(T)]));
+    assert_eq!(sim.windows(), vec![T, keys::LSHIFT, keys::LCONTROL]);
+    sim.release(T);
+    assert_eq!(sim.release(keys::LSHIFT), Decision::Pass);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_tab_holds_alt_until_cmd_comes_up() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::TAB),
+        swallow([kd(keys::LMENU), kd(keys::TAB)])
+    );
+    assert_eq!(sim.release(keys::TAB), swallow([ku(keys::TAB)]));
+    assert_eq!(sim.press(keys::TAB), Decision::Pass);
+    assert_eq!(sim.release(keys::TAB), Decision::Pass);
+    assert_eq!(sim.windows(), vec![keys::LMENU]);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LMENU), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_left_goes_to_line_start() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(keys::LEFT), swallow([kd(keys::HOME)]));
+    assert_eq!(sim.release(keys::LEFT), swallow([ku(keys::HOME)]));
+    sim.press(keys::RSHIFT);
+    assert_eq!(sim.press(keys::LEFT), swallow([kd(keys::HOME)]));
+    assert_eq!(sim.windows(), vec![keys::HOME, keys::RSHIFT]);
+    sim.release(keys::LEFT);
+    sim.release(keys::RSHIFT);
+    assert_eq!(sim.release(keys::LWIN), swallow([HOOK_OFF]));
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_backspace_deletes_to_line_start() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::BACK),
+        swallow([
+            kd(keys::LSHIFT),
+            kd(keys::HOME),
+            ku(keys::HOME),
+            ku(keys::LSHIFT),
+            kd(keys::BACK),
+            ku(keys::BACK),
+        ])
+    );
+    assert_eq!(sim.release(keys::BACK), swallow([]));
+    assert_eq!(sim.release(keys::LWIN), swallow([HOOK_OFF]));
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_alone_sends_nothing() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LWIN), swallow([HOOK_ON]));
+    assert_eq!(sim.press(keys::LWIN), swallow([]));
+    assert_eq!(sim.release(keys::LWIN), swallow([HOOK_OFF]));
+    sim.assert_idle();
+}
+
+#[test]
+fn both_cmds_share_one_layer() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LWIN), swallow([HOOK_ON]));
+    assert_eq!(sim.press(keys::RWIN), swallow([]));
+    sim.press(C);
+    sim.release(C);
+    assert_eq!(sim.release(keys::LWIN), swallow([]));
+    assert!(sim.engine.cmd_held());
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn mapped_key_released_after_cmd() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(C);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    assert_eq!(sim.release(C), swallow([ku(C)]));
+    sim.assert_idle();
+}
+
+#[test]
+fn auto_repeat_repeats_the_target() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    for _ in 0..3 {
+        assert_eq!(sim.press(keys::LEFT), swallow([kd(keys::HOME)]));
+    }
+    assert_eq!(sim.release(keys::LEFT), swallow([ku(keys::HOME)]));
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn repeat_after_cmd_comes_up_switches_back_to_the_key() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(keys::LEFT);
+    sim.release(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::LEFT),
+        swallow([ku(keys::HOME), kd(keys::LEFT)])
+    );
+    assert_eq!(sim.press(keys::LEFT), Decision::Pass);
+    assert_eq!(sim.release(keys::LEFT), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_q_locks_once_while_repeating() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(Q), swallow([Output::Command(Command::Lock)]));
+    assert_eq!(sim.press(Q), swallow([]));
+    assert_eq!(sim.press(Q), swallow([]));
+    assert_eq!(sim.release(Q), swallow([]));
+    assert_eq!(sim.commands, vec![Command::Lock]);
+    sim.release(keys::LWIN);
+    sim.release(keys::LCONTROL);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_r_sends_win_r() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LCONTROL), Decision::Pass);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(R),
+        swallow([ku(keys::LCONTROL), kd(keys::LWIN), kd(R)])
+    );
+    assert_eq!(sim.release(R), swallow([ku(R)]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LWIN), kd(keys::LCONTROL), HOOK_OFF])
+    );
+    assert_eq!(sim.release(keys::LCONTROL), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_shift_3_takes_shift_away_and_back() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(keys::LSHIFT);
+    assert_eq!(
+        sim.press(keys::KEY_3),
+        swallow([ku(keys::LSHIFT), kd(keys::LWIN), kd(keys::SNAPSHOT)])
+    );
+    assert_eq!(
+        sim.press(keys::LSHIFT),
+        swallow([]),
+        "Shift's repeat stays out"
+    );
+    assert_eq!(sim.release(keys::KEY_3), swallow([ku(keys::SNAPSHOT)]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LWIN), kd(keys::LSHIFT), HOOK_OFF])
+    );
+    assert_eq!(sim.release(keys::LSHIFT), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_option_i_opens_dev_tools() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(keys::LMENU), Decision::Pass);
+    assert_eq!(
+        sim.press(I),
+        with_dummy([ku(keys::LMENU), kd(keys::LSHIFT), kd(keys::LCONTROL), kd(I)])
+    );
+    sim.release(I);
+    assert_eq!(sim.release(keys::LMENU), swallow([]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LSHIFT), ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn option_releases_what_cmd_left_behind() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(K), swallow([kd(keys::LCONTROL), kd(K)]));
+    sim.release(K);
+    assert_eq!(sim.release(keys::LWIN), swallow([HOOK_OFF]));
+    assert_eq!(
+        sim.release(keys::LMENU),
+        swallow([ku(keys::LCONTROL), ku(keys::LMENU)])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn option_left_moves_by_word() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LMENU), Decision::Pass);
+    assert_eq!(
+        sim.press(keys::LEFT),
+        with_dummy([ku(keys::LMENU), kd(keys::LCONTROL), kd(keys::LEFT)])
+    );
+    assert_eq!(sim.press(keys::LEFT), Decision::Pass);
+    assert_eq!(sim.release(keys::LEFT), Decision::Pass);
+    assert_eq!(sim.release(keys::LMENU), swallow([ku(keys::LCONTROL)]));
+    sim.assert_idle();
+}
+
+#[test]
+fn option_shift_up_selects_by_paragraph() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    sim.press(keys::LSHIFT);
+    assert_eq!(
+        sim.press(keys::UP),
+        with_dummy([ku(keys::LMENU), kd(keys::LCONTROL), kd(keys::UP)])
+    );
+    assert_eq!(sim.windows(), vec![keys::UP, keys::LSHIFT, keys::LCONTROL]);
+    sim.release(keys::UP);
+    assert_eq!(sim.release(keys::LMENU), swallow([ku(keys::LCONTROL)]));
+    assert_eq!(sim.release(keys::LSHIFT), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn option_e_types_through_altgr() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    assert_eq!(
+        sim.press(E),
+        with_dummy([ku(keys::LMENU), kd(keys::RMENU), kd(E)])
+    );
+    assert_eq!(sim.release(E), swallow([ku(E)]));
+    assert_eq!(sim.release(keys::LMENU), swallow([ku(keys::RMENU)]));
+    sim.assert_idle();
+}
+
+#[test]
+fn option_tapped_alone_skips_the_menu_bar() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.press(keys::LMENU), Decision::Pass);
+    assert_eq!(sim.press(keys::LMENU), swallow([]));
+    assert_eq!(sim.release(keys::LMENU), with_dummy([ku(keys::LMENU)]));
+    sim.assert_idle();
+}
+
+#[test]
+fn option_tab_and_option_up_stay_alt() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    assert_eq!(sim.press(keys::TAB), Decision::Pass);
+    assert_eq!(sim.release(keys::TAB), Decision::Pass);
+    assert_eq!(sim.press(keys::UP), Decision::Pass);
+    assert_eq!(sim.release(keys::UP), Decision::Pass);
+    assert_eq!(sim.release(keys::LMENU), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_option_key_passes() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LMENU);
+    assert_eq!(sim.press(E), Decision::Pass);
+    sim.release(E);
+    assert_eq!(sim.release(keys::LMENU), Decision::Pass);
+    sim.release(keys::LCONTROL);
+    sim.assert_idle();
+}
+
+#[test]
+fn capslock_sends_the_language_hot_key() {
+    let cases = [
+        (
+            LangHotkey::CtrlShift,
+            swallow([
+                kd(keys::LCONTROL),
+                kd(keys::LSHIFT),
+                ku(keys::LSHIFT),
+                ku(keys::LCONTROL),
+            ]),
+        ),
+        (
+            LangHotkey::AltShift,
+            swallow([
+                kd(keys::LMENU),
+                kd(keys::LSHIFT),
+                ku(keys::LSHIFT),
+                ku(keys::LMENU),
+            ]),
+        ),
+        (
+            LangHotkey::None,
+            swallow([Output::Command(Command::SwitchLanguage)]),
+        ),
+    ];
+    for (lang, want) in cases {
+        let mut sim = Sim::with(Groups::default(), lang);
+        assert_eq!(sim.press(keys::CAPITAL), want, "{lang:?}");
+        assert_eq!(sim.press(keys::CAPITAL), swallow([]), "{lang:?}");
+        assert_eq!(sim.release(keys::CAPITAL), swallow([]), "{lang:?}");
+        sim.assert_idle();
+    }
+}
+
+#[test]
+fn capslock_with_a_modifier_down_asks_windows_directly() {
+    let mut sim = Sim::new();
+    sim.press(keys::RSHIFT);
+    assert_eq!(
+        sim.press(keys::CAPITAL),
+        swallow([Output::Command(Command::SwitchLanguage)])
+    );
+    sim.release(keys::CAPITAL);
+    sim.release(keys::RSHIFT);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_capslock_toggles_capslock() {
+    let mut sim = Sim::new();
+    sim.press(keys::RCONTROL);
+    assert_eq!(
+        sim.press(keys::CAPITAL),
+        swallow([kd(keys::CAPITAL), ku(keys::CAPITAL)])
+    );
+    assert_eq!(sim.release(keys::CAPITAL), swallow([]));
+    sim.release(keys::RCONTROL);
+    sim.assert_idle();
+}
+
+#[test]
+fn explorer_cmd_up_opens_the_parent_folder() {
+    let mut sim = Sim::new().app(App::Explorer);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::UP),
+        swallow([kd(keys::LMENU), kd(keys::UP)])
+    );
+    assert_eq!(sim.release(keys::UP), swallow([ku(keys::UP)]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LMENU), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn terminal_cmd_c_copies() {
+    let mut sim = Sim::new().app(App::Terminal);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(C),
+        swallow([kd(keys::LSHIFT), kd(keys::LCONTROL), kd(C)])
+    );
+    sim.release(C);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LSHIFT), ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn game_mode_passes_cmd_and_option_but_switches_language() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Game);
+    assert_eq!(sim.press(keys::LWIN), Decision::Pass);
+    assert_eq!(sim.press(keys::LWIN), Decision::Pass);
+    assert_eq!(sim.press(C), Decision::Pass);
+    sim.release(C);
+    assert_eq!(sim.release(keys::LWIN), Decision::Pass);
+    assert_eq!(sim.press(keys::LMENU), Decision::Pass);
+    assert_eq!(sim.press(E), Decision::Pass);
+    sim.release(E);
+    assert_eq!(sim.release(keys::LMENU), Decision::Pass);
+    assert_eq!(sim.press(keys::LMENU), Decision::Pass);
+    assert_eq!(
+        sim.release(keys::LMENU),
+        Decision::Pass,
+        "a game sees a plain Alt tap"
+    );
+    assert_ne!(sim.press(keys::CAPITAL), Decision::Pass);
+    assert_eq!(sim.release(keys::CAPITAL), swallow([]));
+    sim.assert_idle();
+}
+
+#[test]
+fn off_mode_passes_everything() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Off);
+    for vk in [keys::CAPITAL, keys::LWIN, C, keys::LMENU, E, keys::LCONTROL] {
+        assert_eq!(sim.press(vk), Decision::Pass, "{vk:#x}");
+    }
+    for vk in [keys::CAPITAL, keys::LWIN, C, keys::LMENU, E, keys::LCONTROL] {
+        assert_eq!(sim.release(vk), Decision::Pass, "{vk:#x}");
+    }
+    sim.assert_idle();
+}
+
+#[test]
+fn groups_switched_off() {
+    let groups = Groups {
+        text_navigation: false,
+        language_switch: false,
+        ..Groups::default()
+    };
+    let mut sim = Sim::with(groups, LangHotkey::CtrlShift);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::LEFT),
+        swallow([kd(keys::LCONTROL), kd(keys::LEFT)])
+    );
+    sim.release(keys::LEFT);
+    sim.release(keys::LWIN);
+    assert_eq!(sim.press(keys::CAPITAL), Decision::Pass);
+    assert_eq!(sim.release(keys::CAPITAL), Decision::Pass);
+    sim.assert_idle();
+
+    let none = Groups {
+        cmd_as_ctrl: false,
+        text_navigation: false,
+        apps_windows: false,
+        system: false,
+        win_key_chord: false,
+        typography: false,
+        language_switch: false,
+        finder_keys: false,
+        terminal_copy: false,
+    };
+    let mut sim = Sim::with(none, LangHotkey::CtrlShift);
+    assert_eq!(sim.press(keys::LWIN), swallow([]));
+    assert_eq!(sim.press(C), swallow([]));
+    assert_eq!(sim.release(C), swallow([]));
+    assert_eq!(sim.mouse(MouseButton::Left, true), Decision::Pass);
+    sim.mouse(MouseButton::Left, false);
+    assert_eq!(sim.release(keys::LWIN), swallow([]));
+    sim.press(keys::LMENU);
+    assert_eq!(sim.press(E), Decision::Pass);
+    sim.release(E);
+    sim.release(keys::LMENU);
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_click_is_ctrl_click() {
+    let mut sim = Sim::new();
+    assert_eq!(sim.mouse(MouseButton::Left, true), Decision::Pass);
+    sim.mouse(MouseButton::Left, false);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.mouse(MouseButton::Left, true),
+        swallow([
+            kd(keys::LCONTROL),
+            Output::Mouse {
+                button: MouseButton::Left,
+                down: true
+            }
+        ])
+    );
+    assert_eq!(sim.mouse(MouseButton::Left, false), Decision::Pass);
+    assert_eq!(sim.mouse(MouseButton::Right, true), Decision::Pass);
+    assert_eq!(sim.mouse(MouseButton::Right, false), Decision::Pass);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn altgr_fake_ctrl_and_right_alt_are_ignored() {
+    let mut sim = Sim::new();
+    let fake = |down| KeyEvent {
+        vk: keys::LCONTROL,
+        scan: keys::ALTGR_FAKE_CTRL_SCAN,
+        down,
+    };
+    assert_eq!(sim.event(fake(true)), Decision::Pass);
+    assert_eq!(sim.press(keys::RMENU), Decision::Pass);
+    assert_eq!(sim.press(E), Decision::Pass);
+    sim.release(E);
+    assert_eq!(sim.event(fake(false)), Decision::Pass);
+    assert_eq!(sim.release(keys::RMENU), Decision::Pass);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(C),
+        swallow([kd(keys::LCONTROL), kd(C)]),
+        "not a Ctrl+Cmd chord"
+    );
+    sim.release(C);
+    sim.release(keys::LWIN);
+    for vk in [keys::SHIFT, keys::CONTROL, keys::MENU] {
+        assert_eq!(sim.press(vk), Decision::Pass);
+        assert_eq!(sim.release(vk), Decision::Pass);
+    }
+    sim.assert_idle();
+}
+
+#[test]
+fn reset_after_lock_forgets_the_chord() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    sim.press(Q);
+    for vk in [Q, keys::LWIN, keys::LCONTROL] {
+        sim.release_unseen(vk);
+    }
+    assert_eq!(sim.reset(), vec![ku(keys::LCONTROL), HOOK_OFF]);
+    sim.assert_idle();
+    assert_eq!(sim.press(keys::LWIN), swallow([HOOK_ON]));
+    assert_eq!(sim.press(C), swallow([kd(keys::LCONTROL), kd(C)]));
+    sim.release(C);
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn reset_releases_mapped_keys() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(C), swallow([kd(keys::LCONTROL), kd(C)]));
+    assert_eq!(
+        sim.reset(),
+        vec![ku(C), ku(keys::LCONTROL), ku(keys::LMENU), HOOK_OFF]
+    );
+    assert!(sim.windows.is_empty());
+}
+
+#[test]
+fn pause_mid_hold_releases_and_finishes_the_layer() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(C);
+    assert_eq!(sim.set_mode(Mode::Off), vec![ku(keys::LCONTROL)]);
+    assert_eq!(sim.release(C), swallow([ku(C)]));
+    assert_eq!(sim.press(V), swallow([kd(keys::LCONTROL), kd(V)]));
+    sim.release(V);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+    assert_eq!(sim.press(keys::LWIN), Decision::Pass);
+    assert_eq!(sim.release(keys::LWIN), Decision::Pass);
+}
+
+#[test]
+fn raw_win_survives_a_layer_from_the_other_cmd() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Off);
+    assert_eq!(sim.press(keys::LWIN), Decision::Pass);
+    sim.set_mode(Mode::Active);
+    assert_eq!(sim.press(keys::RWIN), swallow([HOOK_ON]));
+    assert_eq!(
+        sim.press(C),
+        with_dummy([ku(keys::LWIN), kd(keys::LCONTROL), kd(C)])
+    );
+    sim.release(C);
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    assert_eq!(sim.release(keys::LWIN), swallow([]));
+    sim.assert_idle();
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Key(usize, bool),
+    Mode(Mode),
+    App(App),
+    Click(MouseButton),
+}
+
+const KEYS: [u16; 14] = [
+    keys::LWIN,
+    keys::RWIN,
+    keys::LSHIFT,
+    keys::RSHIFT,
+    keys::LCONTROL,
+    keys::RCONTROL,
+    keys::LMENU,
+    C,
+    V,
+    keys::LEFT,
+    keys::TAB,
+    E,
+    keys::BACK,
+    keys::CAPITAL,
+];
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        8 => (0..KEYS.len(), any::<bool>()).prop_map(|(key, repeat)| Step::Key(key, repeat)),
+        1 => prop_oneof![Just(Mode::Active), Just(Mode::Game), Just(Mode::Off)].prop_map(Step::Mode),
+        1 => prop_oneof![Just(App::Other), Just(App::Explorer), Just(App::Terminal)].prop_map(Step::App),
+        1 => prop_oneof![Just(MouseButton::Left), Just(MouseButton::Right)].prop_map(Step::Click),
+    ]
+}
+
+fn lang() -> impl Strategy<Value = LangHotkey> {
+    prop_oneof![
+        Just(LangHotkey::CtrlShift),
+        Just(LangHotkey::AltShift),
+        Just(LangHotkey::None)
+    ]
+}
+
+fn groups() -> impl Strategy<Value = Groups> {
+    prop::array::uniform9(prop::bool::weighted(0.8)).prop_map(|on| Groups {
+        cmd_as_ctrl: on[0],
+        text_navigation: on[1],
+        apps_windows: on[2],
+        system: on[3],
+        win_key_chord: on[4],
+        typography: on[5],
+        language_switch: on[6],
+        finder_keys: on[7],
+        terminal_copy: on[8],
+    })
+}
+
+/// With no Cmd, Option, or other key held, Windows sees exactly the Ctrl and Shift keys held.
+fn assert_settled(sim: &Sim) {
+    let busy = sim
+        .physical
+        .iter()
+        .any(|vk| ![keys::LSHIFT, keys::RSHIFT, keys::LCONTROL, keys::RCONTROL].contains(vk));
+    if !busy {
+        assert_eq!(sim.windows, sim.physical);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    #[test]
+    fn any_sequence_leaves_nothing_stuck(
+        steps in prop::collection::vec(step(), 0..60),
+        lang in lang(),
+        groups in groups(),
+    ) {
+        let mut sim = Sim::with(groups, lang);
+        for step in steps {
+            match step {
+                Step::Key(index, repeat) => {
+                    let vk = KEYS[index];
+                    if sim.physical.contains(&vk) && !repeat {
+                        sim.release(vk);
+                    } else {
+                        sim.press(vk);
+                    }
+                }
+                Step::Mode(mode) => {
+                    sim.set_mode(mode);
+                }
+                Step::App(app) => sim.ctx.app = app,
+                Step::Click(button) => {
+                    sim.mouse(button, true);
+                    sim.mouse(button, false);
+                }
+            }
+            prop_assert_eq!(sim.hook, sim.engine.cmd_held() && groups.cmd_as_ctrl);
+            assert_settled(&sim);
+        }
+        let held: Vec<u16> = sim.physical.iter().copied().collect();
+        for vk in held {
+            sim.release(vk);
+            assert_settled(&sim);
+        }
+        sim.assert_idle();
+    }
+}
