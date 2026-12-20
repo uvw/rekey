@@ -124,18 +124,54 @@ impl Engine {
 
     pub fn on_key(&mut self, event: KeyEvent, ctx: &Context) -> Decision {
         let KeyEvent { vk, scan, down } = event;
-        let ignored = (vk == keys::LCONTROL && scan == keys::ALTGR_FAKE_CTRL_SCAN)
-            || matches!(vk, keys::RMENU | keys::SHIFT | keys::CONTROL | keys::MENU);
-        if ignored {
+        if vk == keys::LCONTROL && scan == keys::ALTGR_FAKE_CTRL_SCAN {
+            // Windows applies the fake Ctrl to its own left Ctrl, so letting its release through
+            // would drop a left Ctrl that's held or injected.
+            return if !down && self.os.contains(ModKeys::LCTRL) {
+                Decision::Swallow(Vec::new())
+            } else {
+                Decision::Pass
+            };
+        }
+        if matches!(vk, keys::RMENU | keys::SHIFT | keys::CONTROL | keys::MENU) {
             return Decision::Pass;
         }
-        match ModKeys::from_vk(vk) {
+        let mut adopted = Vec::new();
+        if ctx.mode == Mode::Active && !self.raw_win.is_empty() {
+            self.adopt_raw_cmd(vk, down, &mut adopted);
+        }
+        let decision = match ModKeys::from_vk(vk) {
             Some(key) if key.intersects(ModKeys::WIN) => self.on_cmd(key, down, ctx.mode),
             Some(ModKeys::LALT) => self.on_option(down, ctx.mode),
             Some(key) => self.on_ctrl_shift(key, down),
-            None if vk == keys::CAPITAL => self.on_caps(down, ctx.mode),
+            None if vk == keys::CAPITAL => self.on_caps(down, *ctx),
             None if down => self.on_other_down(vk, *ctx),
             None => self.on_other_up(vk),
+        };
+        if adopted.is_empty() {
+            return decision;
+        }
+        match decision {
+            Decision::Pass => adopted.push(key(vk, down)),
+            Decision::Swallow(out) => adopted.extend(out),
+        }
+        Decision::Swallow(adopted)
+    }
+
+    /// Turns Windows keys held since a game or a pause into Cmd, so that Cmd+L in the app now in
+    /// focus doesn't lock the PC.
+    fn adopt_raw_cmd(&mut self, vk: u16, down: bool, out: &mut Vec<Output>) {
+        let raw = std::mem::replace(&mut self.raw_win, ModKeys::NONE);
+        let in_windows = collect(raw.iter().filter(|k| self.os.contains(*k)));
+        self.apply(in_windows, ModKeys::NONE, out);
+        let starting = !self.cmd_held();
+        self.phys.insert(raw);
+        let ending = !down
+            && ModKeys::from_vk(vk)
+                .is_some_and(|k| k.intersects(ModKeys::WIN) && self.phys.without(k).is_empty());
+        if starting && !ending && self.groups.cmd_as_ctrl {
+            self.mouse_hook = true;
+            out.push(Output::Command(Command::MouseHook(true)));
         }
     }
 
@@ -244,6 +280,10 @@ impl Engine {
             self.touched = false;
             return Decision::Pass;
         }
+        if !self.phys.contains(alt) {
+            self.os.remove(alt);
+            return Decision::Pass;
+        }
         self.phys.remove(alt);
         if self.cmd_held() {
             return Decision::Swallow(Vec::new());
@@ -269,8 +309,10 @@ impl Engine {
             self.os.insert(mod_key);
             return Decision::Pass;
         }
+        // A key the engine never saw go down was down before rekey started, so Windows has it.
+        let seen = self.phys.contains(mod_key);
         self.phys.remove(mod_key);
-        if self.os.contains(mod_key) {
+        if self.os.contains(mod_key) || !seen {
             self.os.remove(mod_key);
             Decision::Pass
         } else {
@@ -278,22 +320,20 @@ impl Engine {
         }
     }
 
-    fn on_caps(&mut self, down: bool, mode: Mode) -> Decision {
-        if !down {
-            self.pressed.remove(&keys::CAPITAL);
-            return if std::mem::take(&mut self.caps_held) {
-                Decision::Swallow(Vec::new())
-            } else {
-                Decision::Pass
-            };
-        }
+    fn on_caps(&mut self, down: bool, ctx: Context) -> Decision {
         if self.caps_held {
+            self.caps_held = down;
             return Decision::Swallow(Vec::new());
         }
-        let passing = self.pressed.contains_key(&keys::CAPITAL);
-        if passing || !self.groups.language_switch || mode == Mode::Off {
-            self.pressed.insert(keys::CAPITAL, Pressed::Passed);
-            return Decision::Pass;
+        // A hold that began as an ordinary key stays one until it comes up.
+        let switching = self.groups.language_switch
+            && ctx.mode != Mode::Off
+            && !self.pressed.contains_key(&keys::CAPITAL);
+        if !down {
+            return self.on_other_up(keys::CAPITAL);
+        }
+        if !switching {
+            return self.on_other_down(keys::CAPITAL, ctx);
         }
         self.caps_held = true;
         let tap = |first: u16, second: u16| {

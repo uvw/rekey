@@ -57,9 +57,13 @@ struct Sim {
     mouse: BTreeSet<u8>,
     hook: bool,
     commands: Vec<Command>,
+    /// Keys held down before the engine started, so it never saw them go down.
+    unseen: BTreeSet<u16>,
     /// Alt and Win keys that went down in Windows with no other key down since.
     lone: BTreeSet<u16>,
     lone_taps: Vec<String>,
+    /// Shell shortcuts that reached Windows in Active mode without the user asking for them.
+    shortcuts: Vec<String>,
 }
 
 impl Sim {
@@ -76,8 +80,10 @@ impl Sim {
             mouse: BTreeSet::new(),
             hook: false,
             commands: Vec::new(),
+            unseen: BTreeSet::new(),
             lone: BTreeSet::new(),
             lone_taps: Vec::new(),
+            shortcuts: Vec::new(),
         }
     }
 
@@ -92,14 +98,19 @@ impl Sim {
         } else {
             self.physical.remove(&event.vk);
         }
+        let lenient = !event.down && self.unseen.remove(&event.vk);
+        self.feed(event, lenient)
+    }
+
+    fn feed(&mut self, event: KeyEvent, lenient: bool) -> Decision {
         let decision = self.engine.on_key(event, &self.ctx);
         match &decision {
             Decision::Pass => {
-                // A Windows key passed through is the user's own Win tap.
-                if [keys::LWIN, keys::RWIN].contains(&event.vk) {
+                // The user's own AltGr tap.
+                if event.vk == keys::RMENU {
                     self.lone.remove(&event.vk);
                 }
-                self.windows_key(event.vk, event.down, false);
+                self.windows_key(event.vk, event.down, lenient);
             }
             Decision::Swallow(outputs) => self.apply(outputs, false),
         }
@@ -120,6 +131,34 @@ impl Sim {
             scan: 0,
             down: false,
         })
+    }
+
+    /// Right Alt on an `AltGr` layout, which Windows wraps in a left Ctrl of its own.
+    fn altgr(&mut self, down: bool) -> Vec<Decision> {
+        let fake = KeyEvent {
+            vk: keys::LCONTROL,
+            scan: keys::ALTGR_FAKE_CTRL_SCAN,
+            down,
+        };
+        let altgr = KeyEvent {
+            vk: keys::RMENU,
+            scan: 0x38,
+            down,
+        };
+        if down {
+            self.physical.insert(keys::RMENU);
+            vec![self.feed(fake, false), self.feed(altgr, false)]
+        } else {
+            self.physical.remove(&keys::RMENU);
+            vec![self.feed(altgr, false), self.feed(fake, true)]
+        }
+    }
+
+    /// A key held down before the engine started.
+    fn hold_unseen(&mut self, vk: u16) {
+        self.physical.insert(vk);
+        self.windows.insert(vk);
+        self.unseen.insert(vk);
     }
 
     fn mouse(&mut self, button: MouseButton, down: bool) -> Decision {
@@ -147,6 +186,7 @@ impl Sim {
     fn release_unseen(&mut self, vk: u16) {
         self.physical.remove(&vk);
         self.windows.remove(&vk);
+        self.unseen.remove(&vk);
     }
 
     fn reset(&mut self) -> Vec<Output> {
@@ -175,6 +215,9 @@ impl Sim {
 
     fn windows_key(&mut self, vk: u16, down: bool, lenient: bool) {
         if down {
+            if self.ctx.mode == Mode::Active {
+                self.check_shortcut(vk);
+            }
             self.lone.retain(|key| *key == vk);
             if MENU_KEYS.contains(&vk) && !self.windows.contains(&vk) {
                 self.lone.insert(vk);
@@ -188,6 +231,36 @@ impl Sim {
             if self.lone.remove(&vk) && self.ctx.mode == Mode::Active {
                 self.lone_taps.push(format!("{vk:#x}"));
             }
+        }
+    }
+
+    /// Records a key going down in Windows that opens something the user didn't ask for.
+    fn check_shortcut(&mut self, vk: u16) {
+        if rekey_core::ModKeys::from_vk(vk).is_some() || vk == keys::DUMMY {
+            return;
+        }
+        let win = self.windows.contains(&keys::LWIN) || self.windows.contains(&keys::RWIN);
+        let ctrl =
+            |set: &BTreeSet<u16>| set.contains(&keys::LCONTROL) || set.contains(&keys::RCONTROL);
+        let shift = self.windows.contains(&keys::LSHIFT) || self.windows.contains(&keys::RSHIFT);
+        let alt = self.windows.contains(&keys::LMENU) || self.windows.contains(&keys::RMENU);
+        let cmd_held = self.physical.contains(&keys::LWIN) || self.physical.contains(&keys::RWIN);
+        let user_ctrl = ctrl(&self.physical);
+        let documented_win = [letter('S'), keys::SNAPSHOT, keys::OEM_PERIOD];
+        let found = if win && (vk == keys::F11 || vk == letter('G')) {
+            Some("Win+F11 or Win+G")
+        } else if win && !user_ctrl && !documented_win.contains(&vk) {
+            Some("a Win shortcut without Ctrl+Cmd")
+        } else if vk == keys::ESCAPE && ctrl(&self.windows) && !shift && !user_ctrl {
+            Some("Ctrl+Esc")
+        } else if vk == keys::F11 && cmd_held && !ctrl(&self.windows) && !shift && !alt {
+            Some("a bare F11 with Cmd down")
+        } else {
+            None
+        };
+        if let Some(what) = found {
+            self.shortcuts
+                .push(format!("{what}: {vk:#x} with {:x?}", self.windows));
         }
     }
 
@@ -217,6 +290,11 @@ impl Sim {
             self.lone_taps,
             Vec::<String>::new(),
             "Alt or Win tapped alone"
+        );
+        assert_eq!(
+            self.shortcuts,
+            Vec::<String>::new(),
+            "a shell shortcut fired"
         );
     }
 }
@@ -908,22 +986,125 @@ fn pause_mid_hold_releases_and_finishes_the_layer() {
 }
 
 #[test]
-fn raw_win_survives_a_layer_from_the_other_cmd() {
+fn raw_cmd_becomes_cmd_back_in_an_app() {
     let mut sim = Sim::new();
-    sim.set_mode(Mode::Off);
+    sim.set_mode(Mode::Game);
     assert_eq!(sim.press(keys::LWIN), Decision::Pass);
     sim.set_mode(Mode::Active);
-    assert_eq!(sim.press(keys::RWIN), swallow([HOOK_ON]));
     assert_eq!(
-        sim.press(C),
-        with_dummy([ku(keys::LWIN), kd(keys::LCONTROL), kd(C)])
+        sim.press(letter('L')),
+        with_dummy([ku(keys::LWIN), HOOK_ON, kd(keys::LCONTROL), kd(letter('L'))])
     );
-    sim.release(C);
+    sim.release(letter('L'));
     assert_eq!(
-        sim.release(keys::RWIN),
+        sim.release(keys::LWIN),
         swallow([ku(keys::LCONTROL), HOOK_OFF])
     );
-    assert_eq!(sim.release(keys::LWIN), swallow([]));
+    sim.assert_idle();
+}
+
+#[test]
+fn raw_cmd_released_in_an_app_skips_start() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Off);
+    sim.press(keys::RWIN);
+    sim.set_mode(Mode::Active);
+    assert_eq!(sim.release(keys::RWIN), with_dummy([ku(keys::RWIN)]));
+    sim.assert_idle();
+}
+
+#[test]
+fn raw_cmd_joins_the_other_cmd() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Game);
+    sim.press(keys::LWIN);
+    sim.set_mode(Mode::Active);
+    assert_eq!(sim.press(keys::RWIN), with_dummy([ku(keys::LWIN), HOOK_ON]));
+    sim.press(keys::LCONTROL);
+    assert_eq!(sim.press(F), swallow([]));
+    sim.release(F);
+    sim.release(keys::LCONTROL);
+    assert_eq!(sim.release(keys::RWIN), swallow([]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([kd(keys::F11), ku(keys::F11), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn modifier_releases_the_engine_never_saw_pass() {
+    let mut sim = Sim::new();
+    for vk in [keys::LCONTROL, keys::RSHIFT, keys::LMENU] {
+        sim.hold_unseen(vk);
+    }
+    assert_eq!(sim.press(C), Decision::Pass);
+    sim.release(C);
+    for vk in [keys::LCONTROL, keys::RSHIFT, keys::LMENU] {
+        assert_eq!(sim.release(vk), Decision::Pass, "{vk:#x}");
+    }
+    sim.assert_idle();
+}
+
+#[test]
+fn capslock_without_language_switch_is_an_ordinary_key() {
+    let groups = Groups {
+        language_switch: false,
+        ..Groups::default()
+    };
+    let mut sim = Sim::with(groups, LangHotkey::CtrlShift);
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::CAPITAL),
+        swallow([kd(keys::LCONTROL), kd(keys::CAPITAL)])
+    );
+    assert_eq!(sim.release(keys::CAPITAL), swallow([ku(keys::CAPITAL)]));
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn capslock_held_from_a_pause_never_meets_win() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Off);
+    assert_eq!(sim.press(keys::CAPITAL), Decision::Pass);
+    sim.set_mode(Mode::Active);
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    sim.press(R);
+    sim.release(R);
+    sim.release(keys::LCONTROL);
+    assert_eq!(
+        sim.press(keys::CAPITAL),
+        swallow([ku(keys::LWIN), kd(keys::LCONTROL), kd(keys::CAPITAL)])
+    );
+    assert_eq!(sim.release(keys::CAPITAL), swallow([ku(keys::CAPITAL)]));
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn altgr_tap_keeps_injected_ctrl() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(C);
+    sim.release(C);
+    assert_eq!(sim.altgr(true), vec![Decision::Pass, Decision::Pass]);
+    assert_eq!(sim.altgr(false), vec![Decision::Pass, swallow([])]);
+    assert_eq!(sim.press(V), Decision::Pass);
+    assert_eq!(sim.windows(), vec![V, keys::LCONTROL]);
+    sim.release(V);
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn altgr_alone_releases_its_ctrl() {
+    let mut sim = Sim::new();
+    sim.altgr(true);
+    assert_eq!(sim.press(E), Decision::Pass);
+    sim.release(E);
+    assert_eq!(sim.altgr(false), vec![Decision::Pass, Decision::Pass]);
     sim.assert_idle();
 }
 
