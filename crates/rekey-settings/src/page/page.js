@@ -366,11 +366,9 @@ function render(next) {
   else if (daemon !== "off") startingUntil = 0;
   const info = DAEMON[daemon] ?? DAEMON.off;
   page.dataset.daemon = daemon;
-  $("status-text").textContent = info.label;
-  $("status-detail").textContent =
-    daemon === "running" && next.elevated
-      ? "Mac shortcuts are on, in admin windows too."
-      : info.detail;
+  const elevated = next.elevated && daemon !== "off" && daemon !== "starting";
+  $("status-text").textContent = elevated ? `${info.label} (admin)` : info.label;
+  $("status-detail").textContent = info.detail;
   const pause = $("pause");
   pause.hidden = false;
   pause.textContent = info.action;
@@ -393,9 +391,7 @@ function render(next) {
   adminText.classList.toggle("warning", !next.admin.pending && next.admin.error !== null);
   const conflicts = next.conflicts.map(conflictText);
   if (next.tracing) {
-    conflicts.push(
-      "Key tracing is on, so Rekey logs every key you press. Start Rekey without REKEY_TRACE to stop it.",
-    );
+    conflicts.push("Key tracing is on: Rekey is writing every key to its log.");
   }
   if ($("conflict-list").textContent !== conflicts.join("")) {
     $("conflict-list").replaceChildren(...conflicts.map((text) => el("li", { text })));
