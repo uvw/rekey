@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 const C: u16 = letter('C');
 const E: u16 = letter('E');
+const F: u16 = letter('F');
 const I: u16 = letter('I');
 const K: u16 = letter('K');
 const Q: u16 = letter('Q');
@@ -414,6 +415,85 @@ fn ctrl_cmd_r_sends_win_r() {
         swallow([ku(keys::LWIN), kd(keys::LCONTROL), HOOK_OFF])
     );
     assert_eq!(sim.release(keys::LCONTROL), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_f_sends_f11_after_cmd_comes_up() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(F), swallow([]));
+    assert_eq!(sim.release(F), swallow([]));
+    assert_eq!(sim.windows(), vec![keys::LCONTROL]);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([
+            ku(keys::LCONTROL),
+            kd(keys::F11),
+            ku(keys::F11),
+            kd(keys::LCONTROL),
+            HOOK_OFF
+        ])
+    );
+    assert_eq!(sim.release(keys::LCONTROL), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_f_with_cmd_released_first() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    sim.press(F);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([
+            ku(keys::LCONTROL),
+            kd(keys::F11),
+            ku(keys::F11),
+            kd(keys::LCONTROL),
+            HOOK_OFF
+        ])
+    );
+    assert_eq!(sim.release(F), swallow([]));
+    sim.release(keys::LCONTROL);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_f_repeat_queues_one_tap() {
+    let mut sim = Sim::new();
+    sim.press(keys::RCONTROL);
+    sim.press(keys::RWIN);
+    for _ in 0..3 {
+        assert_eq!(sim.press(F), swallow([]));
+    }
+    sim.release(F);
+    sim.release(keys::RCONTROL);
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([kd(keys::F11), ku(keys::F11), HOOK_OFF])
+    );
+    assert_eq!(sim.press(keys::RWIN), swallow([HOOK_ON]));
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([HOOK_OFF]),
+        "the tap went out once"
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_f11_stays_ctrl_f11() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(
+        sim.press(keys::F11),
+        swallow([kd(keys::LCONTROL), kd(keys::F11)])
+    );
+    sim.release(keys::F11);
+    sim.release(keys::LWIN);
     sim.assert_idle();
 }
 
@@ -855,7 +935,7 @@ enum Step {
     Click(MouseButton),
 }
 
-const KEYS: [u16; 14] = [
+const KEYS: [u16; 15] = [
     keys::LWIN,
     keys::RWIN,
     keys::LSHIFT,
@@ -870,6 +950,7 @@ const KEYS: [u16; 14] = [
     E,
     keys::BACK,
     keys::CAPITAL,
+    F,
 ];
 
 fn step() -> impl Strategy<Value = Step> {

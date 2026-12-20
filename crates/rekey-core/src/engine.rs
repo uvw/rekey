@@ -73,6 +73,7 @@ enum Pressed {
 }
 
 #[derive(Debug)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Engine {
     groups: Groups,
     lang: LangHotkey,
@@ -88,6 +89,8 @@ pub struct Engine {
     pressed: HashMap<u16, Pressed>,
     caps_held: bool,
     mouse_hook: bool,
+    /// A bare F11 waiting for Cmd to come up.
+    pending_f11: bool,
 }
 
 impl Engine {
@@ -102,6 +105,7 @@ impl Engine {
             pressed: HashMap::new(),
             caps_held: false,
             mouse_hook: false,
+            pending_f11: false,
         }
     }
 
@@ -211,6 +215,11 @@ impl Engine {
         self.phys.remove(cmd);
         let mut out = Vec::new();
         if !self.cmd_held() {
+            if std::mem::take(&mut self.pending_f11) {
+                self.transition(Mods::NONE, &mut out);
+                out.extend([key(keys::F11, true), key(keys::F11, false)]);
+                self.touched = true;
+            }
             // With Option still held, Option's release restores instead.
             if !self.phys.contains(ModKeys::LALT) {
                 self.restore(&mut out);
@@ -363,6 +372,12 @@ impl Engine {
         match target {
             Target::Nothing => Pressed::Swallowed,
             Target::AsIs => self.send(vk, self.natural().kinds(), vk, out),
+            // Windows 11's full screen experience watches for Win+F11 below the low-level hooks,
+            // so it sees the physical Cmd with a bare F11 and takes over the screen.
+            Target::Chord(chord) if chord.vk == keys::F11 && chord.mods == Mods::NONE => {
+                self.pending_f11 = true;
+                Pressed::Swallowed
+            }
             Target::Chord(chord) => self.send(vk, chord.mods, chord.vk, out),
             Target::Sequence(chords) => {
                 for chord in chords {

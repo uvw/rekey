@@ -94,7 +94,7 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
 | Cmd+Shift+3                | Screenshot of the screen      | Win+PrtScn                    |
 | Cmd+Shift+4, Cmd+Shift+5   | Screenshot of an area         | Win+Shift+S                   |
 | Ctrl+Cmd+Q                 | Lock screen                   | Locks the PC                  |
-| Ctrl+Cmd+F                 | Full screen                   | F11                           |
+| Ctrl+Cmd+F                 | Full screen                   | F11, sent when Cmd comes up   |
 | Ctrl+Cmd+Space             | Emoji picker                  | Win+.                         |
 | Cmd+click                  | Open in new tab, multi-select | Ctrl+click                    |
 
