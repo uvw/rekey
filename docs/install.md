@@ -69,9 +69,13 @@ Rekey from starting, and the switch in Rekey shows off.
 
 Rekey can't send keys to a program running as administrator, so by default Cmd
 does nothing in those windows. The experimental **Run as administrator** switch
-in settings fixes that: Rekey then starts elevated at sign-in through a
-scheduled task instead of the `Run` value. Windows shows one UAC prompt when you
-switch it on or off.
+in settings fixes that. Rekey then starts elevated at sign-in through a Task
+Scheduler task named `Rekey`, which replaces the `Run` value. Windows shows one
+UAC prompt when you switch it on or off, and the change takes effect at your
+next sign-in.
+
+Switching it off deletes the task. If Start with Windows is on, Rekey goes back
+to the `Run` value.
 
 ## Updating
 
@@ -95,7 +99,13 @@ turn Start with Windows on again in it, then delete the old folder.
 
 If you deleted the folder before step 1, open Task Manager's **Startup apps**
 page and disable Rekey, or delete the `rekey` value under
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` in Registry Editor.
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` in Registry Editor. If Run
+as administrator was on, delete the task from a terminal running as
+administrator:
+
+```powershell
+schtasks /delete /tn Rekey /f
+```
 
 To go back to PowerToys Keyboard Manager or your AutoHotkey script, turn it on
 again once Rekey has quit.

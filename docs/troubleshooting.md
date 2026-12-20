@@ -49,13 +49,14 @@ in any full-screen app** on, pauses Rekey once you switch away and back.
 
 Windows blocks a normal program from sending keys to a program running as
 administrator, such as an elevated terminal, Registry Editor, or an installer.
-In such a window, Cmd does nothing, and every other key, CapsLock included,
-works as it does without Rekey. Use the Ctrl shortcuts there.
+In such a window, Cmd does nothing, and every other key works as it does without
+Rekey. CapsLock turns caps on or off there instead of switching the language.
+Use the Ctrl shortcuts in those windows.
 
 To get the Mac shortcuts in admin windows too, turn on the experimental **Run as
-administrator** switch in settings and accept the UAC prompt. Rekey then starts
-elevated at sign-in. [Installing Rekey](install.md#run-as-administrator) has the
-details.
+administrator** switch in settings and accept the UAC prompt. Rekey starts
+elevated from your next sign-in.
+[Installing Rekey](install.md#run-as-administrator) has the details.
 
 ## Narrator's CapsLock commands don't work
 
@@ -94,10 +95,11 @@ With Rekey on both, the far one remaps what the near one sends again.
 
 ## Rekey doesn't start at sign-in
 
-1. Check that **Start with Windows** is on, and that Task Manager's **Startup
-   apps** page doesn't list Rekey as disabled.
-2. If you moved the folder, turn Start with Windows off and on again from the
-   new copy.
+1. Check that **Start with Windows** is on in settings. It shows off when Task
+   Manager's **Startup apps** page has disabled Rekey; enable it there or turn
+   the switch on again.
+2. If settings says the startup entry points at another copy, you moved or
+   replaced the folder. Turn the switch on again from the copy you run now.
 3. Read the end of the [log](#the-log). Rekey logs why it couldn't start.
 
 ## Windows says a file is missing

@@ -81,7 +81,7 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
 | -------------------------- | ----------------------------- | ----------------------------- |
 | Cmd+Q                      | Quit the app                  | Alt+F4                        |
 | Cmd+Tab, Cmd+Shift+Tab     | App switcher                  | Alt+Tab, held while Cmd is    |
-| Cmd+`                      | Next window of the same app   | rekey activates it            |
+| Cmd+`                      | Next window of the same app   | Rekey activates it            |
 | Cmd+H, Cmd+M               | Hide, minimize                | Minimize the window           |
 | Cmd+Space                  | Spotlight                     | Win+S                         |
 | Cmd+Left, Cmd+Right        | Line start, line end          | Home, End                     |
@@ -281,8 +281,11 @@ Starting with Windows isn't in the config. It's the `rekey` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, which the settings window
 and tray menu switch on and off. The switch reads as off when Task Manager has
 disabled the value, and the settings window flags a value that points at another
-copy of `rekey.exe`. With "Run as administrator" on, a scheduled task with
-highest privileges starts Rekey at sign-in instead.
+copy of `rekey.exe`. "Run as administrator", a switch in the settings window
+only, replaces the value with a Task Scheduler task named `Rekey` that starts
+`rekey.exe` with highest privileges at sign-in. A named instance's task is
+`Rekey (<instance>)`. Switching it off deletes the task and writes the `Run`
+value back if Start with Windows is on.
 
 ### Tray
 
@@ -331,10 +334,10 @@ debugging only.
 1. **Elevated windows.** Windows blocks a normal program from sending keys to an
    elevated one. When the window in focus belongs to an elevated program, Cmd
    does nothing there: no Mac shortcut and no Windows key shortcut. Every other
-   key passes through unchanged, CapsLock included. The experimental "Run as
-   administrator" switch starts Rekey elevated at sign-in through a scheduled
-   task with highest privileges, so the shortcuts work in elevated windows too.
-   Switching it on or off shows one UAC prompt.
+   key passes through unchanged, so CapsLock toggles caps there. The
+   experimental "Run as administrator" switch starts Rekey elevated at sign-in
+   through a scheduled task with highest privileges, so the shortcuts work in
+   elevated windows too. Switching it on or off shows one UAC prompt.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too
