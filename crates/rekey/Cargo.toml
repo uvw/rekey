@@ -12,6 +12,9 @@ publish.workspace = true
 rekey-core.workspace = true
 rekey-settings = { path = "../rekey-settings" }
 
+[build-dependencies]
+embed-resource = "3"
+
 [dependencies.windows-sys]
 workspace = true
 features = [
