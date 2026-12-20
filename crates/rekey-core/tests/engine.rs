@@ -107,14 +107,12 @@ impl Sim {
 
     fn feed(&mut self, event: KeyEvent, lenient: bool) -> Decision {
         let decision = self.engine.on_key(event, &self.ctx);
+        // The user's own AltGr tap, whether passed or sent again after other outputs.
+        if event.vk == keys::RMENU {
+            self.lone.remove(&event.vk);
+        }
         match &decision {
-            Decision::Pass => {
-                // The user's own AltGr tap.
-                if event.vk == keys::RMENU {
-                    self.lone.remove(&event.vk);
-                }
-                self.windows_key(event.vk, event.down, lenient);
-            }
+            Decision::Pass => self.windows_key(event.vk, event.down, lenient),
             Decision::Swallow(outputs) => self.apply(outputs, lenient),
         }
         decision
@@ -218,7 +216,7 @@ impl Sim {
 
     fn windows_key(&mut self, vk: u16, down: bool, lenient: bool) {
         if down {
-            if self.ctx.mode == Mode::Active {
+            if matches!(self.ctx.mode, Mode::Active | Mode::Elevated) {
                 self.check_shortcut(vk);
             }
             self.lone.retain(|key| *key == vk);
@@ -1225,6 +1223,96 @@ fn option_left_under_altgr_gives_altgr_back() {
     sim.assert_idle();
 }
 
+#[test]
+fn elevated_mode_makes_cmd_do_nothing() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Elevated);
+    assert_eq!(sim.press(keys::LWIN), swallow([]));
+    assert_eq!(sim.press(keys::LWIN), swallow([]));
+    assert_eq!(sim.press(letter('L')), swallow([]));
+    assert_eq!(sim.release(letter('L')), swallow([]));
+    assert_eq!(sim.press(keys::CAPITAL), swallow([]));
+    assert_eq!(sim.release(keys::CAPITAL), swallow([]));
+    assert_eq!(sim.press(keys::LCONTROL), Decision::Pass);
+    assert_eq!(sim.press(R), swallow([]));
+    sim.release(R);
+    sim.release(keys::LCONTROL);
+    assert_eq!(sim.release(keys::LWIN), swallow([]));
+    assert_eq!(sim.windows(), Vec::<u16>::new());
+    sim.assert_idle();
+}
+
+#[test]
+fn elevated_mode_passes_everything_else() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Elevated);
+    for vk in [
+        keys::CAPITAL,
+        C,
+        keys::LMENU,
+        E,
+        keys::LCONTROL,
+        keys::LSHIFT,
+    ] {
+        assert_eq!(sim.press(vk), Decision::Pass, "{vk:#x}");
+    }
+    for vk in [
+        keys::CAPITAL,
+        C,
+        keys::LMENU,
+        E,
+        keys::LCONTROL,
+        keys::LSHIFT,
+    ] {
+        assert_eq!(sim.release(vk), Decision::Pass, "{vk:#x}");
+    }
+    sim.press(keys::LMENU);
+    assert_eq!(sim.release(keys::LMENU), Decision::Pass, "a plain Alt tap");
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_held_into_an_elevated_window_finishes_as_cmd() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(C);
+    sim.release(C);
+    assert_eq!(sim.set_mode(Mode::Elevated), vec![ku(keys::LCONTROL)]);
+    assert_eq!(sim.press(V), swallow([kd(keys::LCONTROL), kd(V)]));
+    sim.release(V);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_held_from_an_elevated_window_becomes_cmd_in_an_app() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Elevated);
+    sim.press(keys::RWIN);
+    sim.set_mode(Mode::Active);
+    assert_eq!(sim.press(C), swallow([HOOK_ON, kd(keys::LCONTROL), kd(C)]));
+    sim.release(C);
+    assert_eq!(
+        sim.release(keys::RWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    sim.assert_idle();
+}
+
+#[test]
+fn win_held_from_a_game_fires_nothing_in_an_elevated_window() {
+    let mut sim = Sim::new();
+    sim.set_mode(Mode::Game);
+    assert_eq!(sim.press(keys::LWIN), Decision::Pass);
+    sim.set_mode(Mode::Elevated);
+    assert_eq!(sim.press(letter('L')), swallow([]));
+    assert_eq!(sim.release(letter('L')), swallow([]));
+    assert_eq!(sim.release(keys::LWIN), Decision::Pass);
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Key(usize, bool),
@@ -1284,7 +1372,12 @@ const START_HELD: [u16; 5] = [
 ];
 
 fn mode() -> impl Strategy<Value = Mode> {
-    prop_oneof![Just(Mode::Active), Just(Mode::Game), Just(Mode::Off)]
+    prop_oneof![
+        Just(Mode::Active),
+        Just(Mode::Game),
+        Just(Mode::Off),
+        Just(Mode::Elevated)
+    ]
 }
 
 fn app() -> impl Strategy<Value = App> {

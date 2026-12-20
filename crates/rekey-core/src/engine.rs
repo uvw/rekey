@@ -23,8 +23,11 @@ pub enum Mode {
     /// A game is in focus: Cmd and Option reach Windows as the Windows key and Alt, and
     /// `CapsLock` still switches the language.
     Game,
-    /// The user paused rekey, or an elevated window is in focus.
+    /// The user paused rekey.
     Off,
+    /// An elevated window is in focus, where Windows blocks the keys rekey sends. Cmd does
+    /// nothing and every other key passes through unchanged.
+    Elevated,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,6 +86,8 @@ pub struct Engine {
     os: ModKeys,
     /// Windows keys passed through as themselves because Cmd went down while paused.
     raw_win: ModKeys,
+    /// Cmd keys pressed in an elevated window, which Windows never sees.
+    dead_cmd: ModKeys,
     /// A non-modifier key reached Windows since Alt, `AltGr`, or Win last went down there,
     /// so releasing them won't count as a lone tap.
     touched: bool,
@@ -103,6 +108,7 @@ impl Engine {
             phys: ModKeys::NONE,
             os: ModKeys::NONE,
             raw_win: ModKeys::NONE,
+            dead_cmd: ModKeys::NONE,
             touched: true,
             pressed: HashMap::new(),
             caps_held: false,
@@ -140,8 +146,8 @@ impl Engine {
             return Decision::Pass;
         }
         let mut adopted = Vec::new();
-        if ctx.mode == Mode::Active && !self.raw_win.is_empty() {
-            self.adopt_raw_cmd(vk, down, &mut adopted);
+        if ctx.mode == Mode::Active && !(self.raw_win | self.dead_cmd).is_empty() {
+            self.adopt_held_cmd(vk, down, &mut adopted);
         }
         let decision = match ModKeys::from_vk(vk) {
             Some(key) if key.intersects(ModKeys::WIN) => self.on_cmd(key, down, ctx.mode),
@@ -161,14 +167,15 @@ impl Engine {
         Decision::Swallow(adopted)
     }
 
-    /// Turns Windows keys held since a game or a pause into Cmd, so that Cmd+L in the app now in
-    /// focus doesn't lock the PC.
-    fn adopt_raw_cmd(&mut self, vk: u16, down: bool, out: &mut Vec<Output>) {
+    /// Turns Windows keys held since a game, a pause, or an elevated window into Cmd, so that
+    /// Cmd+L in the app now in focus doesn't lock the PC.
+    fn adopt_held_cmd(&mut self, vk: u16, down: bool, out: &mut Vec<Output>) {
         let raw = std::mem::replace(&mut self.raw_win, ModKeys::NONE);
+        let dead = std::mem::replace(&mut self.dead_cmd, ModKeys::NONE);
         let in_windows = collect(raw.iter().filter(|k| self.os.contains(*k)));
         self.apply(in_windows, ModKeys::NONE, out);
         let starting = !self.cmd_held();
-        self.phys.insert(raw);
+        self.phys.insert(raw | dead);
         let ending = !down
             && ModKeys::from_vk(vk)
                 .is_some_and(|k| k.intersects(ModKeys::WIN) && self.phys.without(k).is_empty());
@@ -223,7 +230,11 @@ impl Engine {
                     Decision::Swallow(Vec::new())
                 };
             }
-            if self.phys.contains(cmd) {
+            if self.phys.contains(cmd) || self.dead_cmd.contains(cmd) {
+                return Decision::Swallow(Vec::new());
+            }
+            if mode == Mode::Elevated && !self.cmd_held() {
+                self.dead_cmd.insert(cmd);
                 return Decision::Swallow(Vec::new());
             }
             if mode != Mode::Active && !self.cmd_held() {
@@ -239,6 +250,10 @@ impl Engine {
             }
             self.phys.insert(cmd);
             return Decision::Swallow(out);
+        }
+        if self.dead_cmd.contains(cmd) {
+            self.dead_cmd.remove(cmd);
+            return Decision::Swallow(Vec::new());
         }
         if self.raw_win.contains(cmd) {
             self.raw_win.remove(cmd);
@@ -344,7 +359,7 @@ impl Engine {
         }
         // A hold that began as an ordinary key stays one until it comes up.
         let switching = self.groups.language_switch
-            && ctx.mode != Mode::Off
+            && !matches!(ctx.mode, Mode::Off | Mode::Elevated)
             && !self.pressed.contains_key(&keys::CAPITAL);
         if !down {
             return self.on_other_up(keys::CAPITAL);
@@ -422,6 +437,10 @@ impl Engine {
                 ctx.app,
                 &self.groups,
             )
+        } else if !self.dead_cmd.is_empty()
+            || (ctx.mode == Mode::Elevated && !self.raw_win.is_empty())
+        {
+            return Pressed::Swallowed;
         } else if ctx.mode != Mode::Active {
             self.touched = true;
             return Pressed::Passed;
