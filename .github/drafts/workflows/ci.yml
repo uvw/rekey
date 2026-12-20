@@ -68,6 +68,37 @@ jobs:
         with:
           command: check
 
+  # Runs on Windows, where CONTRIBUTING.md regenerates the file, so both render
+  # the same text.
+  notices:
+    name: Third-party notices
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      CARGO_ABOUT_VERSION: 0.8.4
+      CARGO_ABOUT_SHA256: d5c38fb914bbad57c6a7d58c4847315bc3fe11efbe4fb51b3c515f997a56ceb7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The version CONTRIBUTING.md names, checked against its published hash.
+      - name: Install cargo-about
+        shell: pwsh
+        run: |
+          $name = "cargo-about-$env:CARGO_ABOUT_VERSION-x86_64-pc-windows-msvc"
+          Invoke-WebRequest -OutFile cargo-about.tar.gz `
+            -Uri "https://github.com/EmbarkStudios/cargo-about/releases/download/$env:CARGO_ABOUT_VERSION/$name.tar.gz"
+          if ((Get-FileHash cargo-about.tar.gz -Algorithm SHA256).Hash -ne $env:CARGO_ABOUT_SHA256) {
+            Write-Error "cargo-about.tar.gz doesn't match its published SHA-256"; exit 1
+          }
+          # Windows' own tar, which reads drive letters, not one from Git's usr/bin.
+          & "$env:SystemRoot\System32\tar.exe" -xzf cargo-about.tar.gz --strip-components=1 -C "$env:USERPROFILE\.cargo\bin" "$name/cargo-about.exe"
+          Remove-Item cargo-about.tar.gz
+      - run: cargo about generate --locked -m crates/rekey/Cargo.toml -o THIRD-PARTY-NOTICES.md about.hbs
+      - name: THIRD-PARTY-NOTICES.md is up to date
+        run: git diff --exit-code -- THIRD-PARTY-NOTICES.md
+
   zizmor:
     name: Workflow audit (zizmor)
     runs-on: ubuntu-24.04
@@ -136,7 +167,7 @@ jobs:
   all-green:
     name: CI (all green)
     if: always()
-    needs: [rust, docs, licenses, zizmor, gitleaks, pr-title]
+    needs: [rust, docs, licenses, notices, zizmor, gitleaks, pr-title]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
