@@ -3,6 +3,7 @@
 #![windows_subsystem = "windows"]
 
 mod actions;
+mod admin;
 mod crash;
 mod daemon;
 mod focus;
@@ -16,7 +17,7 @@ mod worker;
 
 use crate::log::log;
 
-const USAGE: &str = "usage: rekey [settings | --version]";
+const USAGE: &str = "usage: rekey [settings | admin-task on|off | --version]";
 const WEBVIEW2_MISSING: &str = "Rekey can't open its settings without the Microsoft Edge WebView2 \
 Runtime. Download it from:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/";
 
@@ -47,6 +48,7 @@ fn main() {
                 }
             }
         }
+        ["admin-task", rest @ ..] => admin::run(rest),
         ["--version" | "-V"] => {
             win::console::print(&format!("rekey {}", env!("CARGO_PKG_VERSION")));
             0

@@ -29,8 +29,9 @@ const GLYPH: &str = "\u{2318}";
 /// Alpha kept for the dimmed icon, out of 255.
 const DIM: u32 = 110;
 
-pub fn tooltip(state: DaemonState, trace: bool) -> String {
+pub fn tooltip(state: DaemonState, admin: bool, trace: bool) -> String {
     let notes: Vec<&str> = [
+        admin.then_some("admin"),
         (state == DaemonState::Paused).then_some("paused"),
         (state == DaemonState::PausedForGame).then_some("paused for a game"),
         trace.then_some("key tracing on"),
@@ -235,14 +236,16 @@ fn icon_size() -> i32 {
 pub struct Tray {
     hwnd: HWND,
     icons: [HICON; 2],
+    admin: bool,
     trace: bool,
 }
 
 impl Tray {
-    pub fn new(hwnd: HWND, trace: bool) -> Self {
+    pub fn new(hwnd: HWND, admin: bool, trace: bool) -> Self {
         let mut tray = Self {
             hwnd,
             icons: [std::ptr::null_mut(); 2],
+            admin,
             trace,
         };
         tray.draw();
@@ -281,7 +284,7 @@ impl Tray {
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = WM_TRAY;
         data.hIcon = self.icons[usize::from(dimmed(state))];
-        win::copy_wide(&tooltip(state, self.trace), &mut data.szTip);
+        win::copy_wide(&tooltip(state, self.admin, self.trace), &mut data.szTip);
         data
     }
 
@@ -324,20 +327,21 @@ mod tests {
 
     #[test]
     fn tooltips_and_dimming_follow_the_state() {
-        assert_eq!(tooltip(DaemonState::Running, false), "Rekey");
-        assert_eq!(tooltip(DaemonState::Paused, false), "Rekey (paused)");
+        assert_eq!(tooltip(DaemonState::Running, false, false), "Rekey");
+        assert_eq!(tooltip(DaemonState::Paused, false, false), "Rekey (paused)");
         assert_eq!(
-            tooltip(DaemonState::PausedForGame, false),
+            tooltip(DaemonState::PausedForGame, false, false),
             "Rekey (paused for a game)"
         );
         assert_eq!(
-            tooltip(DaemonState::Running, true),
+            tooltip(DaemonState::Running, false, true),
             "Rekey (key tracing on)"
         );
         assert_eq!(
-            tooltip(DaemonState::Paused, true),
-            "Rekey (paused, key tracing on)"
+            tooltip(DaemonState::Paused, true, true),
+            "Rekey (admin, paused, key tracing on)"
         );
+        assert_eq!(tooltip(DaemonState::Running, true, false), "Rekey (admin)");
         assert!(!dimmed(DaemonState::Running));
         assert!(dimmed(DaemonState::Paused) && dimmed(DaemonState::PausedForGame));
     }

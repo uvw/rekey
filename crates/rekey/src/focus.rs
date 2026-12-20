@@ -17,7 +17,8 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetDesktopWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsZoomed,
+    GWL_STYLE, GetDesktopWindow, GetShellWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsZoomed, WS_CAPTION,
 };
 
 /// The window in focus, as the hook sees it.
@@ -25,6 +26,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 pub struct Focus {
     pub path: String,
     pub app: App,
+    /// Whether the window covers its monitor like a full-screen or borderless game.
+    pub full_screen: bool,
     pub game: bool,
     pub elevated: bool,
 }
@@ -79,10 +82,14 @@ fn rect_tuple(rect: &RECT) -> (i32, i32, i32, i32) {
     (rect.left, rect.top, rect.right, rect.bottom)
 }
 
+/// Whether a window that covers its monitor counts as full screen. A maximized window with a
+/// title bar spills its frame past the screen edges, so only a borderless one counts.
+pub fn full_screen_shape(covers_monitor: bool, maximized: bool, title_bar: bool) -> bool {
+    covers_monitor && !(maximized && title_bar)
+}
+
 fn is_full_screen(hwnd: HWND, class: &str) -> bool {
-    // A maximized window's frame spills past the work area, so it can look full screen.
-    // SAFETY: IsZoomed reads the window's state.
-    if is_desktop(hwnd, class) || unsafe { IsZoomed(hwnd) } != 0 {
+    if is_desktop(hwnd, class) {
         return false;
     }
     let mut rect = RECT {
@@ -110,7 +117,18 @@ fn is_full_screen(hwnd: HWND, class: &str) -> bool {
     if unsafe { GetMonitorInfoW(monitor, &raw mut info) } == 0 {
         return false;
     }
-    covers(rect_tuple(&rect), rect_tuple(&info.rcMonitor))
+    // SAFETY: both calls only read the window's state.
+    let (maximized, style) = unsafe {
+        (
+            IsZoomed(hwnd) != 0,
+            GetWindowLongPtrW(hwnd, GWL_STYLE).cast_unsigned(),
+        )
+    };
+    full_screen_shape(
+        covers(rect_tuple(&rect), rect_tuple(&info.rcMonitor)),
+        maximized,
+        style & WS_CAPTION as usize == WS_CAPTION as usize,
+    )
 }
 
 /// Closes a handle when dropped.
@@ -199,11 +217,12 @@ pub fn inspect(hwnd: HWND, games: &Games, rekey_elevated: bool) -> Focus {
     unsafe { GetWindowThreadProcessId(hwnd, &raw mut pid) };
     let (path, elevated) = inspect_process(pid, rekey_elevated);
     let class = win::class_name(hwnd);
-    let game = is_game_path(&path, games)
-        || (games.pause_in_full_screen && !is_shell(&path) && is_full_screen(hwnd, &class));
+    let full_screen = !is_shell(&path) && is_full_screen(hwnd, &class);
+    let game = is_game_path(&path, games) || (games.pause_in_full_screen && full_screen);
     Focus {
         app: app_for(&path, &class),
         path,
+        full_screen,
         game,
         elevated,
     }
@@ -241,6 +260,14 @@ mod tests {
     fn explorer_is_never_full_screen() {
         assert!(is_shell(r"C:\WINDOWS\Explorer.EXE"));
         assert!(!is_shell(r"D:\Games\explorer-quest.exe"));
+    }
+
+    #[test]
+    fn maximized_windows_count_only_without_a_title_bar() {
+        assert!(full_screen_shape(true, false, true));
+        assert!(full_screen_shape(true, true, false));
+        assert!(!full_screen_shape(true, true, true));
+        assert!(!full_screen_shape(false, false, false));
     }
 
     #[test]

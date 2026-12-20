@@ -6,6 +6,7 @@ use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, GetLastError, HWND, SYSTEMTIME};
 use windows_sys::Win32::Graphics::Gdi::{COLOR_WINDOWTEXT, GetSysColor};
+use windows_sys::Win32::System::Environment::SetEnvironmentVariableW;
 use windows_sys::Win32::System::LibraryLoader::{
     LOAD_LIBRARY_SEARCH_APPLICATION_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
@@ -129,6 +130,14 @@ pub fn harden_dll_search() {
             LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
         );
     }
+}
+
+/// Sets an environment variable for this process.
+pub fn set_env(name: &str, value: &str) {
+    let name = wide(name);
+    let value = wide(value);
+    // SAFETY: both strings are null-terminated and outlive the call.
+    unsafe { SetEnvironmentVariableW(name.as_ptr(), value.as_ptr()) };
 }
 
 /// A DWORD value under `HKEY_CURRENT_USER`.

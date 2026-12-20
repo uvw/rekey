@@ -641,6 +641,10 @@ pub fn run() -> i32 {
         log!("warning: REKEY_TRACE=1 writes every key to this log");
     }
     win::opt_out_of_power_throttling();
+    let admin = focus::self_elevated();
+    if admin {
+        log!("running as administrator");
+    }
 
     let hwnd = match create_window(&ipc::daemon_class(&instance)) {
         Ok(hwnd) => hwnd,
@@ -670,7 +674,7 @@ pub fn run() -> i32 {
         hwnd,
         hook: Some(hook),
         worker: Some(worker),
-        tray: Tray::new(hwnd, trace),
+        tray: Tray::new(hwnd, admin, trace),
         watchdog: Watchdog::new(now),
         create_failed: false,
         paused: false,
@@ -680,7 +684,7 @@ pub fn run() -> i32 {
         lang,
         settings: None,
     };
-    if focus::self_elevated() {
+    if admin {
         allow_tray_messages(hwnd);
     }
     daemon.tray.add(daemon.state());
