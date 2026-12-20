@@ -21,6 +21,8 @@ impl ModKeys {
     pub const CTRL: Self = Self(Self::LCTRL.0 | Self::RCTRL.0);
     pub const SHIFT: Self = Self(Self::LSHIFT.0 | Self::RSHIFT.0);
     pub const WIN: Self = Self(Self::LWIN.0 | Self::RWIN.0);
+    /// Keys whose lone tap opens the menu bar or the Start menu.
+    pub const MENU: Self = Self(Self::LALT.0 | Self::RALT.0 | Self::WIN.0);
 
     /// Every key in the set, in the order their releases go out.
     const ALL: [(Self, u16); 8] = [

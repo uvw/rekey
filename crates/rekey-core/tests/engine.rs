@@ -98,7 +98,10 @@ impl Sim {
         } else {
             self.physical.remove(&event.vk);
         }
-        let lenient = !event.down && self.unseen.remove(&event.vk);
+        // An injected tap of the same key may already have released a non-modifier in Windows.
+        let modifier = rekey_core::ModKeys::from_vk(event.vk).is_some();
+        let unseen = self.unseen.remove(&event.vk);
+        let lenient = !event.down && (unseen || !modifier);
         self.feed(event, lenient)
     }
 
@@ -112,7 +115,7 @@ impl Sim {
                 }
                 self.windows_key(event.vk, event.down, lenient);
             }
-            Decision::Swallow(outputs) => self.apply(outputs, false),
+            Decision::Swallow(outputs) => self.apply(outputs, lenient),
         }
         decision
     }
@@ -251,7 +254,7 @@ impl Sim {
             Some("Win+F11 or Win+G")
         } else if win && !user_ctrl && !documented_win.contains(&vk) {
             Some("a Win shortcut without Ctrl+Cmd")
-        } else if vk == keys::ESCAPE && ctrl(&self.windows) && !shift && !user_ctrl {
+        } else if vk == keys::ESCAPE && ctrl(&self.windows) && !shift && !alt && !user_ctrl {
             Some("Ctrl+Esc")
         } else if vk == keys::F11 && cmd_held && !ctrl(&self.windows) && !shift && !alt {
             Some("a bare F11 with Cmd down")
@@ -1187,15 +1190,55 @@ fn cmd_tab_commits_when_cmd_comes_up_under_option() {
     sim.assert_idle();
 }
 
+#[test]
+fn option_e_under_altgr_uses_the_users_altgr() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    sim.altgr(true);
+    assert_eq!(sim.press(E), with_dummy([ku(keys::LMENU), kd(E)]));
+    assert_eq!(sim.altgr(false), vec![Decision::Pass, Decision::Pass]);
+    sim.release(E);
+    assert_eq!(sim.release(keys::LMENU), swallow([]));
+    sim.assert_idle();
+}
+
+#[test]
+fn option_left_under_altgr_gives_altgr_back() {
+    let mut sim = Sim::new();
+    sim.altgr(true);
+    sim.press(keys::LMENU);
+    assert_eq!(
+        sim.press(keys::LEFT),
+        with_dummy([
+            ku(keys::LMENU),
+            ku(keys::RMENU),
+            kd(keys::LCONTROL),
+            kd(keys::LEFT)
+        ])
+    );
+    sim.release(keys::LEFT);
+    assert_eq!(
+        sim.release(keys::LMENU),
+        swallow([ku(keys::LCONTROL), kd(keys::RMENU)])
+    );
+    assert_eq!(sim.altgr(false), vec![Decision::Pass, Decision::Pass]);
+    sim.assert_idle();
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Key(usize, bool),
+    AltGr,
+    Mouse(MouseButton),
     Mode(Mode),
     App(App),
-    Click(MouseButton),
+    Groups(Groups),
+    Lang(LangHotkey),
+    /// Lock the PC, let go of everything on the lock screen, and unlock.
+    Lock,
 }
 
-const KEYS: [u16; 15] = [
+const KEYS: [u16; 33] = [
     keys::LWIN,
     keys::RWIN,
     keys::LSHIFT,
@@ -1205,20 +1248,54 @@ const KEYS: [u16; 15] = [
     keys::LMENU,
     C,
     V,
-    keys::LEFT,
-    keys::TAB,
     E,
-    keys::BACK,
-    keys::CAPITAL,
     F,
+    I,
+    Q,
+    letter('G'),
+    letter('H'),
+    letter('M'),
+    keys::OEM_3,
+    keys::OEM_4,
+    keys::OEM_6,
+    keys::SPACE,
+    keys::KEY_3,
+    keys::KEY_4,
+    keys::KEY_5,
+    keys::LEFT,
+    keys::UP,
+    keys::DOWN,
+    keys::TAB,
+    keys::BACK,
+    keys::DELETE,
+    keys::RETURN,
+    keys::ESCAPE,
+    keys::F11,
+    keys::CAPITAL,
 ];
 
-fn step() -> impl Strategy<Value = Step> {
+/// Modifiers a run can start with already down.
+const START_HELD: [u16; 5] = [
+    keys::LCONTROL,
+    keys::RCONTROL,
+    keys::LSHIFT,
+    keys::RSHIFT,
+    keys::LMENU,
+];
+
+fn mode() -> impl Strategy<Value = Mode> {
+    prop_oneof![Just(Mode::Active), Just(Mode::Game), Just(Mode::Off)]
+}
+
+fn app() -> impl Strategy<Value = App> {
+    prop_oneof![Just(App::Other), Just(App::Explorer), Just(App::Terminal)]
+}
+
+fn button() -> impl Strategy<Value = MouseButton> {
     prop_oneof![
-        8 => (0..KEYS.len(), any::<bool>()).prop_map(|(key, repeat)| Step::Key(key, repeat)),
-        1 => prop_oneof![Just(Mode::Active), Just(Mode::Game), Just(Mode::Off)].prop_map(Step::Mode),
-        1 => prop_oneof![Just(App::Other), Just(App::Explorer), Just(App::Terminal)].prop_map(Step::App),
-        1 => prop_oneof![Just(MouseButton::Left), Just(MouseButton::Right)].prop_map(Step::Click),
+        Just(MouseButton::Left),
+        Just(MouseButton::Right),
+        Just(MouseButton::Middle)
     ]
 }
 
@@ -1244,15 +1321,57 @@ fn groups() -> impl Strategy<Value = Groups> {
     })
 }
 
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        40 => (0..KEYS.len(), prop::bool::weighted(0.25))
+            .prop_map(|(key, repeat)| Step::Key(key, repeat)),
+        2 => Just(Step::AltGr),
+        3 => button().prop_map(Step::Mouse),
+        2 => mode().prop_map(Step::Mode),
+        1 => app().prop_map(Step::App),
+        1 => groups().prop_map(Step::Groups),
+        1 => lang().prop_map(Step::Lang),
+        1 => Just(Step::Lock),
+    ]
+}
+
 /// With no Cmd, Option, or other key held, Windows sees exactly the Ctrl and Shift keys held.
+/// Keys held since before the engine started are left out: it can't know about them.
 fn assert_settled(sim: &Sim) {
+    let modifiers = [keys::LSHIFT, keys::RSHIFT, keys::LCONTROL, keys::RCONTROL];
     let busy = sim
         .physical
         .iter()
-        .any(|vk| ![keys::LSHIFT, keys::RSHIFT, keys::LCONTROL, keys::RCONTROL].contains(vk));
+        .any(|vk| !modifiers.contains(vk) && !sim.unseen.contains(vk));
     if !busy {
-        assert_eq!(sim.windows, sim.physical);
+        let windows: BTreeSet<u16> = sim.windows.difference(&sim.unseen).copied().collect();
+        let physical: BTreeSet<u16> = sim.physical.difference(&sim.unseen).copied().collect();
+        assert_eq!(windows, physical);
     }
+}
+
+fn lock(sim: &mut Sim, buttons: &mut BTreeSet<u8>) {
+    let held: Vec<u16> = sim.physical.iter().copied().collect();
+    for vk in held {
+        sim.release_unseen(vk);
+        if vk == keys::RMENU {
+            sim.windows.remove(&keys::LCONTROL);
+        }
+    }
+    for id in std::mem::take(buttons) {
+        sim.mouse.remove(&id);
+    }
+    sim.reset();
+    assert!(
+        sim.windows.is_empty(),
+        "after unlock Windows sees {:x?}",
+        sim.windows
+    );
+    assert!(!sim.hook);
+}
+
+fn mouse_button(id: u8) -> MouseButton {
+    [MouseButton::Left, MouseButton::Right, MouseButton::Middle][usize::from(id)]
 }
 
 proptest! {
@@ -1260,11 +1379,16 @@ proptest! {
 
     #[test]
     fn any_sequence_leaves_nothing_stuck(
-        steps in prop::collection::vec(step(), 0..60),
+        start in prop::collection::btree_set(0..START_HELD.len(), 0..3),
+        steps in prop::collection::vec(step(), 0..80),
         lang in lang(),
         groups in groups(),
     ) {
         let mut sim = Sim::with(groups, lang);
+        let mut buttons = BTreeSet::new();
+        for index in start {
+            sim.hold_unseen(START_HELD[index]);
+        }
         for step in steps {
             match step {
                 Step::Key(index, repeat) => {
@@ -1275,17 +1399,34 @@ proptest! {
                         sim.press(vk);
                     }
                 }
+                Step::AltGr => {
+                    let held = sim.physical.contains(&keys::RMENU);
+                    sim.altgr(!held);
+                }
+                Step::Mouse(button) => {
+                    let id = button as u8;
+                    let down = buttons.insert(id);
+                    if !down {
+                        buttons.remove(&id);
+                    }
+                    sim.mouse(button, down);
+                }
                 Step::Mode(mode) => {
                     sim.set_mode(mode);
                 }
                 Step::App(app) => sim.ctx.app = app,
-                Step::Click(button) => {
-                    sim.mouse(button, true);
-                    sim.mouse(button, false);
-                }
+                Step::Groups(groups) => sim.engine.set_groups(groups),
+                Step::Lang(lang) => sim.engine.set_lang_hotkey(lang),
+                Step::Lock => lock(&mut sim, &mut buttons),
             }
-            prop_assert_eq!(sim.hook, sim.engine.cmd_held() && groups.cmd_as_ctrl);
+            prop_assert!(sim.engine.cmd_held() || !sim.hook, "mouse hook on without Cmd");
             assert_settled(&sim);
+        }
+        for id in std::mem::take(&mut buttons) {
+            sim.mouse(mouse_button(id), false);
+        }
+        if sim.physical.contains(&keys::RMENU) {
+            sim.altgr(false);
         }
         let held: Vec<u16> = sim.physical.iter().copied().collect();
         for vk in held {

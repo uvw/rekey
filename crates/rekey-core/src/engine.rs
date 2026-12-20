@@ -136,7 +136,7 @@ impl Engine {
                 Decision::Pass
             };
         }
-        if matches!(vk, keys::RMENU | keys::SHIFT | keys::CONTROL | keys::MENU) {
+        if matches!(vk, keys::SHIFT | keys::CONTROL | keys::MENU) {
             return Decision::Pass;
         }
         let mut adopted = Vec::new();
@@ -321,6 +321,9 @@ impl Engine {
                 return Decision::Swallow(Vec::new());
             }
             self.os.insert(mod_key);
+            if ModKeys::MENU.contains(mod_key) {
+                self.touched = false;
+            }
             return Decision::Pass;
         }
         // A key the engine never saw go down was down before rekey started, so Windows has it.
@@ -506,9 +509,8 @@ impl Engine {
     }
 
     fn apply(&mut self, release: ModKeys, press: ModKeys, out: &mut Vec<Output>) {
-        let menu_keys = ModKeys::LALT | ModKeys::RALT | ModKeys::WIN;
         for mod_key in release.iter() {
-            if menu_keys.contains(mod_key) && !self.touched {
+            if ModKeys::MENU.contains(mod_key) && !self.touched {
                 out.extend([key(keys::DUMMY, true), key(keys::DUMMY, false)]);
                 self.touched = true;
             }
@@ -518,7 +520,7 @@ impl Engine {
         for mod_key in press.iter() {
             out.push(key(mod_key.vk(), true));
             self.os.insert(mod_key);
-            if menu_keys.contains(mod_key) {
+            if ModKeys::MENU.contains(mod_key) {
                 self.touched = false;
             }
         }
