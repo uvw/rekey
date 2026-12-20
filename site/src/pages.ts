@@ -29,6 +29,8 @@ export interface DocPage {
   /** Replaces the title taken from the file's first heading. */
   title?: string;
   description: string;
+  /** `##` sections the site leaves out, by heading. Each must exist. */
+  omit?: string[];
 }
 
 /**
@@ -41,6 +43,7 @@ export const docPages: Record<string, DocPage> = {
     title: "Design",
     description:
       "How Rekey works: the key rules, game pausing, the engine, the Windows side, the config, and the limits.",
+    omit: ["Approaches", "Calls made for the first version"],
   },
   "SECURITY.md": {
     slug: "security",
@@ -48,6 +51,24 @@ export const docPages: Record<string, DocPage> = {
       "How to report a vulnerability in Rekey, and how to check a download.",
   },
 };
+
+/** A published file's Markdown, without the sections its page omits. */
+export function pageSource(path: string): string {
+  const source = readRepoFile(path);
+  const omit = docPages[path]?.omit ?? [];
+  const [head = "", ...sections] = source.split(/^(?=## )/m);
+  const heading = (section: string) =>
+    section.slice(3, section.indexOf("\n")).trim();
+  for (const name of omit) {
+    if (!sections.some((section) => heading(section) === name)) {
+      throw new Error(`${path} has no "## ${name}" section to omit`);
+    }
+  }
+  return [
+    head,
+    ...sections.filter((section) => !omit.includes(heading(section))),
+  ].join("");
+}
 
 /** Every file the site renders Markdown from, whole or in sections. */
 export const renderedFiles = Object.keys(docPages);

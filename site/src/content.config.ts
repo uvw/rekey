@@ -8,8 +8,8 @@ import { aroundTable } from "./keys.ts";
 import {
   docPages,
   headingSlug,
+  pageSource,
   pageTitle,
-  readRepoFile,
   repoRoot,
 } from "./pages.ts";
 
@@ -34,7 +34,7 @@ function repoDocs(): Loader {
       const sync = async () => {
         store.clear();
         for (const [path, page] of Object.entries(docPages)) {
-          const body = readRepoFile(path);
+          const body = pageSource(path);
           const data = await parseData({
             id: page.slug,
             data: { title: pageTitle(path), description: page.description },
