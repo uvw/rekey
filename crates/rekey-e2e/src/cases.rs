@@ -128,6 +128,7 @@ pub const CASES: &[Case] = &[
     case("ctrl-cmd-r", "+LCtrl +LWin +R -R -LWin -LCtrl", "p+LCtrl s-LCtrl s+LWin s+R s-R s-LWin s+LCtrl p-LCtrl", NONE),
     case("ctrl-cmd-q", "+LCtrl +LWin +Q -Q -LWin -LCtrl", "p+LCtrl p-LCtrl", &["Lock"]),
     case("ctrl-cmd-f", "+LCtrl +LWin +F -F -LWin -LCtrl", "p+LCtrl s-LCtrl s+F11 s-F11 s+LCtrl p-LCtrl", NONE),
+    case("ctrl-cmd-f-ctrl-first", "+LCtrl +LWin +F -F -LCtrl -LWin", "p+LCtrl p-LCtrl s+F11 s-F11", NONE),
     case("ctrl-cmd-space", "+LCtrl +LWin +Space -Space -LWin -LCtrl", "p+LCtrl s-LCtrl s+LWin s+Period s-Period s-LWin s+LCtrl p-LCtrl", NONE),
     case("cmd-shift-3", "+LWin +LShift +3 -3 -LWin -LShift", "p+LShift s-LShift s+LWin s+PrtScn s-PrtScn s-LWin s+LShift p-LShift", NONE),
     case("cmd-shift-4", "+LWin +LShift +4 -4 -LWin -LShift", "p+LShift s+LWin s+S s-S s-LWin p-LShift", NONE),
