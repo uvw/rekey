@@ -15,13 +15,14 @@ pub enum Toggle {
 }
 
 impl Toggle {
-    /// `Language Hotkey` wins over the older `Hotkey`. "3" means no hot key, and "4" is the
-    /// grave accent that only Thai layouts use, which rekey can't send.
+    /// `Language Hotkey` wins over the older `Hotkey`. With neither set, Windows uses its
+    /// default, Left Alt+Shift. "3" means no hot key, and "4" is the grave accent that only
+    /// Thai layouts use, which rekey can't send.
     pub fn parse(language_hotkey: Option<&str>, hotkey: Option<&str>) -> Self {
         match language_hotkey.or(hotkey).map(str::trim) {
-            Some("1") => Self::AltShift,
+            None | Some("1") => Self::AltShift,
             Some("2") => Self::CtrlShift,
-            _ => Self::None,
+            Some(_) => Self::None,
         }
     }
 
@@ -77,7 +78,12 @@ mod tests {
         assert_eq!(Toggle::parse(Some("2"), None), Toggle::CtrlShift);
         assert_eq!(Toggle::parse(Some("3"), None), Toggle::None);
         assert_eq!(Toggle::parse(Some("4"), None), Toggle::None);
-        assert_eq!(Toggle::parse(None, None), Toggle::None);
+        assert_eq!(Toggle::parse(Some(""), None), Toggle::None);
+    }
+
+    #[test]
+    fn missing_values_mean_the_windows_default() {
+        assert_eq!(Toggle::parse(None, None), Toggle::AltShift);
     }
 
     #[test]

@@ -7,7 +7,7 @@ use crate::focus::{self, Focus};
 use crate::lang::Toggle;
 use crate::log::log;
 use crate::{actions, win};
-use rekey_core::engine::{Context, Decision, Engine, KeyEvent, MARKER, MouseButton, Output};
+use rekey_core::engine::{Context, Decision, Engine, KeyEvent, MARKER, Mode, MouseButton, Output};
 use rekey_core::{Command, Config, keys};
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -127,6 +127,16 @@ impl State {
             app: self.focus.app,
         }
     }
+
+    /// When the mode just left Active, the outputs that return Windows' modifiers to what's
+    /// physically held. The engine doesn't notice a mode change on its own.
+    fn release_on_leaving_active(&mut self, before: Mode) -> Vec<Output> {
+        if before == Mode::Active && self.context().mode != Mode::Active {
+            self.engine.release_injected()
+        } else {
+            Vec::new()
+        }
+    }
 }
 
 thread_local! {
@@ -214,7 +224,7 @@ fn run(setup: Setup, inbox: &Receiver<Request>, ready: &Sender<Result<u32, Strin
         }
     }
 
-    let outputs = with_state(|state| state.engine.release_injected()).unwrap_or_default();
+    let outputs = with_state(|state| state.engine.reset()).unwrap_or_default();
     send_outputs(outputs);
     set_mouse_hook(false);
     // SAFETY: the hooks were installed above on this thread.
@@ -243,7 +253,12 @@ fn handle_requests(inbox: &Receiver<Request>) -> bool {
                 with_state(|state| state.engine.set_lang_hotkey(toggle.hotkey()));
             }
             Request::Pause(paused) => {
-                with_state(|state| state.paused = paused);
+                let outputs = with_state(|state| {
+                    let before = state.context().mode;
+                    state.paused = paused;
+                    state.release_on_leaving_active(before)
+                });
+                send_outputs(outputs.unwrap_or_default());
             }
             Request::Reset => {
                 let outputs = with_state(|state| state.engine.reset()).unwrap_or_default();
@@ -274,10 +289,15 @@ fn refresh_focus() {
             );
         }
         let changed = (state.focus.game != focus.game).then_some((state.daemon, focus.game));
+        let before = state.context().mode;
         state.focus = focus;
-        changed
+        (changed, state.release_on_leaving_active(before))
     });
-    if let Some(Some((daemon, game))) = changed {
+    let Some((changed, outputs)) = changed else {
+        return;
+    };
+    send_outputs(outputs);
+    if let Some((daemon, game)) = changed {
         // SAFETY: posting to a window that has gone away fails harmlessly.
         unsafe { PostMessageW(daemon as HWND, WM_GAME_CHANGED, usize::from(game), 0) };
     }
