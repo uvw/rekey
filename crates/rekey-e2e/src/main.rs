@@ -190,7 +190,7 @@ fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize, trace: bool) 
     println!(
         "{} passed, {failed} failed, {} not run",
         outcomes.len() - failed,
-        total - outcomes.len()
+        total.saturating_sub(outcomes.len())
     );
     match stop {
         Some(Stop::Failed(reason) | Stop::FocusLost(reason)) => {
@@ -287,7 +287,8 @@ fn live(options: &Options) -> Result<bool, String> {
     }
     let dir = run::scratch_dir();
     std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    let total = cases.len() + usize::from(settings_shot.is_some());
+    let total =
+        cases.len() + usize::from(settings_shot.is_some()) + usize::from(alt_shift.is_some());
     println!("rekey-e2e: {total} checks, language hot key {lang:?}. Hands off the keyboard.");
     let plan = run::Plan {
         exe: &exe,
