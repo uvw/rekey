@@ -9,8 +9,13 @@ CHANGELOG.md
 .claude/worktrees
 docs/local
 
-# The website's lockfile, build output, Astro's generated types, and local screenshots
+# The website's packages, lockfile, build output, Astro's generated types, and
+# local screenshots
+site/node_modules
 site/package-lock.json
 site/dist
 site/.astro
 site/.preview
+
+# cargo-about's Markdown template; Prettier's Handlebars parser mangles it
+about.hbs
