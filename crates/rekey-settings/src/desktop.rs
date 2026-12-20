@@ -19,7 +19,9 @@ use crate::{autostart, registry, wide};
 
 const PERSONALIZE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const ACCENT_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
-const REPLY_TIMEOUT_MS: u32 = 500;
+/// The page asks for the daemon's state every 2 seconds on the UI thread, so a hung daemon
+/// may stall the window only this long.
+const REPLY_TIMEOUT_MS: u32 = 100;
 
 /// Whether apps use the dark theme.
 pub fn dark_mode() -> bool {
@@ -108,7 +110,7 @@ impl System for Desktop {
     fn set_paused(&self, paused: bool) -> Result<(), String> {
         self.send(ipc::MSG_PAUSE, usize::from(paused))
             .map(drop)
-            .ok_or_else(|| "rekey isn't running.".to_owned())
+            .ok_or_else(|| "Rekey isn't running.".to_owned())
     }
 
     fn start_daemon(&self) -> Result<(), String> {
@@ -119,7 +121,7 @@ impl System for Desktop {
             .stderr(Stdio::null())
             .spawn()
             .map(drop)
-            .map_err(|e| format!("Can't start rekey: {e}"))
+            .map_err(|e| format!("Can't start Rekey: {e}"))
     }
 
     fn autostart(&self) -> autostart::Status {
