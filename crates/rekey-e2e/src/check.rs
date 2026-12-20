@@ -6,7 +6,7 @@ use rekey_core::keys;
 /// The `dwExtraInfo` on every event the harness injects. rekey treats it as physical input.
 pub const HARNESS_TAG: usize = 0xE2E0_0001;
 /// The `dwExtraInfo` on rekey's own events.
-pub const REKEY_MARKER: usize = 0x5245_4B59;
+pub const REKEY_MARKER: usize = rekey_core::engine::MARKER;
 
 /// The daemon's log lines the harness waits for.
 pub const HOOK_INSTALLED: &str = "hook installed";

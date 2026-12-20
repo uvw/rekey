@@ -8,6 +8,8 @@ mod instance;
 mod lang;
 mod notation;
 mod run;
+#[cfg(test)]
+mod sim;
 mod win;
 
 use cases::{CASES, Resolved};
