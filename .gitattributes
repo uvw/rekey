@@ -1,0 +1,28 @@
+# Normalize line endings on checkin and check out LF everywhere, so builds and
+# Prettier agree on Windows too. Git still decides text or binary by content.
+* text=auto eol=lf
+
+# Scripts that must keep a specific line ending regardless of platform.
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Force LF for source and config.
+*.rs text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.svg text eol=lf
+
+# Binary assets. Never normalize or diff them as text.
+*.png binary
+*.ico binary
+*.dll binary
+*.exe binary
+*.zip binary

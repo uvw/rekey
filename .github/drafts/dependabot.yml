@@ -1,0 +1,50 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # A week for a bad release to be noticed and yanked before it's proposed.
+    # Security updates aren't delayed.
+    cooldown:
+      default-days: 7
+    # A crate changes the shipped exe, so its update is a fix that makes a
+    # release.
+    commit-message:
+      prefix: fix
+      include: scope
+    # A dependency joins the first group that matches it, so the narrow group
+    # comes first and gets a pull request of its own.
+    groups:
+      # Microsoft's Windows crates, whose updates can change the Win32 and
+      # WebView2 bindings the FFI modules call.
+      windows:
+        patterns: ["windows-*", "webview2-*"]
+      cargo:
+        patterns: ["*"]
+  # Prettier and markdownlint-cli2 never reach the exe, so their updates make no
+  # release.
+  - package-ecosystem: npm
+    directory: /tools
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      tools:
+        patterns: ["*"]
+  # The workflows' actions never reach the exe, so their updates make no
+  # release. The prefix holds the deps scope itself, so titles start ci(deps):.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,43 @@
+name: Bug report
+description: A key or shortcut did the wrong thing, or rekey misbehaved.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The keys you pressed, what rekey did, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App in focus
+      description: The program you were typing in, such as Explorer or a game.
+  - type: input
+    id: version
+    attributes:
+      label: rekey version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: layouts
+    attributes:
+      label: Keyboard layouts
+      description: The input languages and layouts Windows has, such as English (Birman).
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >-
+        Optional. The last lines of `%LOCALAPPDATA%\rekey\rekey.log`. Remove
+        anything private, such as folder names.
+      render: text

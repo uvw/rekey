@@ -7,3 +7,9 @@ CLAUDE.local.md
 
 # Local-only docs. Everything else under docs/ is committed.
 docs/local/
+
+# The Markdown tools' npm packages, installed by `npm ci --prefix tools`
+/tools/node_modules/
+
+# Cargo build output
+/target/

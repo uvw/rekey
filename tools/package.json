@@ -1,0 +1,12 @@
+{
+  "name": "rekey-tools",
+  "private": true,
+  "description": "The Markdown and YAML formatter and the Markdown linter the checks run, pinned for Dependabot",
+  "devDependencies": {
+    "markdownlint-cli2": "0.24.1",
+    "prettier": "3.10.1"
+  },
+  "overrides": {
+    "katex": "0.18.4"
+  }
+}

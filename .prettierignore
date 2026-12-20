@@ -1,0 +1,10 @@
+target
+Cargo.lock
+tools/package-lock.json
+
+# release-please writes it, and rewrites it on every release
+CHANGELOG.md
+
+# Agent worktrees and local-only docs
+.claude/worktrees
+docs/local
