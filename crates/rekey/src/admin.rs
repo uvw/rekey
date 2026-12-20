@@ -13,8 +13,8 @@ pub struct AdminTask {
     pub data_dir: Option<String>,
 }
 
-/// Parses `on|off [--instance NAME] [--data-dir PATH]`. An elevated process starts with a
-/// fresh environment, so the settings page passes the instance and data folder as arguments.
+/// Parses `on|off [INSTANCE] [--data-dir PATH]`. An elevated process may start with a fresh
+/// environment, so the settings page passes a named instance as an argument.
 pub fn parse(args: &[&str]) -> Result<AdminTask, String> {
     let (on, rest) = match args.split_first() {
         Some((&"on", rest)) => (true, rest),
@@ -26,14 +26,16 @@ pub fn parse(args: &[&str]) -> Result<AdminTask, String> {
         instance: None,
         data_dir: None,
     };
-    let mut rest = rest.iter();
+    let mut rest = rest.iter().peekable();
+    if let Some(instance) = rest.next_if(|arg| !arg.starts_with("--")) {
+        task.instance = Some((*instance).to_owned());
+    }
     while let Some(flag) = rest.next() {
         let value = rest
             .next()
             .map(|value| (*value).to_owned())
             .ok_or_else(|| format!("{flag} needs a value"))?;
         match *flag {
-            "--instance" => task.instance = Some(value),
             "--data-dir" => task.data_dir = Some(value),
             other => return Err(format!("unknown option {other}")),
         }
@@ -50,14 +52,15 @@ pub fn run(args: &[&str]) -> i32 {
             return 2;
         }
     };
-    if let Some(instance) = &task.instance {
-        win::set_env(ipc::INSTANCE_VAR, instance);
-    }
     if let Some(dir) = &task.data_dir {
         win::set_env(ipc::DATA_DIR_VAR, dir);
     }
     crate::log::init(crate::settings_log());
-    match rekey_settings::autostart::set_admin_task(task.on) {
+    let result = match &task.instance {
+        Some(instance) => rekey_settings::autostart::set_admin_task_for(instance, task.on),
+        None => rekey_settings::autostart::set_admin_task(task.on),
+    };
+    match result {
         Ok(()) => {
             log!("admin task turned {}", if task.on { "on" } else { "off" });
             0
@@ -88,16 +91,18 @@ mod tests {
 
     #[test]
     fn parses_the_instance_and_folder() {
-        let task = parse(&["off", "--data-dir", r"C:\t\x", "--instance", "e2e"]).unwrap();
-        assert_eq!(task.instance.as_deref(), Some("e2e"));
+        let task = parse(&["off", "settings-dev", "--data-dir", r"C:\t\x"]).unwrap();
+        assert_eq!(task.instance.as_deref(), Some("settings-dev"));
         assert_eq!(task.data_dir.as_deref(), Some(r"C:\t\x"));
+        assert_eq!(parse(&["on", "--data-dir", "d"]).unwrap().instance, None);
     }
 
     #[test]
     fn rejects_bad_arguments() {
         assert!(parse(&[]).is_err());
         assert!(parse(&["maybe"]).is_err());
-        assert!(parse(&["on", "--instance"]).is_err());
+        assert!(parse(&["on", "--data-dir"]).is_err());
+        assert!(parse(&["on", "a", "b"]).is_err());
         assert!(parse(&["on", "--force", "x"]).is_err());
     }
 }
