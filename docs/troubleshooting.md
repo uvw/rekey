@@ -1,0 +1,136 @@
+# Troubleshooting
+
+## Summary
+
+Fixes for what can go wrong with Rekey, from stuck keys to games and Remote
+Desktop. [Limits](design.md#limits) in the design explains why some of these
+can't be fixed. If none of this helps, see
+[Reporting a problem](#reporting-a-problem).
+
+## A key seems stuck
+
+A letter sends a shortcut, such as `w` closing a tab, or clicks act like
+Ctrl+clicks. Rekey missed a key coming up. That happens when a KVM switch
+changes machines while you hold a key, or when the Ctrl+Alt+Del screen or a UAC
+prompt takes the key's release.
+
+Tap the key that seems stuck: Cmd, Ctrl, Option, or Shift. Rekey also resets
+every key when you unlock the PC, come back from the Ctrl+Alt+Del screen or a
+UAC prompt, or wake the PC from sleep.
+
+Release every key before you switch the KVM, and this won't happen.
+
+## A game kicks you or misbehaves
+
+Rekey pauses its shortcuts while a game from Steam, Epic, GOG, or Xbox is in
+focus. Other games need adding to the games list:
+
+1. Start the game, then find its program's file name, such as `cs2.exe`, in Task
+   Manager's **Details** tab.
+2. Open Rekey's settings and add the file name under **Games**.
+
+CapsLock keeps switching the input language in a game, so chat works in both
+languages.
+
+Pausing leaves Rekey's keyboard hook installed. If a game's anti-cheat still
+flags or kicks you, quit Rekey from its tray menu before you start the game.
+Please [report it](#reporting-a-problem) with the game's name.
+
+**Pause in any full-screen app** checks a window only when it gets focus. A
+window that goes full screen while in focus, such as a browser after F11, pauses
+Rekey once you switch away and back.
+
+## Shortcuts don't work in an admin window
+
+Windows blocks a normal program from sending keys to a program running as
+administrator. In such a window, Rekey passes every key through unchanged, so
+Cmd acts as the Windows key: Cmd+L locks the PC, and Cmd+V opens clipboard
+history. Use the Ctrl shortcuts there. Admin windows include an elevated
+terminal, Registry Editor, and some installers.
+
+## Narrator's CapsLock commands don't work
+
+Narrator uses CapsLock as its Narrator key by default, and Rekey turns CapsLock
+into the language switch. Pick one:
+
+1. Turn off **Language switch** in Rekey's settings while you use Narrator.
+2. If your keyboard has an Insert key, make it the Narrator key: Windows
+   Settings, Accessibility, Narrator, then set **Narrator key** to Insert.
+
+## Another keyboard gets the Mac mapping too
+
+Rekey can't tell keyboards apart, so every keyboard on the PC gets the Mac
+mapping. On a laptop, the built-in keyboard's Windows key acts as Cmd and no
+longer opens Start, and Alt acts as Option.
+
+Pause Rekey from its tray menu while you use the other keyboard. With Rekey
+running, Ctrl+Windows key + a key sends the Windows key + that key.
+
+## Remote Desktop
+
+When you connect from a Mac with Microsoft's Windows App, the app turns Cmd+C,
+Cmd+X, Cmd+V, Cmd+A, Cmd+Z, Cmd+F, and Cmd+W into Ctrl shortcuts before they
+reach Windows. Rekey on the PC sees plain Ctrl for those keys and maps the other
+Cmd shortcuts itself. The two mappings stack:
+
+1. Rekey's Ctrl+Cmd chords on those seven keys don't work in the session.
+   Ctrl+Cmd+F arrives as Ctrl+F, and Ctrl+Cmd+V as Ctrl+V.
+2. In Unicode keyboard mode the app sends characters, not keys, and Rekey can't
+   remap them. Switch to scancode mode: **Connections**, **Keyboard Mode**,
+   **Scancode**, or Control+Cmd+K.
+
+When you connect from this PC to another one, Rekey remaps keys before the
+Remote Desktop client sees them. Run Rekey on one end of the connection only.
+With Rekey on both, the far one remaps what the near one sends again.
+
+## Rekey doesn't start at sign-in
+
+1. Check that **Start with Windows** is on, and that Task Manager's **Startup
+   apps** page doesn't list Rekey as disabled.
+2. If you moved the folder, turn Start with Windows off and on again from the
+   new copy.
+3. Read the end of the [log](#the-log). Rekey logs why it couldn't start.
+
+## Windows says a file is missing
+
+`rekey.exe` needs `WebView2Loader.dll` in the same folder. If Windows says it
+can't find the DLL, unzip the release again and keep both files together.
+
+If the settings window says the WebView2 Runtime is missing, install it from the
+link in the message. Windows 11 ships it, so this is rare.
+
+## The log
+
+Rekey writes start, stop, config reloads, and errors to
+`%LOCALAPPDATA%\rekey\rekey.log`, and keeps the previous file as `rekey.log.1`.
+Paste `%LOCALAPPDATA%\rekey` into File Explorer's address bar to open the
+folder. The log holds no keys you press.
+
+### Logging key events
+
+**Tracing writes every key you press to the log, passwords included.** Turn it
+on only to reproduce a problem, and turn it off right after.
+
+1. Quit Rekey from its tray menu.
+2. Start it with tracing on from PowerShell, with the path of your copy:
+
+   ```powershell
+   $env:REKEY_TRACE = "1"
+   & "$env:LOCALAPPDATA\Programs\rekey\rekey.exe"
+   ```
+
+3. Reproduce the problem.
+4. Quit Rekey from its tray menu, close the PowerShell window, and start
+   `rekey.exe` as usual.
+5. Copy the lines you need, then delete `rekey.log` and `rekey.log.1`.
+
+Never set `REKEY_TRACE` in Windows' environment variables settings. Rekey would
+then log every key from every sign-in on.
+
+## Reporting a problem
+
+Open an issue at <https://github.com/uvw/rekey/issues>. Say which version you
+run, the keys you pressed, what happened, and which program was in focus. Add
+the log lines from around that moment. Remove anything private from a trace
+first. Report a security problem privately, as [SECURITY.md](../SECURITY.md)
+describes.

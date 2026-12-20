@@ -1,0 +1,92 @@
+# Installing Rekey
+
+## Summary
+
+Rekey is portable: a folder with `rekey.exe` and `WebView2Loader.dll`, no
+installer, and no admin rights. This page covers installing it, switching over
+from PowerToys Keyboard Manager or an AutoHotkey script, starting it with
+Windows, updating, and uninstalling.
+
+Rekey needs 64-bit Windows 11, which ships the WebView2 runtime the settings
+window uses.
+
+## Install
+
+1. Download `rekey_<version>_x64_portable.zip` from the
+   [releases page](https://github.com/uvw/rekey/releases/latest).
+2. Unzip it into a folder you'll keep, such as `%LOCALAPPDATA%\Programs\rekey`.
+   Keep `rekey.exe` and `WebView2Loader.dll` together; the settings window can't
+   open without the DLL.
+3. Run `rekey.exe`. The builds aren't signed yet, so SmartScreen warns on first
+   launch: select **More info**, then **Run anyway**.
+
+Rekey's icon, a Cmd symbol, appears in the tray. Click it to open settings, or
+right-click it for the menu. Running `rekey.exe` again also opens settings.
+
+Rekey keeps its files in two folders:
+
+| Folder                 | Holds                                                   |
+| ---------------------- | ------------------------------------------------------- |
+| `%APPDATA%\rekey`      | `config.toml`, the settings                             |
+| `%LOCALAPPDATA%\rekey` | `rekey.log`, and the settings window's WebView2 profile |
+
+## Switching over from PowerToys Keyboard Manager
+
+Two remappers running at once fight over the same keys. Which one wins can
+change after a reboot or a PowerToys update.
+
+1. Open PowerToys Settings and select **Keyboard Manager**.
+2. Turn Keyboard Manager off at the top of the page.
+
+If you keep other remaps in Keyboard Manager, delete only the ones Rekey
+replaces instead: the Windows key, Alt, and CapsLock remaps and their shortcuts.
+The other PowerToys utilities don't conflict with Rekey.
+
+## Switching over from an AutoHotkey script
+
+1. Stop the script: right-click its tray icon and select **Exit**. A compiled
+   script without an icon shows up under its own name in Task Manager's
+   **Processes** tab; end it there.
+2. Remove its startup entry, so it doesn't come back at sign-in. Open Task
+   Manager's **Startup apps** page, select the script, and select **Disable**.
+   If it starts from a shortcut in the Startup folder, press Win+R, run
+   `shell:startup`, and delete the shortcut.
+
+## Start with Windows
+
+Turn on **Start with Windows** in settings, or check it in the tray menu. Rekey
+then starts when you sign in. No admin rights are needed.
+
+The switch writes a `rekey` value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that holds the path of the
+`rekey.exe` you turned it on from. If you move the folder, turn the switch off
+and on again from the new copy.
+
+Task Manager's **Startup apps** page lists Rekey too. Disabling it there stops
+Rekey from starting, though the switch in Rekey still shows on.
+
+## Updating
+
+1. Quit Rekey from its tray menu. A second `rekey.exe` started while the first
+   runs only opens the first one's settings.
+2. Unzip the new version into the same folder and replace both files.
+3. Run `rekey.exe`.
+
+Your settings stay in `%APPDATA%\rekey`. Start with Windows keeps working,
+because the path hasn't changed. If you unzipped the new version somewhere else,
+turn Start with Windows off and on again in it, then delete the old folder.
+
+## Uninstall
+
+1. Turn off **Start with Windows** in settings or the tray menu. Otherwise the
+   startup entry stays behind, pointing at a file that's gone.
+2. Quit Rekey from its tray menu.
+3. Delete the folder that holds `rekey.exe`.
+4. Delete `%APPDATA%\rekey` and `%LOCALAPPDATA%\rekey`.
+
+If you deleted the folder before step 1, open Task Manager's **Startup apps**
+page and disable Rekey, or delete the `rekey` value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` in Registry Editor.
+
+To go back to PowerToys Keyboard Manager or your AutoHotkey script, turn it on
+again once Rekey has quit.
