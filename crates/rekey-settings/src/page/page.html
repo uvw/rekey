@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>rekey settings</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/page.css" />
+    <script src="/page.js" defer></script>
+  </head>
+  <body>
+    <main class="page" aria-busy="true">
+      <header class="card hero">
+        <div class="hero-icon" aria-hidden="true">⌘</div>
+        <div class="hero-text">
+          <h1>rekey</h1>
+          <p id="status" class="status" role="status">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="status-text"></span>
+          </p>
+          <p id="status-detail" class="secondary"></p>
+        </div>
+        <button id="pause" type="button" class="button accent" hidden></button>
+      </header>
+
+      <div id="config-error" class="card notice" role="alert" hidden>
+        <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="8" />
+          <path d="M8 4v5M8 11.5v.5" />
+        </svg>
+        <div>
+          <p class="strong">The config file has an error, so changes can't be saved.</p>
+          <pre id="config-error-text" class="secondary"></pre>
+        </div>
+      </div>
+
+      <section aria-labelledby="general-heading">
+        <h2 id="general-heading">General</h2>
+        <div class="stack" id="general"></div>
+      </section>
+
+      <section aria-labelledby="shortcuts-heading">
+        <h2 id="shortcuts-heading">Shortcuts</h2>
+        <div class="stack" id="groups"></div>
+      </section>
+
+      <section aria-labelledby="games-heading">
+        <h2 id="games-heading">Games</h2>
+        <div class="stack">
+          <div class="card games">
+            <div class="row">
+              <div class="row-text">
+                <p class="strong" id="games-title">Programs that pause rekey</p>
+                <p class="secondary" id="games-description">
+                  Shortcuts pause while one of these is in focus. CapsLock still switches the
+                  language.
+                </p>
+              </div>
+            </div>
+            <form id="add-game" class="add-game" novalidate>
+              <label for="game-name" class="visually-hidden">Program file name</label>
+              <input
+                id="game-name"
+                name="name"
+                type="text"
+                placeholder="Program file name, such as cs2.exe"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="game-error"
+              />
+              <button type="submit" class="button">Add</button>
+            </form>
+            <p id="game-error" class="field-error" aria-live="polite"></p>
+            <ul id="game-list" class="game-list" aria-labelledby="games-title"></ul>
+            <p id="games-empty" class="empty secondary" hidden>No programs yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <button id="open-config" type="button" class="button subtle">Open config file</button>
+        <span id="version" class="secondary"></span>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast" role="alert" hidden></div>
+  </body>
+</html>
