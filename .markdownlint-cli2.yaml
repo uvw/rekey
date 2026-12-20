@@ -10,6 +10,9 @@ ignores:
   - target
   # The Markdown tools' npm packages: vendored.
   - tools/node_modules
+  # The website's npm packages and build output: vendored and generated.
+  - site/node_modules
+  - site/dist
   # release-please writes it, with lines longer than 80 columns: generated.
   - CHANGELOG.md
   # Agent worktrees: copies of this checkout.

@@ -1,0 +1,141 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { getEntry, render } from "astro:content";
+import ShortcutTable from "../components/ShortcutTable.astro";
+import Keys from "../components/Keys.astro";
+import { KEYS_SECTIONS } from "../content.config.ts";
+import {
+  DOES,
+  MAC,
+  SENDS,
+  appShortcuts,
+  cmdShortcuts,
+  groups,
+  optionShortcuts,
+  type Column,
+  type Row,
+} from "../keys.ts";
+import { headingSlug } from "../pages.ts";
+
+const TABLES: Record<string, { rows: Row[]; columns: Column[] }> = {
+  "Cmd shortcuts that differ from Ctrl": {
+    rows: cmdShortcuts,
+    columns: [
+      { key: MAC, kind: "mac" },
+      { key: DOES, label: "On a Mac", kind: "text" },
+      { key: SENDS, kind: "windows" },
+    ],
+  },
+  "Option shortcuts": {
+    rows: optionShortcuts,
+    columns: [
+      { key: MAC, kind: "mac" },
+      { key: SENDS, kind: "windows" },
+    ],
+  },
+  "Per-app shortcuts": {
+    rows: appShortcuts,
+    columns: [
+      { key: "App", kind: "text" },
+      { key: MAC, kind: "mac" },
+      { key: SENDS, kind: "windows" },
+      { key: "Why", kind: "text" },
+    ],
+  },
+  Groups: {
+    rows: groups,
+    columns: [
+      { key: "Group", label: "Config key", kind: "code" },
+      { key: "What it covers", kind: "mac" },
+    ],
+  },
+};
+
+async function text(id: string) {
+  const entry = await getEntry("keys", id);
+  if (!entry) throw new Error(`The keys collection has no ${id}`);
+  return (await render(entry)).Content;
+}
+
+const Intro = await text("intro");
+const sections = await Promise.all(
+  KEYS_SECTIONS.map(async (heading) => {
+    const slug = headingSlug(heading);
+    return {
+      heading,
+      slug,
+      Before: await text(`${slug}-before`),
+      After: await text(`${slug}-after`),
+      table: TABLES[heading],
+    };
+  }),
+);
+
+const LEGEND = [
+  ["Cmd", "Cmd, either Windows key on a Mac keyboard"],
+  ["Option", "Option, left Alt"],
+  ["Shift", "Shift"],
+  ["Ctrl", "Control"],
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Shortcuts",
+    description:
+      "Every shortcut Rekey changes: the rules, the Cmd and Option shortcuts, the per-app ones, and the groups you can switch off.",
+  }}
+  headings={sections.map(({ heading, slug }) => ({ depth: 2, slug, text: heading }))}
+>
+  <Intro />
+
+  <ul class="legend not-content" aria-label="Key symbols">
+    {
+      LEGEND.map(([key, label]) => (
+        <li>
+          <Keys text={key!} side="mac" />
+          <span>{label}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <p class="legend-note">
+    Solid keys are what you press. Dashed keys are what Windows receives.
+  </p>
+
+  {
+    sections.map(({ heading, slug, Before, After, table }) => (
+      <>
+        <h2 id={slug}>{heading}</h2>
+        <Before />
+        {table && <ShortcutTable rows={table.rows} columns={table.columns} />}
+        <After />
+      </>
+    ))
+  }
+</StarlightPage>
+
+<style>
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+
+  .legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .legend-note {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+</style>

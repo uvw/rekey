@@ -1,0 +1,65 @@
+/* Light and dark colors for the home page, the key caps, and the shared header and footer.
+   Starlight sets data-theme from its theme picker; without it, the system's mode applies. */
+:root {
+  --bg: #ffffff;
+  --surface: #f5f5f8;
+  --text: #17181c;
+  --dim: #545863;
+  --line: rgb(23 24 28 / 0.12);
+  --accent: #6236c9;
+  --accent-soft: rgb(98 54 201 / 0.1);
+  --on-accent: #ffffff;
+  --key: #ffffff;
+  --key-text: #2a2b31;
+  --key-edge: #c9cad3;
+  --key-shadow: #b5b7c2;
+
+  --wrap: 70rem;
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+  --radius: 0.75rem;
+  --font:
+    "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", SFMono-Regular, Menlo, Consolas, monospace;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181c;
+    --surface: #1f2026;
+    --text: #ececf1;
+    --dim: #a5a9b6;
+    --line: rgb(236 236 241 / 0.12);
+    --accent: #b9a0ff;
+    --accent-soft: rgb(185 160 255 / 0.12);
+    --on-accent: #17181c;
+    --key: #2a2b32;
+    --key-text: #ececf1;
+    --key-edge: #3d3f49;
+    --key-shadow: #0c0c0f;
+
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #17181c;
+  --surface: #1f2026;
+  --text: #ececf1;
+  --dim: #a5a9b6;
+  --line: rgb(236 236 241 / 0.12);
+  --accent: #b9a0ff;
+  --accent-soft: rgb(185 160 255 / 0.12);
+  --on-accent: #17181c;
+  --key: #2a2b32;
+  --key-text: #ececf1;
+  --key-edge: #3d3f49;
+  --key-shadow: #0c0c0f;
+
+  color-scheme: dark;
+}

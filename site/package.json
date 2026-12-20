@@ -1,0 +1,22 @@
+{
+  "name": "rekey-site",
+  "private": true,
+  "description": "Rekey's website: the landing page, the shortcuts, and the docs, built with Astro Starlight",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "0.4.10",
+    "@astrojs/starlight": "0.43.1",
+    "astro": "7.4.13",
+    "satteri": "0.11.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "6.0.3"
+  }
+}

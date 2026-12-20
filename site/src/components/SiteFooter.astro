@@ -1,0 +1,97 @@
+---
+import BrandLockup from "./BrandLockup.astro";
+import { footerLinks } from "../nav.ts";
+import { BASE, REPO } from "../pages.ts";
+
+interface Props {
+  /** "home" spans the page; "docs" sits in Starlight's content column. */
+  variant: "home" | "docs";
+}
+
+const { variant } = Astro.props;
+---
+
+<footer class:list={["site-footer", variant]}>
+  <div class:list={["footer-grid", { wrap: variant === "home" }]}>
+    <div>
+      <a class="brand" href={BASE}><BrandLockup /></a>
+      <p class="footer-text">
+        Free and open source under the <a href={`${REPO}/blob/main/LICENSE`}>MIT license</a>.
+      </p>
+    </div>
+    <nav aria-label="Project links">
+      <ul class="footer-links">
+        {
+          footerLinks.map((link) => (
+            <li>
+              <a href={link.href}>{link.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <p class="legal">
+      Rekey isn't affiliated with Apple or Microsoft.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: 2rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .site-footer.docs {
+    margin-top: 2rem;
+  }
+
+  .site-footer p {
+    margin: 0;
+  }
+
+  .footer-grid {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  @media (min-width: 48rem) {
+    .footer-grid {
+      grid-template-columns: 1fr auto;
+      align-items: start;
+    }
+  }
+
+  .brand {
+    text-decoration: none;
+  }
+
+  .site-footer :is(.footer-text, .legal) {
+    margin-top: 0.75rem;
+    color: var(--dim);
+  }
+
+  .footer-text a {
+    color: inherit;
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .footer-links a {
+    color: var(--text);
+  }
+
+  .legal {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+  }
+</style>

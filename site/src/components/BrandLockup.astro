@@ -1,0 +1,30 @@
+---
+import { ICON } from "../pages.ts";
+
+interface Props {
+  /** The icon's height in pixels. */
+  size?: number;
+}
+
+const { size = 28 } = Astro.props;
+---
+
+<span class="brand-lockup">
+  <img src={ICON} alt="" width={size} height={size} />
+  <span>Rekey</span>
+</span>
+
+<style>
+  .brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text);
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  img {
+    display: block;
+  }
+</style>

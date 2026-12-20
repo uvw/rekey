@@ -8,3 +8,9 @@ CHANGELOG.md
 # Agent worktrees and local-only docs
 .claude/worktrees
 docs/local
+
+# The website's lockfile, build output, Astro's generated types, and local screenshots
+site/package-lock.json
+site/dist
+site/.astro
+site/.preview

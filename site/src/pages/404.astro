@@ -1,0 +1,46 @@
+---
+import { BASE, ICON } from "../pages.ts";
+import "../styles/landing.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found · Rekey</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={ICON} type="image/svg+xml" />
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <main class="not-found">
+      <img src={ICON} alt="" width="72" height="72" />
+      <h1>This page isn't here</h1>
+      <p>The link may be old, or the address may have a typo.</p>
+      <a class="button button-primary" href={BASE}>Go to the Rekey home page</a>
+    </main>
+  </body>
+</html>
+
+<style>
+  .not-found {
+    display: grid;
+    place-items: center;
+    min-height: 100vh;
+    align-content: center;
+    gap: 0.5rem;
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+
+  h1 {
+    margin: 1rem 0 0;
+    font-size: 2rem;
+  }
+</style>

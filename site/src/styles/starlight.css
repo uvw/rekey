@@ -1,0 +1,26 @@
+/* Starlight's own look, with Rekey's accent and the colors the shared header and footer use. */
+@import "./tokens.css";
+
+:root,
+:root[data-theme] {
+  --text: var(--sl-color-white);
+  --dim: var(--sl-color-gray-3);
+  --line: var(--sl-color-hairline);
+}
+
+/* Gray 3 is too faint for the header links on Starlight's dark background. */
+:root[data-theme="dark"] {
+  --dim: var(--sl-color-gray-2);
+}
+
+:root {
+  --sl-color-accent-low: #2b2150;
+  --sl-color-accent: #8a63f0;
+  --sl-color-accent-high: #d6c9ff;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e4dcfb;
+  --sl-color-accent: #6236c9;
+  --sl-color-accent-high: #3b1f85;
+}

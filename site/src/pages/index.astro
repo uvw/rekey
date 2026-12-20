@@ -1,0 +1,296 @@
+---
+import Keys from "../components/Keys.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { DOES, SENDS, cmdShortcuts, optionShortcuts, row } from "../keys.ts";
+import { BASE, ICON, LATEST_RELEASE, REPO, SITE, docPages, pageTitle } from "../pages.ts";
+import shot from "../assets/settings-dark.png";
+import "../styles/landing.css";
+
+const url = `${SITE}${BASE}`;
+const shotUrl = `${SITE}${shot.src}`;
+const title = "Rekey: Mac shortcuts on Windows";
+const description =
+  "Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, CapsLock for the input language, and a pause for games. Free and open source.";
+const shotAlt =
+  "Rekey's settings window in dark mode. Rekey is running, with switches for starting with Windows, pausing in games, and Cmd as Ctrl.";
+
+const softwareApplication = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Rekey",
+  description,
+  url,
+  image: shotUrl,
+  screenshot: shotUrl,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Windows 11",
+  downloadUrl: LATEST_RELEASE,
+  license: "https://opensource.org/license/mit",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  sameAs: REPO,
+};
+
+const fromCmd = (mac: string) => {
+  const r = row(cmdShortcuts, mac);
+  return { mac, does: r[DOES]!, sends: r[SENDS]! };
+};
+
+// The rules give the first, Ctrl+Cmd+R, and CapsLock rows; the tables give the rest.
+const headline = [
+  { mac: "Cmd+C, Cmd+V, Cmd+Z", does: "Copy, paste, undo", sends: "Ctrl+C, Ctrl+V, Ctrl+Z" },
+  fromCmd("Cmd+Q"),
+  fromCmd("Cmd+Tab, Cmd+Shift+Tab"),
+  fromCmd("Cmd+Space"),
+  fromCmd("Cmd+Left, Cmd+Right"),
+  {
+    mac: "Option+Left, Option+Right",
+    does: "Word left, word right",
+    sends: row(optionShortcuts, "Option+Left, Option+Right")[SENDS]!,
+  },
+  fromCmd("Cmd+Shift+4, Cmd+Shift+5"),
+  fromCmd("Ctrl+Cmd+Q"),
+  { mac: "Ctrl+Cmd+R", does: "Run, like any Win+key", sends: "Win+R" },
+  { mac: "CapsLock", does: "Next input language", sends: "Your language hot key" },
+];
+
+const features = [
+  {
+    title: "Cmd is Cmd",
+    text: "Both Windows keys act as Mac Cmd. Tapping Cmd alone does nothing, so the Start menu never opens by accident.",
+  },
+  {
+    title: "Windows shortcuts stay",
+    text: "Ctrl+Cmd+key sends Win+key. Ctrl+Cmd+V opens clipboard history, and Ctrl+Cmd+arrows snap windows.",
+  },
+  {
+    title: "CapsLock switches the language",
+    text: "It sends the input language hot key Windows has set. Ctrl+CapsLock toggles CapsLock, which never turns on by itself.",
+  },
+  {
+    title: "Games pause it",
+    text: "In a game from Steam, Epic, GOG, or Xbox, every key passes through unchanged. CapsLock still switches the language for chat.",
+  },
+  {
+    title: "Typography on Option",
+    text: "Either Option key reaches the Birman layouts' typography layer, as on a Mac. Right Alt is never touched.",
+  },
+  {
+    title: "Small",
+    text: "About 2 MB of memory while it runs. The settings window and its WebView2 processes exist only while it's open.",
+  },
+  {
+    title: "Never logs keys",
+    text: "Rekey writes no key it sees to disk, except in a debugging trace you turn on yourself. The settings page makes no network requests.",
+  },
+  {
+    title: "Switch off what you don't want",
+    text: "Each group of shortcuts has its own switch. The config is a TOML file you can edit by hand, and changes apply within 2 seconds.",
+  },
+];
+
+const docs = [
+  {
+    title: "Shortcuts",
+    href: `${BASE}shortcuts/`,
+    description: "Every shortcut Rekey changes, the rules behind them, and the groups.",
+  },
+  ...Object.entries(docPages).map(([path, page]) => ({
+    title: pageTitle(path),
+    href: `${BASE}${page.slug}/`,
+    description: page.description,
+  })),
+  {
+    title: "Contributing",
+    href: `${REPO}/blob/main/CONTRIBUTING.md`,
+    description: "Build Rekey from source, run the checks, and send a change.",
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="sitemap" href={`${BASE}sitemap-index.xml`} />
+    <link rel="icon" href={ICON} type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Rekey" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={shotUrl} />
+    <meta property="og:image:width" content={String(shot.width)} />
+    <meta property="og:image:height" content={String(shot.height)} />
+    <meta property="og:image:alt" content={shotAlt} />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shotUrl} />
+    <meta name="twitter:image:alt" content={shotAlt} />
+
+    <script type="application/ld+json" set:html={JSON.stringify(softwareApplication)} />
+
+    {/* The theme picked on a docs page applies here too, before the first paint. */}
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <SiteHeader variant="home" />
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <p class="eyebrow">For a Mac keyboard on Windows</p>
+          <h1 id="hero-title">Mac shortcuts on Windows</h1>
+          <p class="lead">
+            Rekey makes Cmd, Option, and CapsLock do what they do on a Mac. Share one keyboard
+            between a MacBook and a PC through a KVM switch, and every shortcut stays where your
+            hands expect it.
+          </p>
+          <div class="actions">
+            <a class="button button-primary" href={LATEST_RELEASE}>Download Rekey</a>
+            <a class="button" href={`${BASE}shortcuts/`}>Every shortcut</a>
+          </div>
+          <p class="facts">Free and open source · MIT license · Windows 11</p>
+        </div>
+        <figure class="shot">
+          <img
+            src={shot.src}
+            width={shot.width}
+            height={shot.height}
+            alt={shotAlt}
+            fetchpriority="high"
+          />
+        </figure>
+      </section>
+
+      <section id="shortcuts" class="section wrap" aria-labelledby="shortcuts-title">
+        <div class="section-head">
+          <h2 id="shortcuts-title">Shortcuts</h2>
+          <p>
+            Cmd plus any key sends Ctrl plus that key. Where a Mac does something else, Rekey
+            sends what Windows needs for the same result.
+          </p>
+        </div>
+        <ul class="keymap">
+          {
+            headline.map((shortcut) => (
+              <li>
+                <span class="keymap-mac">
+                  <Keys text={shortcut.mac} side="mac" />
+                </span>
+                <span class="keymap-does">{shortcut.does}</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <Keys text={shortcut.sends} side="windows" />
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="more"><a href={`${BASE}shortcuts/`}>Every shortcut and the rules behind them</a></p>
+      </section>
+
+      <section id="features" class="section wrap" aria-labelledby="features-title">
+        <h2 id="features-title">Features</h2>
+        <ul class="features">
+          {
+            features.map((feature) => (
+              <li>
+                <h3>{feature.title}</h3>
+                <p>{feature.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section id="why" class="section wrap" aria-labelledby="why-title">
+        <h2 id="why-title">Why Rekey</h2>
+        <div class="prose">
+          <p>
+            Rekey replaces two tools. PowerToys Keyboard Manager handled the Cmd and Option
+            shortcuts, but a PowerToys release can change or drop those remaps. A compiled AutoHotkey
+            script turned CapsLock into the language switch, and Easy Anti-Cheat kicks players for
+            running AutoHotkey.
+          </p>
+          <p>
+            Rekey is one small program with a tray icon. It uses a low-level keyboard hook, as
+            PowerToys does, with no driver, no admin rights, and no restart.
+          </p>
+        </div>
+      </section>
+
+      <section id="download" class="section wrap" aria-labelledby="download-title">
+        <h2 id="download-title">Download and install</h2>
+        <div class="install">
+          <ol class="steps">
+            <li>
+              Download the portable ZIP from the <a href={LATEST_RELEASE}>latest release</a>.
+            </li>
+            <li>
+              Unzip it to a folder you'll keep, such as
+              <code>%LOCALAPPDATA%\Programs\Rekey</code>. Keep <code>WebView2Loader.dll</code> next to
+              <code>rekey.exe</code>.
+            </li>
+            <li>Run <code>rekey.exe</code>. Its icon appears in the tray.</li>
+            <li>Click the tray icon to open settings, and turn on Start with Windows.</li>
+          </ol>
+          <dl class="install-notes">
+            <div>
+              <dt>Needs</dt>
+              <dd>Windows 11 on x64. No admin rights.</dd>
+            </div>
+            <div>
+              <dt>Check the download</dt>
+              <dd>
+                Compare its SHA-256 with the release's <code>checksums.txt</code>. The
+                <a href={`${BASE}security/#checking-a-download`}>security page</a> shows how.
+              </dd>
+            </div>
+            <div>
+              <dt>Remove it</dt>
+              <dd>
+                Turn off Start with Windows, quit from the tray menu, and delete the folder. The
+                config in <code>%APPDATA%\rekey</code> and the log in
+                <code>%LOCALAPPDATA%\rekey</code> stay until you delete them too.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="docs" class="section wrap" aria-labelledby="docs-title">
+        <h2 id="docs-title">Docs</h2>
+        <ul class="docs">
+          {
+            docs.map((doc) => (
+              <li>
+                <a href={doc.href}>{doc.title}</a>
+                <p>{doc.description}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    </main>
+
+    <SiteFooter variant="home" />
+  </body>
+</html>
