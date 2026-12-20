@@ -82,6 +82,10 @@ hook swallows everything, so apps don't receive the keys, though programs that
 read raw input, such as the Xbox Game Bar, still see them. `--list` shows the
 cases, `--case <name>` runs one, and `--trace` prints every event the hooks saw.
 
+Before it starts, it replays each case through the engine and refuses any that
+could press Win+F11 or Win+G, which open the Xbox full screen experience and
+Game Bar. A step fails when its events take over 50 ms to come out of rekey.
+
 It needs an unlocked, interactive desktop and takes over the keyboard for about
 15 seconds, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
 hook swallows it. Run it after any change to the engine, the hook, or key
