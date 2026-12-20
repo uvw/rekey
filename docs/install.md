@@ -59,11 +59,19 @@ then starts when you sign in. No admin rights are needed.
 
 The switch writes a `rekey` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that holds the path of the
-`rekey.exe` you turned it on from. If you move the folder, turn the switch off
-and on again from the new copy.
+`rekey.exe` you turned it on from. If you move the folder, settings says the
+entry points at another copy; turn the switch on again from the new copy.
 
 Task Manager's **Startup apps** page lists Rekey too. Disabling it there stops
-Rekey from starting, though the switch in Rekey still shows on.
+Rekey from starting, and the switch in Rekey shows off.
+
+### Run as administrator
+
+Rekey can't send keys to a program running as administrator, so by default Cmd
+does nothing in those windows. The experimental **Run as administrator** switch
+in settings fixes that: Rekey then starts elevated at sign-in through a
+scheduled task instead of the `Run` value. Windows shows one UAC prompt when you
+switch it on or off.
 
 ## Updating
 
@@ -74,12 +82,13 @@ Rekey from starting, though the switch in Rekey still shows on.
 
 Your settings stay in `%APPDATA%\rekey`. Start with Windows keeps working,
 because the path hasn't changed. If you unzipped the new version somewhere else,
-turn Start with Windows off and on again in it, then delete the old folder.
+turn Start with Windows on again in it, then delete the old folder.
 
 ## Uninstall
 
-1. Turn off **Start with Windows** in settings or the tray menu. Otherwise the
-   startup entry stays behind, pointing at a file that's gone.
+1. Turn off **Run as administrator**, if it's on, and **Start with Windows** in
+   settings. Otherwise the startup entry stays behind, pointing at a file that's
+   gone.
 2. Quit Rekey from its tray menu.
 3. Delete the folder that holds `rekey.exe`.
 4. Delete `%APPDATA%\rekey` and `%LOCALAPPDATA%\rekey`.

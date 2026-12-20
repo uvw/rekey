@@ -35,7 +35,8 @@ demand and exits when closed.
    shortcuts can be switched off, but there's no editor for arbitrary remaps.
 2. Natural scrolling. Windows 11 has it built in: Settings, Bluetooth & devices,
    Mouse, Scrolling direction.
-3. Remaps inside elevated (administrator) windows in the first version. See
+3. Shortcuts inside elevated (administrator) windows by default. Rekey runs
+   unelevated, and an experimental switch runs it as administrator. See
    [Limits](#limits).
 4. macOS or Linux. Rekey is Windows-only.
 
@@ -154,13 +155,21 @@ back. While a game is in focus, Rekey pauses its shortcuts and passes every key
 through unchanged. CapsLock keeps switching the language, so chat in both
 languages still works.
 
-Rekey treats the window in focus as a game when any of these hold:
+"Pause for games and listed apps" (`games.enabled`, on by default) switches all
+game pausing on or off. While it's on, Rekey treats the window in focus as a
+game when any of these hold:
 
-1. Its program lives under a game library folder: `steamapps\common`,
-   `Epic Games`, `GOG Games`, or `XboxGames`. On by default.
-2. Its program's file name is in the `games` list in the config file.
-3. It covers its whole monitor, when "Pause in any full-screen app" is on. Off
+1. Its program lives under a game library folder (`steamapps\common`,
+   `Epic Games`, `GOG Games`, or `XboxGames`), and its window covers its
+   monitor, full screen or borderless. A launcher or a windowed game in those
+   folders keeps the shortcuts. On by default.
+2. Its program is in "Apps that pause Rekey" (`games.programs`), named by file
+   name, full path, or folder. A listed app pauses Rekey whatever its window
+   size.
+3. Its window covers its monitor, when "Pause in any full-screen app" is on. Off
    by default, because a full-screen browser video would count too.
+
+Rekey checks a window's size when the window gets focus. See [Limits](#limits).
 
 The tray icon shows when Rekey is paused, whether by hand or for a game.
 
@@ -257,15 +266,23 @@ finder_keys = true
 terminal_copy = true
 
 [games]
+# Pause for games and listed apps. Off turns every rule below off.
+enabled = true
+# Full-screen or borderless apps under a game library folder.
 pause_in_game_libraries = true
+# Any app whose window covers its monitor.
 pause_in_full_screen = false
-# Program file names that pause rekey's shortcuts, such as "cs2.exe".
+# Apps that pause rekey whatever their window size: a file name such as
+# "cs2.exe", a full path, or a folder.
 programs = []
 ```
 
 Starting with Windows isn't in the config. It's the `rekey` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, which the settings window
-and tray menu switch on and off.
+and tray menu switch on and off. The switch reads as off when Task Manager has
+disabled the value, and the settings window flags a value that points at another
+copy of `rekey.exe`. With "Run as administrator" on, a scheduled task with
+highest privileges starts Rekey at sign-in instead.
 
 ### Tray
 
@@ -286,10 +303,11 @@ The settings window is one HTML page compiled into `rekey.exe`. It follows the
 Windows 11 look and the system's light or dark mode. It shows:
 
 1. A header with Rekey's state (running, paused, or paused for a game).
-2. General switches: start with Windows, pause in game libraries, pause in any
+2. General switches: start with Windows, run as administrator (experimental),
+   pause for games and listed apps, pause in game libraries, and pause in any
    full-screen app.
 3. One switch per group, each with the shortcuts it covers.
-4. The games list, with add and remove.
+4. "Apps that pause Rekey", with add and remove.
 5. A button to open the config file.
 
 The page talks to Rust through requests to `https://rekey.invalid/api/...`,
@@ -311,10 +329,12 @@ debugging only.
 ## Limits
 
 1. **Elevated windows.** Windows blocks a normal program from sending keys to an
-   elevated one. When the window in focus belongs to an elevated program, Rekey
-   passes every key through unchanged instead of swallowing keys it can't
-   replace. Cmd then acts as the Windows key, so Cmd+L locks the PC and Cmd+V
-   opens clipboard history. Running Rekey elevated is left for a later version.
+   elevated one. When the window in focus belongs to an elevated program, Cmd
+   does nothing there: no Mac shortcut and no Windows key shortcut. Every other
+   key passes through unchanged, CapsLock included. The experimental "Run as
+   administrator" switch starts Rekey elevated at sign-in through a scheduled
+   task with highest privileges, so the shortcuts work in elevated windows too.
+   Switching it on or off shows one UAC prompt.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too
@@ -331,9 +351,10 @@ debugging only.
    the app's Unicode keyboard mode, keys arrive as characters Rekey can't remap.
    With Rekey on both ends of a connection, the far one remaps the near one's
    output again.
-7. **Full-screen detection.** "Pause in any full-screen app" checks a window
-   when it gets focus. A window that goes full screen while in focus pauses
-   Rekey only after focus leaves it and comes back.
+7. **Full-screen detection.** Rekey checks whether a window covers its monitor
+   when the window gets focus, for game library apps and for "Pause in any
+   full-screen app". A window that goes full screen while in focus pauses Rekey
+   only after focus leaves it and comes back.
 
 ## Approaches
 
@@ -359,10 +380,12 @@ These calls are the builder's, open to change:
 1. Option + a key outside the Option table and outside the character keys stays
    Alt, so Option+Tab and Option+F4 keep their Windows meaning.
 2. Cmd+Option + a key without a row sends Ctrl+Alt + that key.
-3. Game pausing uses game library folders and a list, with full-screen detection
-   off by default.
+3. Game pausing has one switch. Under it, apps in game library folders pause
+   Rekey only while full screen or borderless, listed apps always pause it, and
+   full-screen detection for any app is off by default. The user chose this.
 4. CapsLock keeps switching the language while a game pauses the shortcuts.
 5. The config is checked every 2 seconds rather than watched, which also picks
    up edits made by hand.
-6. The first version doesn't run elevated, and passes keys through in elevated
-   windows.
+6. Rekey runs unelevated by default, and Cmd does nothing in elevated windows.
+   Running elevated through a scheduled task is an experimental switch. The user
+   chose this.

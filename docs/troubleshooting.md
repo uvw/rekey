@@ -23,11 +23,16 @@ Release every key before you switch the KVM, and this won't happen.
 ## A game kicks you or misbehaves
 
 Rekey pauses its shortcuts while a game from Steam, Epic, GOG, or Xbox is in
-focus. Other games need adding to the games list:
+focus and runs full screen or borderless. A game in a window, or a game from
+anywhere else, needs adding to **Apps that pause Rekey**:
 
 1. Start the game, then find its program's file name, such as `cs2.exe`, in Task
    Manager's **Details** tab.
-2. Open Rekey's settings and add the file name under **Games**.
+2. Open Rekey's settings and add the file name under **Games**. A full path, or
+   a folder that holds several games, works too.
+
+A listed app pauses Rekey whatever its window size. Check that **Pause for games
+and listed apps** is on; it switches all of this on or off.
 
 CapsLock keeps switching the input language in a game, so chat works in both
 languages.
@@ -36,17 +41,21 @@ Pausing leaves Rekey's keyboard hook installed. If a game's anti-cheat still
 flags or kicks you, quit Rekey from its tray menu before you start the game.
 Please [report it](#reporting-a-problem) with the game's name.
 
-**Pause in any full-screen app** checks a window only when it gets focus. A
-window that goes full screen while in focus, such as a browser after F11, pauses
-Rekey once you switch away and back.
+Rekey checks whether a window is full screen only when it gets focus. A game
+that switches to full screen while in focus, or a browser after F11 with **Pause
+in any full-screen app** on, pauses Rekey once you switch away and back.
 
 ## Shortcuts don't work in an admin window
 
 Windows blocks a normal program from sending keys to a program running as
-administrator. In such a window, Rekey passes every key through unchanged, so
-Cmd acts as the Windows key: Cmd+L locks the PC, and Cmd+V opens clipboard
-history. Use the Ctrl shortcuts there. Admin windows include an elevated
-terminal, Registry Editor, and some installers.
+administrator, such as an elevated terminal, Registry Editor, or an installer.
+In such a window, Cmd does nothing, and every other key, CapsLock included,
+works as it does without Rekey. Use the Ctrl shortcuts there.
+
+To get the Mac shortcuts in admin windows too, turn on the experimental **Run as
+administrator** switch in settings and accept the UAC prompt. Rekey then starts
+elevated at sign-in. [Installing Rekey](install.md#run-as-administrator) has the
+details.
 
 ## Narrator's CapsLock commands don't work
 
