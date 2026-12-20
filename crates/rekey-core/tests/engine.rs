@@ -1108,6 +1108,42 @@ fn altgr_alone_releases_its_ctrl() {
     sim.assert_idle();
 }
 
+#[test]
+fn cmd_esc_does_nothing() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    assert_eq!(sim.press(keys::ESCAPE), swallow([]));
+    assert_eq!(sim.release(keys::ESCAPE), swallow([]));
+    sim.press(keys::LSHIFT);
+    assert_eq!(
+        sim.press(keys::ESCAPE),
+        swallow([kd(keys::LCONTROL), kd(keys::ESCAPE)]),
+        "Cmd+Shift+Esc opens Task Manager"
+    );
+    sim.release(keys::ESCAPE);
+    sim.release(keys::LSHIFT);
+    sim.release(keys::LWIN);
+    sim.assert_idle();
+}
+
+#[test]
+fn ctrl_cmd_f11_and_g_do_nothing() {
+    let mut sim = Sim::new();
+    sim.press(keys::LCONTROL);
+    sim.press(keys::LWIN);
+    for vk in [keys::F11, letter('G')] {
+        assert_eq!(sim.press(vk), swallow([]), "{vk:#x}");
+        assert_eq!(sim.release(vk), swallow([]), "{vk:#x}");
+    }
+    sim.press(keys::LSHIFT);
+    assert_eq!(sim.press(letter('G')), swallow([]));
+    sim.release(letter('G'));
+    sim.release(keys::LSHIFT);
+    sim.release(keys::LWIN);
+    sim.release(keys::LCONTROL);
+    sim.assert_idle();
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Key(usize, bool),

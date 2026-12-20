@@ -87,6 +87,8 @@ pub fn cmd_target(vk: u16, held: Held, app: App, groups: &Groups) -> Target {
             .or_else(|| system_cmd(vk, held, groups))
             .or_else(|| apps_cmd(vk, held, groups))
             .or_else(|| text_cmd(vk, held, groups))
+            // Ctrl+Esc opens the Start menu, which Cmd never does.
+            .or_else(|| (vk == keys::ESCAPE && !held.shift).then_some(Target::Nothing))
             .or_else(|| {
                 groups
                     .cmd_as_ctrl
@@ -104,6 +106,10 @@ fn ctrl_cmd(vk: u16, held: Held, groups: &Groups) -> Option<Target> {
             keys::SPACE => return to(Mods::WIN, keys::OEM_PERIOD),
             _ => {}
         }
+    }
+    // Win+F11 and Win+G open the Xbox full screen experience and the Game Bar.
+    if vk == keys::F11 || vk == letter('G') {
+        return Some(Target::Nothing);
     }
     let mods = Mods::WIN | Mods::when(held.shift, Mods::SHIFT) | Mods::when(held.option, Mods::ALT);
     groups
@@ -312,6 +318,14 @@ mod tests {
             ),
             (letter('Q'), CTRL, Target::Command(Command::Lock)),
             (letter('F'), CTRL, chord_to(Mods::NONE, keys::F11)),
+            (keys::F11, CTRL, Target::Nothing),
+            (letter('G'), CTRL, Target::Nothing),
+            (keys::ESCAPE, PLAIN, Target::Nothing),
+            (
+                keys::ESCAPE,
+                SHIFT,
+                chord_to(Mods::CTRL | Mods::SHIFT, keys::ESCAPE),
+            ),
             (keys::SPACE, CTRL, chord_to(Mods::WIN, keys::OEM_PERIOD)),
             (letter('R'), CTRL, chord_to(Mods::WIN, letter('R'))),
             (keys::LEFT, CTRL, chord_to(Mods::WIN, keys::LEFT)),
