@@ -1,3 +1,10 @@
+/* Segoe UI Variable lacks the arrows, and the fallback for them is the color emoji font. */
+@font-face {
+  font-family: "Key Symbols";
+  src: local("Segoe UI Symbol");
+  unicode-range: U+2190-2193;
+}
+
 /* Colors follow the Windows 11 (Fluent) theme resources. */
 :root {
   color-scheme: light dark;
@@ -25,7 +32,8 @@
   --neutral: #8a8a8a;
   --shadow: 0 1.6px 3.6px rgb(0 0 0 / 0.08);
 
-  --font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font:
+    "Key Symbols", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display:
     "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --radius: 4px;
@@ -83,8 +91,6 @@ body {
   color: var(--text);
   font: 14px/20px var(--font);
   -webkit-font-smoothing: antialiased;
-  /* Arrows such as ↑ otherwise come from the color emoji font. */
-  font-variant-emoji: text;
   user-select: none;
 }
 
@@ -446,6 +452,15 @@ kbd {
   border-radius: var(--radius);
   background: var(--key);
   font: 12px/1 var(--font);
+}
+
+kbd svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
 }
 
 .combo {

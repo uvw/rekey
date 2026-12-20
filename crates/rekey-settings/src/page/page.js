@@ -160,6 +160,12 @@ const SPOKEN = {
   "↓": "Down",
 };
 
+// Windows fonts draw ⇧ and ⇪ faintly or as color emoji, so the chips draw them.
+const KEY_SHAPES = {
+  "⇧": "M8 2.5l5.5 6h-3v5h-5v-5h-3z",
+  "⇪": "M8 2l5.5 5.5h-3v3h-5v-3h-3zM5.5 12.5h5v1.5h-5z",
+};
+
 const POLL_MS = 2000;
 const START_WAIT_MS = 5000;
 
@@ -216,7 +222,11 @@ function switchRow({ key, icon, title, text }, classes) {
 }
 
 function shortcut([mac, windows]) {
-  const keys = mac.split(" ").map((key) => el("kbd", { text: key }));
+  const keys = mac
+    .split(" ")
+    .map((key) =>
+      KEY_SHAPES[key] ? el("kbd", {}, svgIcon(KEY_SHAPES[key])) : el("kbd", { text: key }),
+    );
   return el(
     "li",
     {},
@@ -326,6 +336,7 @@ function render(next) {
 
 function renderGames(games, broken) {
   const list = $("game-list");
+  $("games-empty").hidden = games.length > 0;
   const shown = [...list.children].map((item) => item.dataset.name);
   if (shown.join("\n") === games.join("\n")) {
     for (const button of list.querySelectorAll("button")) button.disabled = broken;
@@ -339,7 +350,7 @@ function renderGames(games, broken) {
       const remove = el(
         "button",
         { type: "button", class: "icon-button", "aria-label": `Remove ${name}`, title: "Remove" },
-        removeIcon(),
+        svgIcon("M4 4l8 8M12 4l-8 8"),
       );
       remove.disabled = broken;
       remove.addEventListener("click", () => removeGame(name));
@@ -348,7 +359,6 @@ function renderGames(games, broken) {
       return item;
     }),
   );
-  $("games-empty").hidden = games.length > 0;
   // Removing the focused game would drop focus to the page, so move it to its neighbor.
   if (focused >= 0) {
     const buttons = list.querySelectorAll("button");
@@ -356,12 +366,12 @@ function renderGames(games, broken) {
   }
 }
 
-function removeIcon() {
+function svgIcon(shape) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M4 4l8 8M12 4l-8 8");
+  path.setAttribute("d", shape);
   svg.append(path);
   return svg;
 }
