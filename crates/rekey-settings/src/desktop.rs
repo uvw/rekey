@@ -18,6 +18,10 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+use windows_sys::Win32::UI::Controls::Dialogs::{
+    GetOpenFileNameW, OFN_DONTADDTORECENT, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR,
+    OPENFILENAMEW,
+};
 use windows_sys::Win32::UI::Shell::{
     SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW, ShellExecuteW,
 };
@@ -140,6 +144,46 @@ fn run_elevated(exe: &Path, parameters: &str) -> Result<u32, u32> {
     }
 }
 
+/// Shows the system's Open dialog for a program and returns the chosen path.
+fn pick_program(owner: HWND) -> Option<String> {
+    let filter: Vec<u16> = "Programs (*.exe)\0*.exe\0All files\0*.*\0\0"
+        .encode_utf16()
+        .collect();
+    let title = wide("Choose an app that pauses Rekey");
+    let mut file = vec![0u16; 32_768];
+    // SAFETY: the buffers outlive the call, `nMaxFile` is the file buffer's length, and the
+    // filter ends with two NULs as the dialog requires.
+    unsafe {
+        CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        let mut dialog = OPENFILENAMEW {
+            lStructSize: u32::try_from(size_of::<OPENFILENAMEW>()).unwrap_or(0),
+            hwndOwner: owner,
+            lpstrFilter: filter.as_ptr(),
+            lpstrFile: file.as_mut_ptr(),
+            nMaxFile: u32::try_from(file.len()).unwrap_or(0),
+            lpstrTitle: title.as_ptr(),
+            Flags: OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_DONTADDTORECENT,
+            ..Default::default()
+        };
+        if GetOpenFileNameW(&raw mut dialog) == 0 {
+            return None;
+        }
+    }
+    let length = file.iter().position(|&unit| unit == 0).unwrap_or(0);
+    Some(String::from_utf16_lossy(&file[..length]))
+}
+
+/// The Browse button's dialog. It runs on its own thread, because a modal dialog inside a
+/// `WebView2` event handler would run `WebView2`'s events inside that handler.
+#[derive(Default)]
+struct Picker {
+    open: bool,
+    picked: Option<String>,
+}
+
 /// The "Run as administrator" switch's state. Changing it runs on its own thread, because
 /// the UAC prompt can wait for the user as long as they like.
 #[derive(Default)]
@@ -153,14 +197,19 @@ struct AdminJob {
 
 pub struct Desktop {
     instance: String,
+    /// The settings window, as an integer so a thread can take it.
+    window: usize,
     admin: Arc<Mutex<AdminJob>>,
+    picker: Arc<Mutex<Picker>>,
 }
 
 impl Desktop {
-    pub fn new(instance: String) -> Self {
+    pub fn new(instance: String, window: HWND) -> Self {
         Self {
             instance,
+            window: window as usize,
             admin: Arc::default(),
+            picker: Arc::default(),
         }
     }
 
@@ -321,6 +370,31 @@ impl System for Desktop {
             };
         });
         Ok(())
+    }
+
+    fn browse(&self) -> Result<(), String> {
+        {
+            let mut picker = self.picker.lock().unwrap_or_else(PoisonError::into_inner);
+            if picker.open {
+                return Err("The Open dialog is already open.".to_owned());
+            }
+            picker.open = true;
+        }
+        let (picker, window) = (Arc::clone(&self.picker), self.window);
+        std::thread::spawn(move || {
+            let path = pick_program(window as HWND);
+            let mut state = picker.lock().unwrap_or_else(PoisonError::into_inner);
+            *state = Picker {
+                open: false,
+                picked: path,
+            };
+        });
+        Ok(())
+    }
+
+    fn picked(&self) -> (bool, Option<String>) {
+        let mut picker = self.picker.lock().unwrap_or_else(PoisonError::into_inner);
+        (picker.open, picker.picked.take())
     }
 
     fn conflicts(&self) -> Vec<Conflict> {

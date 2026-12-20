@@ -367,7 +367,7 @@ fn open_page(hwnd: HWND, instance: String) -> Result<Environment, String> {
     let _ = settings.set_host_objects_allowed(false);
     let _ = settings.set_web_message_enabled(false);
 
-    let api = Api::new(Desktop::new(instance), ipc::config_file());
+    let api = Api::new(Desktop::new(instance, hwnd), ipc::config_file());
     let mut events = vec![error(webview.on_web_resource_requested(
         &format!("{ORIGIN}/*"),
         move |request| {

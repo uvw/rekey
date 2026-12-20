@@ -19,7 +19,7 @@ const GENERAL = [
     key: "pause_in_game_libraries",
     icon: "\uE7FC",
     title: "Pause in game libraries",
-    text: "Games from Steam, Epic, GOG, and Xbox pause the shortcuts.",
+    text: "Steam, Epic, GOG, and Xbox games pause Rekey while they're full screen or borderless.",
   },
   {
     key: "pause_in_full_screen",
@@ -392,6 +392,11 @@ function render(next) {
   document.querySelector("#add-game button").disabled = broken;
 
   renderGames(next.games, broken);
+  $("browse").disabled = broken || next.browsing;
+  if (next.picked) {
+    $("game-name").value = next.picked;
+    $("add-game").requestSubmit();
+  }
   $("version").textContent = `Version ${next.version}`;
 }
 
@@ -464,7 +469,7 @@ async function addGame(event) {
   const input = $("game-name");
   const name = input.value.trim();
   if (!name) {
-    showFieldError("Type a program file name, such as cs2.exe.");
+    showFieldError("Type an app's file name, full path, or folder, such as cs2.exe.");
     input.focus();
     return;
   }
@@ -514,15 +519,19 @@ build();
 $("add-game").addEventListener("submit", addGame);
 $("game-name").addEventListener("input", () => showFieldError(""));
 $("pause").addEventListener("click", pauseOrStart);
+$("browse").addEventListener("click", () =>
+  change("/api/browse").catch((error) => toast(error.message)),
+);
 $("open-config").addEventListener("click", () =>
   change("/api/open-config").catch((error) => toast(error.message)),
 );
 window.addEventListener("focus", refresh);
-// A UAC prompt's answer shows within half a second; everything else every two seconds.
+// A UAC prompt's answer and a file the Open dialog picked show within half a second;
+// everything else every two seconds.
 let ticks = 0;
 setInterval(() => {
   ticks += 1;
-  const due = state?.admin.pending || ticks % (POLL_MS / FAST_POLL_MS) === 0;
+  const due = state?.admin.pending || state?.browsing || ticks % (POLL_MS / FAST_POLL_MS) === 0;
   if (due && document.visibilityState === "visible") refresh();
 }, FAST_POLL_MS);
 refresh();

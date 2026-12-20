@@ -65,34 +65,34 @@
       </section>
 
       <section aria-labelledby="games-heading">
-        <h2 id="games-heading">Games</h2>
+        <h2 id="games-heading">Apps that pause Rekey</h2>
         <div class="stack">
           <div class="card games">
             <div class="row">
               <div class="row-text">
-                <p class="strong" id="games-title">Programs that pause Rekey</p>
                 <p class="secondary" id="games-description">
-                  Shortcuts pause while one of these is in focus. CapsLock still switches the
-                  language.
+                  Shortcuts pause while one of these is in focus, whatever its window size. Add a
+                  file name, a full path, or a folder.
                 </p>
               </div>
             </div>
             <form id="add-game" class="add-game" novalidate>
-              <label for="game-name" class="visually-hidden">Program file name</label>
+              <label for="game-name" class="visually-hidden">File name, full path, or folder</label>
               <input
                 id="game-name"
                 name="name"
                 type="text"
-                placeholder="Program file name, such as cs2.exe"
+                placeholder="cs2.exe, D:\Games\cs2.exe, or D:\Games"
                 autocomplete="off"
                 spellcheck="false"
                 aria-describedby="game-error"
               />
+              <button id="browse" type="button" class="button">Browse…</button>
               <button type="submit" class="button">Add</button>
             </form>
             <p id="game-error" class="field-error" aria-live="polite"></p>
-            <ul id="game-list" class="game-list" aria-labelledby="games-title"></ul>
-            <p id="games-empty" class="empty secondary" hidden>No programs yet.</p>
+            <ul id="game-list" class="game-list" aria-labelledby="games-heading"></ul>
+            <p id="games-empty" class="empty secondary" hidden>No apps yet.</p>
           </div>
         </div>
       </section>

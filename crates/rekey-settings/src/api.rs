@@ -76,6 +76,10 @@ pub trait System {
     fn accent(&self) -> Option<Accent>;
     fn conflicts(&self) -> Vec<Conflict>;
     fn admin(&self) -> Admin;
+    /// Opens the system's Open dialog for a program, without waiting for it.
+    fn browse(&self) -> Result<(), String>;
+    /// Whether the dialog is open, and the path the user chose since the last call.
+    fn picked(&self) -> (bool, Option<String>);
     /// Starts changing the switch. The state reports the outcome.
     fn set_admin(&self, on: bool) -> Result<(), String>;
 }
@@ -128,6 +132,7 @@ enum Route {
     RemoveGame(String),
     Autostart(bool),
     Admin(bool),
+    Browse,
     Pause(bool),
     OpenConfig,
     Start,
@@ -195,6 +200,7 @@ impl<S: System> Api<S> {
             })?,
             Route::Autostart(on) => self.system.set_autostart(on).map_err(Error::Failed)?,
             Route::Admin(on) => self.system.set_admin(on).map_err(Error::Conflict)?,
+            Route::Browse => self.system.browse().map_err(Error::Conflict)?,
             Route::Pause(on) => self.system.set_paused(on).map_err(Error::Failed)?,
             Route::OpenConfig => {
                 store::create(&self.config).map_err(|e| Error::Failed(e.to_string()))?;
@@ -248,6 +254,13 @@ impl<S: System> Api<S> {
             })
             .collect();
         field(&mut out, "conflicts", &format!("[{}]", conflicts.join(",")));
+        let (browsing, picked) = self.system.picked();
+        field(&mut out, "browsing", &browsing.to_string());
+        field(
+            &mut out,
+            "picked",
+            &picked.map_or_else(|| "null".to_owned(), |p| string(&p)),
+        );
         let admin = self.system.admin();
         let error = admin
             .error
@@ -339,6 +352,7 @@ fn route(method: &str, uri: &str) -> Result<Route, Error> {
         "/api/games/remove" => Route::RemoveGame(param(&query, "name")?.to_owned()),
         "/api/autostart" => Route::Autostart(flag(&query, "on")?),
         "/api/admin" => Route::Admin(flag(&query, "on")?),
+        "/api/browse" => Route::Browse,
         "/api/pause" => Route::Pause(flag(&query, "on")?),
         "/api/open-config" => Route::OpenConfig,
         "/api/start" => Route::Start,
@@ -461,28 +475,61 @@ fn set_flag(config: &mut Config, key: &str, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Turns what the user typed into a program file name: `D:\Games\cs2.exe`, `"cs2.exe"`, and
-/// `cs2` all become `cs2.exe`.
+/// Checks an entry for "Apps that pause Rekey": a file name, a full path, or a folder, kept
+/// as typed. A bare name without an extension gets `.exe`.
 fn program_name(input: &str) -> Result<String, String> {
-    let name = input.trim().trim_matches('"');
-    let name = name.rsplit(['\\', '/']).next().unwrap_or(name).trim();
-    if name.is_empty() {
-        return Err("Type a program file name, such as cs2.exe.".to_owned());
+    let entry = input.trim().trim_matches('"').trim();
+    if entry.is_empty() {
+        return Err("Type an app's file name, full path, or folder, such as cs2.exe.".to_owned());
     }
     // Control and direction-override characters could make the list show a different name
-    // from the one stored, so the message doesn't repeat the name.
-    if name.chars().any(|c| c.is_control() || is_bidi_control(c)) {
+    // from the one stored, so the message doesn't repeat the entry.
+    if entry.chars().any(|c| c.is_control() || is_bidi_control(c)) {
         return Err("That isn't a valid file name.".to_owned());
     }
-    // Windows drops trailing dots from file names, so `cs2.exe.` never matches a program.
-    if name.chars().any(|c| "<>:\"|?*".contains(c)) || name.ends_with('.') || name.len() > 255 {
-        return Err(format!("{name} isn't a valid file name."));
+    if entry.len() > 1024 {
+        return Err("That path is too long.".to_owned());
     }
-    if name.contains('.') {
-        Ok(name.to_owned())
-    } else {
-        Ok(format!("{name}.exe"))
+    if !entry.contains(['\\', '/']) {
+        if !valid_component(entry) {
+            return Err(format!("{entry} isn't a valid file name."));
+        }
+        return Ok(if entry.contains('.') {
+            entry.to_owned()
+        } else {
+            format!("{entry}.exe")
+        });
     }
+    let bytes = entry.as_bytes();
+    let drive = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/');
+    let share = entry.starts_with("\\\\") || entry.starts_with("//");
+    if !drive && !share {
+        return Err("Use a full path that starts with a drive, such as D:\\Games.".to_owned());
+    }
+    let rest = if drive { &entry[3..] } else { &entry[2..] };
+    if !rest
+        .split(['\\', '/'])
+        .filter(|part| !part.is_empty())
+        .all(valid_component)
+    {
+        return Err(format!("{entry} isn't a valid path."));
+    }
+    Ok(entry.to_owned())
+}
+
+/// One file or folder name. Windows drops trailing dots, so `cs2.exe.` never matches a
+/// program.
+fn valid_component(name: &str) -> bool {
+    !name.chars().any(|c| "<>:\"|?*".contains(c)) && !name.ends_with('.') && name.len() <= 255
+}
+
+/// Entries compare without case and with either slash.
+fn same_entry(a: &str, b: &str) -> bool {
+    let normalize = |entry: &str| entry.trim().replace('/', "\\").to_lowercase();
+    normalize(a) == normalize(b)
 }
 
 fn is_bidi_control(c: char) -> bool {
@@ -492,10 +539,7 @@ fn is_bidi_control(c: char) -> bool {
 fn add_game(config: &mut Config, input: &str) -> Result<(), String> {
     let name = program_name(input)?;
     let programs = &mut config.games.programs;
-    if programs
-        .iter()
-        .any(|p| p.trim().eq_ignore_ascii_case(&name))
-    {
+    if programs.iter().any(|p| same_entry(p, &name)) {
         return Err(format!("{name} is already on the list."));
     }
     programs.push(name);
@@ -503,11 +547,7 @@ fn add_game(config: &mut Config, input: &str) -> Result<(), String> {
 }
 
 fn remove_game(config: &mut Config, name: &str) {
-    let name = name.trim();
-    config
-        .games
-        .programs
-        .retain(|p| !p.trim().eq_ignore_ascii_case(name));
+    config.games.programs.retain(|p| !same_entry(p, name));
 }
 
 #[cfg(test)]
@@ -523,6 +563,7 @@ mod tests {
         started: Cell<u32>,
         conflicts: RefCell<Vec<Conflict>>,
         admin: RefCell<Admin>,
+        picked: RefCell<Option<String>>,
     }
 
     impl System for &Fake {
@@ -564,6 +605,13 @@ mod tests {
         }
         fn admin(&self) -> Admin {
             self.admin.borrow().clone()
+        }
+        fn browse(&self) -> Result<(), String> {
+            *self.picked.borrow_mut() = Some(r"D:\Games\cs2.exe".to_owned());
+            Ok(())
+        }
+        fn picked(&self) -> (bool, Option<String>) {
+            (false, self.picked.borrow_mut().take())
         }
         fn set_admin(&self, on: bool) -> Result<(), String> {
             let mut admin = self.admin.borrow_mut();
@@ -661,21 +709,28 @@ mod tests {
     }
 
     #[test]
-    fn game_names_are_cleaned_up() {
+    fn game_entries_are_checked_and_kept_as_typed() {
         assert_eq!(program_name(" cs2.exe ").unwrap(), "cs2.exe");
+        assert_eq!(program_name("eldenring").unwrap(), "eldenring.exe");
         assert_eq!(
             program_name(r#""D:\Games\Valorant\VALORANT.exe""#).unwrap(),
-            "VALORANT.exe"
+            r"D:\Games\Valorant\VALORANT.exe"
         );
-        assert_eq!(program_name("eldenring").unwrap(), "eldenring.exe");
-        assert!(program_name("  ").is_err());
-        assert!(program_name("a|b.exe").is_err());
-        assert!(program_name(r"C:\Games\").is_err());
+        assert_eq!(program_name(r"D:\Games\").unwrap(), r"D:\Games\");
+        assert_eq!(program_name("E:/SteamLibrary").unwrap(), "E:/SteamLibrary");
+        assert_eq!(
+            program_name(r"\\nas\games\x.exe").unwrap(),
+            r"\\nas\games\x.exe"
+        );
         for bad in [
+            "  ",
             ".",
             "..",
-            "a/..",
+            "a|b.exe",
             "cs2.exe.",
+            r"Games\cs2.exe",
+            r"D:\Games\..\x.exe",
+            r"D:\Ga:mes",
             "x\u{202e}exe.gpj",
             "a\u{2066}b.exe",
             "a\u{7}.exe",
@@ -694,8 +749,14 @@ mod tests {
         add_game(&mut config, "cs2.exe").unwrap();
         assert!(add_game(&mut config, "CS2.EXE").is_err());
         add_game(&mut config, "dota2").unwrap();
-        assert_eq!(config.games.programs, ["cs2.exe", "dota2.exe"]);
+        add_game(&mut config, r"D:\Games\").unwrap();
+        assert!(add_game(&mut config, "d:/games/").is_err());
+        assert_eq!(
+            config.games.programs,
+            ["cs2.exe", "dota2.exe", r"D:\Games\"]
+        );
         remove_game(&mut config, "Cs2.exe");
+        remove_game(&mut config, "d:/GAMES/");
         assert_eq!(config.games.programs, ["dota2.exe"]);
     }
 
@@ -767,6 +828,16 @@ mod tests {
         assert!(body.contains(r#""admin":{"on":true,"pending":true,"error":null}"#));
         assert_eq!(api.handle("POST", &url("/api/admin?on=false")).status, 409);
         assert_eq!(api.handle("GET", &url("/api/admin?on=true")).status, 405);
+    }
+
+    #[test]
+    fn browse_reports_the_picked_path_once() {
+        let fake = Fake::default();
+        let api = Api::new(&fake, scratch("browse"));
+        let body = api.handle("POST", &url("/api/browse")).body;
+        assert!(body.contains(r#""browsing":false,"picked":"D:\\Games\\cs2.exe""#));
+        let body = api.handle("GET", &url("/api/state")).body;
+        assert!(body.contains(r#""picked":null"#));
     }
 
     #[test]
