@@ -3,21 +3,30 @@
 #![windows_subsystem = "windows"]
 
 mod actions;
+mod crash;
 mod daemon;
 mod focus;
 mod hook;
 mod lang;
 mod log;
 mod tray;
+mod watchdog;
 mod win;
+mod worker;
 
 use crate::log::log;
 
 const USAGE: &str = "usage: rekey [settings | --version]";
-const WEBVIEW2_MISSING: &str = "rekey can't open its settings without the Microsoft Edge WebView2 \
+const WEBVIEW2_MISSING: &str = "Rekey can't open its settings without the Microsoft Edge WebView2 \
 Runtime. Download it from:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/";
 
+/// The settings window's log, beside the daemon's, so the two processes never share a file.
+fn settings_log() -> std::path::PathBuf {
+    rekey_core::ipc::local_dir().join("rekey-settings.log")
+}
+
 fn main() {
+    win::harden_dll_search();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args
         .iter()
@@ -27,7 +36,8 @@ fn main() {
     {
         [] => daemon::run(),
         ["settings"] => {
-            log::init(rekey_core::ipc::log_file());
+            log::init(settings_log());
+            crash::install();
             match rekey_settings::run() {
                 Ok(()) => 0,
                 Err(error) => {
@@ -46,5 +56,6 @@ fn main() {
             2
         }
     };
+    log::flush();
     std::process::exit(code);
 }

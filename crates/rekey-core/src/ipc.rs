@@ -44,7 +44,7 @@ pub fn instance() -> String {
         .unwrap_or_else(|| "default".to_owned())
 }
 
-/// The daemon's message-only window class for an instance.
+/// The daemon's hidden window class for an instance.
 pub fn daemon_class(instance: &str) -> String {
     format!("rekey.daemon.{instance}")
 }

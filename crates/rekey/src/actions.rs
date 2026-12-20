@@ -12,7 +12,7 @@ use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadI
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GW_OWNER, GWL_EXSTYLE, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
     GetWindowThreadProcessId, HKL_NEXT, INPUTLANGCHANGE_FORWARD, IsIconic, IsWindowVisible,
-    PostMessageW, SC_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    PostMessageW, SC_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindowAsync,
     WM_INPUTLANGCHANGEREQUEST, WM_SYSCOMMAND, WS_EX_TOOLWINDOW,
 };
 
@@ -139,7 +139,7 @@ fn activate(target: HWND, current: HWND) {
     // SAFETY: plain calls on window handles and thread ids; the attach is undone below.
     unsafe {
         if IsIconic(target) != 0 {
-            ShowWindow(target, SW_RESTORE);
+            ShowWindowAsync(target, SW_RESTORE);
         }
         let own = GetCurrentThreadId();
         let theirs = GetWindowThreadProcessId(current, std::ptr::null_mut());

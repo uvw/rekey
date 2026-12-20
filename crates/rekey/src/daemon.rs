@@ -1,13 +1,15 @@
 //! The daemon: a hidden window that owns the tray icon, answers the settings window, watches
-//! the config file, and runs the hook thread.
+//! the config file and the session, and runs the hook and worker threads.
 
 #![allow(unsafe_code)]
 
-use crate::hook::{HookThread, Request, WM_GAME_CHANGED};
+use crate::hook::{HookThread, LAST_KEY_TICK, Request};
 use crate::lang::Toggle;
 use crate::log::{self, log};
 use crate::tray::{Tray, WM_TRAY};
-use crate::win;
+use crate::watchdog::{self, Watchdog};
+use crate::worker::{FOCUS_ELEVATED, WM_GAME_CHANGED, Worker};
+use crate::{crash, focus, win};
 use rekey_core::Config;
 use rekey_core::ipc::{self, DaemonState};
 use rekey_settings::autostart;
@@ -17,6 +19,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Child;
 use std::sync::OnceLock;
+use std::sync::atomic::Ordering;
 use std::time::SystemTime;
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
@@ -25,18 +28,18 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::RemoteDesktop::{
     NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
 };
+use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::System::Threading::CreateMutexW;
-use windows_sys::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
-};
 use windows_sys::Win32::UI::Shell::{NIN_SELECT, ShellExecuteW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
-    DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
-    GetWindowThreadProcessId, IsIconic, KillTimer, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG,
-    PostMessageW, PostQuitMessage, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
-    SetForegroundWindow, SetTimer, ShowWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
-    TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_ENDSESSION, WM_NULL,
+    AllowSetForegroundWindow, AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu,
+    CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW,
+    GetMessageW, GetWindowThreadProcessId, IsIconic, KillTimer, MF_CHECKED, MF_GRAYED,
+    MF_SEPARATOR, MF_STRING, MSG, MSGFLT_ALLOW, PBT_APMRESUMEAUTOMATIC, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SPI_SETHIGHCONTRAST, SW_RESTORE, SW_SHOWNORMAL,
+    SetForegroundWindow, SetTimer, ShowWindowAsync, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenuEx, TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE,
+    WM_DPICHANGED, WM_ENDSESSION, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_NULL, WM_POWERBROADCAST,
     WM_SETTINGCHANGE, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSEXW, WS_EX_TOOLWINDOW,
     WTS_SESSION_UNLOCK,
 };
@@ -75,7 +78,11 @@ fn messages() -> &'static Messages {
 struct Daemon {
     hwnd: HWND,
     hook: Option<HookThread>,
+    worker: Option<Worker>,
     tray: Tray,
+    watchdog: Watchdog,
+    /// Whether creating the config file failed already, so it's logged once.
+    create_failed: bool,
     paused: bool,
     game: bool,
     config: Config,
@@ -134,7 +141,14 @@ impl Daemon {
         let modified = match fs::metadata(&path).and_then(|meta| meta.modified()) {
             Ok(modified) => modified,
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                write_default_config(&path);
+                match write_default_config(&path) {
+                    Ok(()) => self.create_failed = false,
+                    Err(error) if !self.create_failed => {
+                        self.create_failed = true;
+                        log::error("creating the config file", &error);
+                    }
+                    Err(_) => {}
+                }
                 return;
             }
             Err(error) => {
@@ -149,10 +163,15 @@ impl Daemon {
                 .and_then(|text| Config::parse(&text).map_err(|error| error.to_string()))
             {
                 Ok(config) => {
-                    if config != self.config {
-                        self.config = config.clone();
-                        self.send(Request::Config(config));
+                    if config.groups != self.config.groups {
+                        self.send(Request::Groups(config.groups));
                     }
+                    if config.games != self.config.games
+                        && let Some(worker) = &self.worker
+                    {
+                        worker.set_games(config.games.clone());
+                    }
+                    self.config = config;
                     log!("config reloaded");
                 }
                 Err(error) => log!("error: {}; keeping the last good config", one_line(&error)),
@@ -162,6 +181,31 @@ impl Daemon {
         if lang != self.lang {
             self.lang = lang;
             self.send(Request::Lang(lang));
+        }
+    }
+
+    /// Raw input saw a key. Schedules a check when the hook seems to have missed it.
+    fn raw_key(&mut self) {
+        // SAFETY: GetTickCount64 takes no arguments.
+        let now = unsafe { GetTickCount64() };
+        let hook_last = LAST_KEY_TICK.load(Ordering::Relaxed);
+        if self
+            .watchdog
+            .raw_key(now, hook_last, FOCUS_ELEVATED.load(Ordering::Relaxed))
+        {
+            // SAFETY: a one-shot timer on rekey's own window.
+            unsafe { SetTimer(self.hwnd, watchdog::TIMER, watchdog::CHECK_DELAY_MS, None) };
+        }
+    }
+
+    fn check_hook(&mut self) {
+        let hook_last = LAST_KEY_TICK.load(Ordering::Relaxed);
+        if self
+            .watchdog
+            .check(hook_last, FOCUS_ELEVATED.load(Ordering::Relaxed))
+        {
+            log!("error: the keyboard hook stopped seeing keys; installing it again");
+            self.send(Request::Reinstall);
         }
     }
 
@@ -187,10 +231,13 @@ impl Daemon {
         }
     }
 
-    /// Releases injected keys, removes the hook and the tray icon.
+    /// Releases injected keys, stops the threads, and removes the tray icon.
     fn shut_down(&mut self) {
         if let Some(hook) = self.hook.take() {
             hook.stop();
+        }
+        if let Some(worker) = self.worker.take() {
+            worker.stop();
         }
         self.tray.remove();
         // SAFETY: undoes the registration made at start; failing is harmless.
@@ -212,21 +259,22 @@ fn one_line(error: &str) -> String {
     }
 }
 
-fn write_default_config(path: &Path) {
+fn write_default_config(path: &Path) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    match fs::write(path, Config::default().to_toml()) {
-        Ok(()) => log!("created {}", path.display()),
-        Err(error) => log::error("creating the config file", &error),
-    }
+    fs::write(path, Config::default().to_toml())?;
+    log!("created {}", path.display());
+    Ok(())
 }
 
 /// Loads the config at start, creating the file with the defaults on first run.
 fn load_config() -> (Config, Option<SystemTime>) {
     let path = ipc::config_file();
-    if !path.exists() {
-        write_default_config(&path);
+    if !path.exists()
+        && let Err(error) = write_default_config(&path)
+    {
+        log::error("creating the config file", &error);
     }
     let modified = fs::metadata(&path).and_then(|meta| meta.modified()).ok();
     match fs::read_to_string(&path) {
@@ -256,7 +304,7 @@ fn focus_window(class: &str) {
             return;
         }
         if IsIconic(window) != 0 {
-            ShowWindow(window, SW_RESTORE);
+            ShowWindowAsync(window, SW_RESTORE);
         }
         SetForegroundWindow(window);
     }
@@ -303,6 +351,8 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
         }
     };
     let items = [
+        (MF_STRING | MF_GRAYED, 0, "Rekey"),
+        (MF_SEPARATOR, 0, ""),
         (check(paused), MENU_PAUSE, "Pause"),
         (MF_STRING, MENU_SETTINGS, "Settings"),
         (MF_STRING, MENU_CONFIG, "Open config file"),
@@ -380,6 +430,37 @@ unsafe extern "system" fn window_proc(
         WM_TIMER if wparam == CONFIG_TIMER => {
             with_daemon(Daemon::check_config);
         }
+        WM_TIMER if wparam == watchdog::TIMER => {
+            // SAFETY: stops the one-shot check timer on rekey's own window.
+            unsafe { KillTimer(hwnd, watchdog::TIMER) };
+            with_daemon(Daemon::check_hook);
+        }
+        WM_INPUT => {
+            with_daemon(Daemon::raw_key);
+            // SAFETY: raw input needs the default handling to free its data.
+            return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+        }
+        WM_INPUT_DEVICE_CHANGE => {
+            with_daemon(|daemon| {
+                // SAFETY: GetTickCount64 takes no arguments.
+                if daemon.watchdog.device_changed(unsafe { GetTickCount64() }) {
+                    log!("keyboard connected or removed: keys reset");
+                    daemon.send(Request::Reset);
+                }
+            });
+        }
+        WM_POWERBROADCAST => {
+            if wparam == PBT_APMRESUMEAUTOMATIC as usize {
+                log!("resumed from sleep: keys reset");
+                with_daemon(|daemon| daemon.send(Request::Reset));
+            }
+            return 1;
+        }
+        WM_DPICHANGED | WM_DISPLAYCHANGE => {
+            with_daemon(|daemon| daemon.tray.redraw(daemon.state()));
+            // SAFETY: the default handling for these broadcasts.
+            return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+        }
         WM_GAME_CHANGED => {
             with_daemon(|daemon| daemon.set_game(wparam != 0));
         }
@@ -399,7 +480,7 @@ unsafe extern "system" fn window_proc(
             }
         }
         WM_SETTINGCHANGE => {
-            if is_color_change(lparam) {
+            if wparam == SPI_SETHIGHCONTRAST as usize || is_color_change(lparam) {
                 with_daemon(|daemon| daemon.tray.redraw(daemon.state()));
             }
         }
@@ -408,6 +489,7 @@ unsafe extern "system" fn window_proc(
             if wparam != 0 {
                 with_daemon(Daemon::shut_down);
                 log!("stopped: Windows is shutting down");
+                log::flush();
             }
         }
         WM_DESTROY => {
@@ -519,6 +601,22 @@ fn create_window(class: &str) -> Result<HWND, String> {
     }
 }
 
+/// Logs a start failure and tells the user, since a tray app that never appears says nothing.
+fn fail(error: &str) -> i32 {
+    log!("error: {error}");
+    log::flush();
+    win::show_error(&format!("Rekey couldn't start: {error}"));
+    1
+}
+
+/// Lets Explorer reach an elevated rekey's tray icon, which UIPI blocks by default.
+fn allow_tray_messages(hwnd: HWND) {
+    for message in [messages().taskbar_created, WM_TRAY] {
+        // SAFETY: changes the message filter of rekey's own window.
+        unsafe { ChangeWindowMessageFilterEx(hwnd, message, MSGFLT_ALLOW, std::ptr::null_mut()) };
+    }
+}
+
 pub fn run() -> i32 {
     let instance = ipc::instance();
     let mutex_name = win::wide(ipc::daemon_mutex(&instance));
@@ -533,19 +631,20 @@ pub fn run() -> i32 {
     }
 
     log::init(ipc::log_file());
+    crash::install();
     log!(
         "rekey {} started, instance {instance}",
         env!("CARGO_PKG_VERSION")
     );
-    // SAFETY: sets this process's DPI awareness before any window exists.
-    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let trace = ipc::trace_enabled();
+    if trace {
+        log!("warning: REKEY_TRACE=1 writes every key to this log");
+    }
+    win::opt_out_of_power_throttling();
 
     let hwnd = match create_window(&ipc::daemon_class(&instance)) {
         Ok(hwnd) => hwnd,
-        Err(error) => {
-            log!("error: {error}");
-            return 1;
-        }
+        Err(error) => return fail(&error),
     };
     let (config, config_time) = load_config();
     let lang = Toggle::read();
@@ -553,17 +652,27 @@ pub fn run() -> i32 {
     if dry_run {
         log!("commands are logged only: {DRY_COMMANDS_VAR}=1");
     }
-    let hook = match HookThread::start(config.clone(), lang, hwnd, dry_run) {
+    let hook = match HookThread::start(config.groups, lang, trace) {
         Ok(hook) => hook,
+        Err(error) => return fail(&error),
+    };
+    let worker = match Worker::start(config.games.clone(), hook.sender(), hwnd, dry_run, trace) {
+        Ok(worker) => worker,
         Err(error) => {
-            log!("error: {error}");
-            return 1;
+            hook.stop();
+            return fail(&error);
         }
     };
+    hook.send(Request::Worker(worker.thread_id()));
+    // SAFETY: GetTickCount64 takes no arguments.
+    let now = unsafe { GetTickCount64() };
     let daemon = Daemon {
         hwnd,
         hook: Some(hook),
-        tray: Tray::new(hwnd),
+        worker: Some(worker),
+        tray: Tray::new(hwnd, trace),
+        watchdog: Watchdog::new(now),
+        create_failed: false,
         paused: false,
         game: false,
         config,
@@ -571,12 +680,26 @@ pub fn run() -> i32 {
         lang,
         settings: None,
     };
+    if focus::self_elevated() {
+        allow_tray_messages(hwnd);
+    }
     daemon.tray.add(daemon.state());
     DAEMON.with(|slot| *slot.borrow_mut() = Some(daemon));
     // SAFETY: registers rekey's own window for timer ticks and session changes.
     unsafe {
         SetTimer(hwnd, CONFIG_TIMER, CONFIG_INTERVAL_MS, None);
-        WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
+        if WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) == 0 {
+            log!(
+                "error: couldn't watch for unlocks: code {}",
+                win::last_error()
+            );
+        }
+    }
+    if !watchdog::register(hwnd) {
+        log!(
+            "error: couldn't watch raw keyboard input: code {}",
+            win::last_error()
+        );
     }
 
     // SAFETY: MSG is plain data, and all zeros is a valid value.
@@ -591,6 +714,7 @@ pub fn run() -> i32 {
     DAEMON.with(|slot| slot.borrow_mut().take());
     drop(mutex);
     log!("stopped");
+    log::flush();
     0
 }
 

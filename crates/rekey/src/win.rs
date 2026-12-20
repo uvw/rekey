@@ -5,11 +5,21 @@
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, GetLastError, HWND, SYSTEMTIME};
+use windows_sys::Win32::Graphics::Gdi::{COLOR_WINDOWTEXT, GetSysColor};
+use windows_sys::Win32::System::LibraryLoader::{
+    LOAD_LIBRARY_SEARCH_APPLICATION_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
+};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+    ProcessPowerThrottling, SetProcessInformation,
+};
+use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetClassNameW, MB_ICONERROR, MB_OK, MSG, MessageBoxW, PM_REMOVE, PeekMessageW,
-    RegisterWindowMessageW, WM_QUIT,
+    RegisterWindowMessageW, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_QUIT,
 };
 
 /// A null-terminated UTF-16 copy of `text`.
@@ -42,10 +52,10 @@ pub fn class_name(hwnd: HWND) -> String {
     String::from_utf16_lossy(&buffer[..usize::try_from(len).unwrap_or(0)])
 }
 
-/// Shows an error in a message box titled "rekey" and waits for the user to close it.
+/// Shows an error in a message box titled "Rekey" and waits for the user to close it.
 pub fn show_error(text: &str) {
     let text = wide(text);
-    let title = wide("rekey");
+    let title = wide("Rekey");
     // A window that closed on the way to this error leaves WM_QUIT queued, and a message box
     // returns at once when it finds one.
     // SAFETY: MSG is plain data, and PeekMessageW only fills it.
@@ -68,6 +78,57 @@ pub fn show_error(text: &str) {
             MB_OK | MB_ICONERROR,
         )
     };
+}
+
+/// The high contrast theme's text color as `0x00RRGGBB`, while high contrast is on.
+pub fn high_contrast_text() -> Option<u32> {
+    // SAFETY: HIGHCONTRASTW is plain data; SystemParametersInfoW fills it given its size.
+    let on = unsafe {
+        let mut contrast: HIGHCONTRASTW = std::mem::zeroed();
+        contrast.cbSize = u32::try_from(size_of::<HIGHCONTRASTW>()).unwrap_or(0);
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            contrast.cbSize,
+            (&raw mut contrast).cast(),
+            0,
+        ) != 0
+            && contrast.dwFlags & HCF_HIGHCONTRASTON != 0
+    };
+    if !on {
+        return None;
+    }
+    // SAFETY: GetSysColor only reads a value.
+    let bgr = unsafe { GetSysColor(COLOR_WINDOWTEXT) };
+    Some(((bgr & 0xFF) << 16) | (bgr & 0xFF00) | ((bgr >> 16) & 0xFF))
+}
+
+/// Asks Windows not to slow rekey down to save power, which would delay the hook.
+pub fn opt_out_of_power_throttling() {
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: 0,
+    };
+    // SAFETY: the pointer and size describe `state`.
+    unsafe {
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            (&raw const state).cast(),
+            u32::try_from(size_of::<PROCESS_POWER_THROTTLING_STATE>()).unwrap_or(0),
+        );
+    }
+}
+
+/// Makes Windows look for DLLs only beside rekey.exe and in System32, never in the current
+/// folder or on PATH.
+pub fn harden_dll_search() {
+    // SAFETY: SetDefaultDllDirectories only takes flags.
+    unsafe {
+        SetDefaultDllDirectories(
+            LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
+        );
+    }
 }
 
 /// A DWORD value under `HKEY_CURRENT_USER`.

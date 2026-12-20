@@ -12,12 +12,14 @@ use windows_sys::Win32::Graphics::Gdi::{
     DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FW_NORMAL, GdiFlush,
     OUT_DEFAULT_PRECIS, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
+use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
     NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, DestroyIcon, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON, WM_APP,
+    CreateIconIndirect, DestroyIcon, FindWindowW, GetSystemMetrics, HICON, ICONINFO, SM_CXSMICON,
+    WM_APP,
 };
 
 /// The tray icon's callback message to the daemon window.
@@ -27,11 +29,19 @@ const GLYPH: &str = "\u{2318}";
 /// Alpha kept for the dimmed icon, out of 255.
 const DIM: u32 = 110;
 
-pub fn tooltip(state: DaemonState) -> &'static str {
-    match state {
-        DaemonState::Running => "rekey",
-        DaemonState::Paused => "rekey (paused)",
-        DaemonState::PausedForGame => "rekey (paused for a game)",
+pub fn tooltip(state: DaemonState, trace: bool) -> String {
+    let notes: Vec<&str> = [
+        (state == DaemonState::Paused).then_some("paused"),
+        (state == DaemonState::PausedForGame).then_some("paused for a game"),
+        trace.then_some("key tracing on"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if notes.is_empty() {
+        "Rekey".to_owned()
+    } else {
+        format!("Rekey ({})", notes.join(", "))
     }
 }
 
@@ -39,8 +49,12 @@ pub fn dimmed(state: DaemonState) -> bool {
     state != DaemonState::Running
 }
 
-/// The glyph's color: white on a dark taskbar, near black on a light one.
+/// The glyph's color as `0x00RRGGBB`: the high contrast theme's text color, or white on a
+/// dark taskbar and near black on a light one.
 fn glyph_color() -> u32 {
+    if let Some(color) = win::high_contrast_text() {
+        return color;
+    }
     let light = win::user_dword(
         r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
         "SystemUsesLightTheme",
@@ -197,17 +211,39 @@ fn make_icon(size: i32, color: u32, dim: bool) -> HICON {
     }
 }
 
+/// The small icon size at the taskbar's scale, which can differ from rekey's own.
+fn icon_size() -> i32 {
+    let class = wide("Shell_TrayWnd");
+    // SAFETY: the class name is null-terminated; the calls only read values.
+    let size = unsafe {
+        let taskbar = FindWindowW(class.as_ptr(), std::ptr::null());
+        let dpi = if taskbar.is_null() {
+            0
+        } else {
+            GetDpiForWindow(taskbar)
+        };
+        if dpi == 0 {
+            GetSystemMetrics(SM_CXSMICON)
+        } else {
+            GetSystemMetricsForDpi(SM_CXSMICON, dpi)
+        }
+    };
+    size.max(16)
+}
+
 #[derive(Debug)]
 pub struct Tray {
     hwnd: HWND,
     icons: [HICON; 2],
+    trace: bool,
 }
 
 impl Tray {
-    pub fn new(hwnd: HWND) -> Self {
+    pub fn new(hwnd: HWND, trace: bool) -> Self {
         let mut tray = Self {
             hwnd,
             icons: [std::ptr::null_mut(); 2],
+            trace,
         };
         tray.draw();
         tray
@@ -225,13 +261,12 @@ impl Tray {
 
     fn draw(&mut self) {
         self.destroy_icons();
-        // SAFETY: GetSystemMetrics only reads a value.
-        let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+        let size = icon_size();
         let color = glyph_color();
         self.icons = [make_icon(size, color, false), make_icon(size, color, true)];
     }
 
-    /// Redraws the icon after the taskbar switches between light and dark.
+    /// Redraws the icon after the theme, the contrast, or the taskbar's scale changes.
     pub fn redraw(&mut self, state: DaemonState) {
         self.draw();
         self.update(state);
@@ -246,7 +281,7 @@ impl Tray {
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = WM_TRAY;
         data.hIcon = self.icons[usize::from(dimmed(state))];
-        win::copy_wide(tooltip(state), &mut data.szTip);
+        win::copy_wide(&tooltip(state, self.trace), &mut data.szTip);
         data
     }
 
@@ -289,11 +324,19 @@ mod tests {
 
     #[test]
     fn tooltips_and_dimming_follow_the_state() {
-        assert_eq!(tooltip(DaemonState::Running), "rekey");
-        assert_eq!(tooltip(DaemonState::Paused), "rekey (paused)");
+        assert_eq!(tooltip(DaemonState::Running, false), "Rekey");
+        assert_eq!(tooltip(DaemonState::Paused, false), "Rekey (paused)");
         assert_eq!(
-            tooltip(DaemonState::PausedForGame),
-            "rekey (paused for a game)"
+            tooltip(DaemonState::PausedForGame, false),
+            "Rekey (paused for a game)"
+        );
+        assert_eq!(
+            tooltip(DaemonState::Running, true),
+            "Rekey (key tracing on)"
+        );
+        assert_eq!(
+            tooltip(DaemonState::Paused, true),
+            "Rekey (paused, key tracing on)"
         );
         assert!(!dimmed(DaemonState::Running));
         assert!(dimmed(DaemonState::Paused) && dimmed(DaemonState::PausedForGame));

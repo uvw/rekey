@@ -1,13 +1,16 @@
 //! The log file: start, stop, config reloads, and errors. One previous file is kept.
+//!
+//! Lines go to a logger thread, so no caller, the hook callback included, waits on the disk.
+//! The daemon and the settings window write separate files.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::mpsc::{Sender, SyncSender, channel, sync_channel};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 const LIMIT: u64 = 1024 * 1024;
-
-static LOG: OnceLock<Mutex<Log>> = OnceLock::new();
 
 #[derive(Debug)]
 pub struct Log {
@@ -19,34 +22,47 @@ pub struct Log {
 
 impl Log {
     pub fn open(path: PathBuf, limit: u64) -> Self {
-        let mut log = Self {
+        if let Some(dir) = path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .ok();
+        let size = fs::metadata(&path).map_or(0, |meta| meta.len());
+        Self {
             path,
-            file: None,
-            size: 0,
+            file,
+            size,
             limit,
-        };
-        log.reopen();
-        log
+        }
     }
 
-    fn reopen(&mut self) {
-        if let Some(dir) = self.path.parent() {
-            let _ = fs::create_dir_all(dir);
+    /// Moves the file to `.1`. When a reader holds the file without sharing delete access,
+    /// the rename fails, so the file is copied to `.1` and emptied instead. When that fails
+    /// too, logging stops rather than letting the file grow.
+    fn rotate(&mut self) {
+        self.file = None;
+        self.size = 0;
+        let previous = previous_file(&self.path);
+        let _ = fs::remove_file(&previous);
+        if fs::rename(&self.path, &previous).is_err() {
+            let _ = fs::copy(&self.path, &previous);
+            if OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(&self.path)
+                .is_err()
+            {
+                return;
+            }
         }
         self.file = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&self.path)
             .ok();
-        self.size = fs::metadata(&self.path).map_or(0, |meta| meta.len());
-    }
-
-    fn rotate(&mut self) {
-        self.file = None;
-        let previous = previous_file(&self.path);
-        let _ = fs::remove_file(&previous);
-        let _ = fs::rename(&self.path, &previous);
-        self.reopen();
     }
 
     pub fn write_line(&mut self, line: &str) {
@@ -69,15 +85,74 @@ pub fn previous_file(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+enum Message {
+    Line(String),
+    Flush(SyncSender<()>),
+}
+
+struct Logger {
+    log: Arc<Mutex<Log>>,
+    lines: Sender<Message>,
+}
+
+static LOGGER: OnceLock<Logger> = OnceLock::new();
+
+/// Starts the logger thread writing to `path`.
 pub fn init(path: PathBuf) {
-    let _ = LOG.set(Mutex::new(Log::open(path, LIMIT)));
+    let log = Arc::new(Mutex::new(Log::open(path, LIMIT)));
+    let (lines, inbox) = channel::<Message>();
+    let writer = Arc::clone(&log);
+    let started = std::thread::Builder::new()
+        .name("log".into())
+        .spawn(move || {
+            for message in inbox {
+                match message {
+                    Message::Line(line) => {
+                        if let Ok(mut log) = writer.lock() {
+                            log.write_line(&line);
+                        }
+                    }
+                    Message::Flush(done) => {
+                        let _ = done.send(());
+                    }
+                }
+            }
+        });
+    if started.is_ok() {
+        let _ = LOGGER.set(Logger { log, lines });
+    }
+}
+
+fn stamped(args: std::fmt::Arguments) -> String {
+    format!("{} {args}", crate::win::local_time())
 }
 
 pub fn write(args: std::fmt::Arguments) {
-    let Some(log) = LOG.get() else { return };
-    let line = format!("{} {args}", crate::win::local_time());
-    if let Ok(mut log) = log.lock() {
-        log.write_line(&line);
+    if let Some(logger) = LOGGER.get() {
+        let _ = logger.lines.send(Message::Line(stamped(args)));
+    }
+}
+
+/// Writes a line straight to the file, for a crash, when the logger thread may never run
+/// again. Gives up after a short wait if another thread holds the file.
+pub fn write_now(args: std::fmt::Arguments) {
+    let Some(logger) = LOGGER.get() else { return };
+    let line = stamped(args);
+    for _ in 0..50 {
+        if let Ok(mut log) = logger.log.try_lock() {
+            log.write_line(&line);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// Waits until every line written so far is on disk.
+pub fn flush() {
+    let Some(logger) = LOGGER.get() else { return };
+    let (done, wait) = sync_channel(1);
+    if logger.lines.send(Message::Flush(done)).is_ok() {
+        let _ = wait.recv_timeout(Duration::from_secs(2));
     }
 }
 
@@ -95,6 +170,7 @@ pub fn error(doing: &str, error: &io::Error) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
@@ -124,6 +200,29 @@ mod tests {
             fs::read_to_string(previous_file(&path)).unwrap(),
             "second line\r\n"
         );
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn stays_bounded_when_a_reader_blocks_the_rename() {
+        const FILE_SHARE_READ: u32 = 1;
+        const FILE_SHARE_WRITE: u32 = 2;
+        let path = scratch("reader");
+        let mut log = Log::open(path.clone(), 100);
+        log.write_line("start");
+        let reader = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .open(&path)
+            .unwrap();
+        for i in 0..40 {
+            log.write_line(&format!("line {i:02} with some padding"));
+        }
+        let size = fs::metadata(&path).unwrap().len();
+        assert!(size <= 100, "the log grew to {size} bytes");
+        let previous = fs::read_to_string(previous_file(&path)).unwrap();
+        assert!(previous.contains("line 3"), "{previous}");
+        drop(reader);
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
