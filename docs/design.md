@@ -313,11 +313,27 @@ debugging only.
 1. **Elevated windows.** Windows blocks a normal program from sending keys to an
    elevated one. When the window in focus belongs to an elevated program, Rekey
    passes every key through unchanged instead of swallowing keys it can't
-   replace. Running Rekey elevated is left for a later version.
+   replace. Cmd then acts as the Windows key, so Cmd+L locks the PC and Cmd+V
+   opens clipboard history. Running Rekey elevated is left for a later version.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too
    long. Rekey keeps the callback short and does all slow work on other threads.
+4. **More than one keyboard.** A low-level hook can't tell which keyboard a key
+   came from, so every keyboard on the PC gets the Mac mapping. On a laptop, the
+   built-in keyboard's Windows key acts as Cmd and stops opening Start.
+5. **Narrator.** Narrator's default modifier is CapsLock, which the language
+   switch takes, so Narrator's CapsLock commands don't work. Switching off
+   `language_switch`, or making Insert the Narrator key, avoids the clash.
+6. **Remote Desktop.** Microsoft's Windows App on a Mac turns Cmd+C, X, V, A, Z,
+   F, and W into Ctrl shortcuts before they reach Windows. Rekey sees plain Ctrl
+   for those, so its Ctrl+Cmd chords on those keys don't work in the session. In
+   the app's Unicode keyboard mode, keys arrive as characters Rekey can't remap.
+   With Rekey on both ends of a connection, the far one remaps the near one's
+   output again.
+7. **Full-screen detection.** "Pause in any full-screen app" checks a window
+   when it gets focus. A window that goes full screen while in focus pauses
+   Rekey only after focus leaves it and comes back.
 
 ## Approaches
 
