@@ -1,6 +1,6 @@
 //! Checks a running rekey end to end. It starts a scratch rekey, presses keys through it, and
 //! compares what comes out with the design. Its own keyboard hook swallows everything, so no
-//! program sees the keys. It takes over the keyboard for a few seconds; Esc stops it.
+//! app receives the keys. It takes over the keyboard for about 15 seconds; Esc stops it.
 
 mod cases;
 mod check;

@@ -2,7 +2,8 @@
 //!
 //! The harness installs its low-level hooks before it starts rekey. Low-level hooks run newest
 //! first, so rekey sees every event first and the harness sees what rekey let through or sent.
-//! The harness records that and swallows it, so nothing reaches any program.
+//! The harness records that and swallows it, so no app receives it. Programs that read raw
+//! input, such as the Xbox Game Bar, still see the keys.
 
 #![allow(unsafe_code)]
 
