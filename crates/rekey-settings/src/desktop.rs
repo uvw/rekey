@@ -5,19 +5,28 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rekey_core::ipc::{self, DaemonState};
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, ERROR_CANCELLED, GetLastError, HWND, INVALID_HANDLE_VALUE,
+};
+use windows_sys::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx,
+};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+use windows_sys::Win32::UI::Shell::{
+    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW, ShellExecuteW,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, FindWindowW, GetWindowThreadProcessId, HWND_MESSAGE, RegisterWindowMessageW,
-    SMTO_ABORTIFHUNG, SMTO_BLOCK, SW_SHOWNORMAL, SendMessageTimeoutW,
+    SMTO_ABORTIFHUNG, SMTO_BLOCK, SW_HIDE, SW_SHOWNORMAL, SendMessageTimeoutW,
 };
 
-use crate::api::{Accent, Conflict, Daemon, System};
+use crate::api::{Accent, Admin, Conflict, Daemon, System};
 use crate::{autostart, registry, wide};
 
 const PERSONALIZE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
@@ -92,13 +101,67 @@ fn autohotkey_process() -> Option<u32> {
     }
 }
 
+/// Runs `exe` elevated with `parameters`, which shows a UAC prompt, and returns its exit
+/// code or the error from starting it.
+fn run_elevated(exe: &Path, parameters: &str) -> Result<u32, u32> {
+    let (verb, file, parameters) = (
+        wide("runas"),
+        wide(&exe.display().to_string()),
+        wide(parameters),
+    );
+    // SAFETY: the strings are NUL-terminated and outlive the calls, `info` carries its size,
+    // and the process handle SEE_MASK_NOCLOSEPROCESS returns is closed here.
+    unsafe {
+        // ShellExecuteEx needs COM on the calling thread, which is this job's own.
+        CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: u32::try_from(size_of::<SHELLEXECUTEINFOW>()).unwrap_or(0),
+            fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+            lpVerb: verb.as_ptr(),
+            lpFile: file.as_ptr(),
+            lpParameters: parameters.as_ptr(),
+            nShow: SW_HIDE,
+            ..Default::default()
+        };
+        if ShellExecuteExW(&raw mut info) == 0 {
+            return Err(GetLastError());
+        }
+        if info.hProcess.is_null() {
+            return Ok(0);
+        }
+        WaitForSingleObject(info.hProcess, INFINITE);
+        let mut code = 1;
+        GetExitCodeProcess(info.hProcess, &raw mut code);
+        CloseHandle(info.hProcess);
+        Ok(code)
+    }
+}
+
+/// The "Run as administrator" switch's state. Changing it runs on its own thread, because
+/// the UAC prompt can wait for the user as long as they like.
+#[derive(Default)]
+struct AdminJob {
+    /// Whether the task exists, read once and after each change, since reading it runs
+    /// `schtasks.exe`.
+    on: Option<bool>,
+    pending: bool,
+    error: Option<String>,
+}
+
 pub struct Desktop {
     instance: String,
+    admin: Arc<Mutex<AdminJob>>,
 }
 
 impl Desktop {
     pub fn new(instance: String) -> Self {
-        Self { instance }
+        Self {
+            instance,
+            admin: Arc::default(),
+        }
     }
 
     fn daemon_window(&self) -> Option<HWND> {
@@ -208,6 +271,56 @@ impl System for Desktop {
 
     fn accent(&self) -> Option<Accent> {
         accent()
+    }
+
+    fn admin(&self) -> Admin {
+        let mut job = self.admin.lock().unwrap_or_else(PoisonError::into_inner);
+        let on = *job.on.get_or_insert_with(autostart::admin_task_enabled);
+        Admin {
+            on,
+            pending: job.pending,
+            error: job.error.clone(),
+        }
+    }
+
+    fn set_admin(&self, on: bool) -> Result<(), String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        {
+            let mut job = self.admin.lock().unwrap_or_else(PoisonError::into_inner);
+            if job.pending {
+                return Err("Windows is still asking for approval.".to_owned());
+            }
+            job.pending = true;
+            job.error = None;
+        }
+        // The elevated process may not get this one's environment, so a named instance goes
+        // on the command line.
+        let mut parameters = format!("admin-task {}", if on { "on" } else { "off" });
+        if self.instance != "default" {
+            parameters = format!("{parameters} \"{}\"", self.instance);
+        }
+        let admin = Arc::clone(&self.admin);
+        std::thread::spawn(move || {
+            let error = match run_elevated(&exe, &parameters) {
+                Ok(0) => None,
+                Ok(code) => Some(format!("Rekey couldn't change it (exit code {code}).")),
+                Err(ERROR_CANCELLED) => {
+                    Some("You declined the prompt, so nothing changed.".to_owned())
+                }
+                Err(code) => Some(format!(
+                    "Windows couldn't ask for approval: {}",
+                    std::io::Error::from_raw_os_error(code.cast_signed())
+                )),
+            };
+            let on = autostart::admin_task_enabled();
+            let mut job = admin.lock().unwrap_or_else(PoisonError::into_inner);
+            *job = AdminJob {
+                on: Some(on),
+                pending: false,
+                error,
+            };
+        });
+        Ok(())
     }
 
     fn conflicts(&self) -> Vec<Conflict> {

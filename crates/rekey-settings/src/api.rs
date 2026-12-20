@@ -56,6 +56,15 @@ pub enum Conflict {
     AutoHotkey(String),
 }
 
+/// The "Run as administrator" switch: whether the task exists, whether a change waits for
+/// the UAC prompt, and why the last change failed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Admin {
+    pub on: bool,
+    pub pending: bool,
+    pub error: Option<String>,
+}
+
 /// What the API needs from Windows and the daemon.
 pub trait System {
     fn daemon(&self) -> Daemon;
@@ -66,6 +75,9 @@ pub trait System {
     fn open_file(&self, path: &Path) -> Result<(), String>;
     fn accent(&self) -> Option<Accent>;
     fn conflicts(&self) -> Vec<Conflict>;
+    fn admin(&self) -> Admin;
+    /// Starts changing the switch. The state reports the outcome.
+    fn set_admin(&self, on: bool) -> Result<(), String>;
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -115,6 +127,7 @@ enum Route {
     AddGame(String),
     RemoveGame(String),
     Autostart(bool),
+    Admin(bool),
     Pause(bool),
     OpenConfig,
     Start,
@@ -181,6 +194,7 @@ impl<S: System> Api<S> {
                 Ok(())
             })?,
             Route::Autostart(on) => self.system.set_autostart(on).map_err(Error::Failed)?,
+            Route::Admin(on) => self.system.set_admin(on).map_err(Error::Conflict)?,
             Route::Pause(on) => self.system.set_paused(on).map_err(Error::Failed)?,
             Route::OpenConfig => {
                 store::create(&self.config).map_err(|e| Error::Failed(e.to_string()))?;
@@ -234,6 +248,18 @@ impl<S: System> Api<S> {
             })
             .collect();
         field(&mut out, "conflicts", &format!("[{}]", conflicts.join(",")));
+        let admin = self.system.admin();
+        let error = admin
+            .error
+            .map_or_else(|| "null".to_owned(), |e| string(&e));
+        field(
+            &mut out,
+            "admin",
+            &format!(
+                "{{\"on\":{},\"pending\":{},\"error\":{error}}}",
+                admin.on, admin.pending
+            ),
+        );
         field(
             &mut out,
             "configPath",
@@ -312,6 +338,7 @@ fn route(method: &str, uri: &str) -> Result<Route, Error> {
         "/api/games/add" => Route::AddGame(param(&query, "name")?.to_owned()),
         "/api/games/remove" => Route::RemoveGame(param(&query, "name")?.to_owned()),
         "/api/autostart" => Route::Autostart(flag(&query, "on")?),
+        "/api/admin" => Route::Admin(flag(&query, "on")?),
         "/api/pause" => Route::Pause(flag(&query, "on")?),
         "/api/open-config" => Route::OpenConfig,
         "/api/start" => Route::Start,
@@ -495,6 +522,7 @@ mod tests {
         opened: RefCell<Vec<PathBuf>>,
         started: Cell<u32>,
         conflicts: RefCell<Vec<Conflict>>,
+        admin: RefCell<Admin>,
     }
 
     impl System for &Fake {
@@ -533,6 +561,21 @@ mod tests {
         }
         fn conflicts(&self) -> Vec<Conflict> {
             self.conflicts.borrow().clone()
+        }
+        fn admin(&self) -> Admin {
+            self.admin.borrow().clone()
+        }
+        fn set_admin(&self, on: bool) -> Result<(), String> {
+            let mut admin = self.admin.borrow_mut();
+            if admin.pending {
+                return Err("busy".to_owned());
+            }
+            *admin = Admin {
+                on,
+                pending: true,
+                error: None,
+            };
+            Ok(())
         }
         fn accent(&self) -> Option<Accent> {
             Some(Accent {
@@ -712,6 +755,18 @@ mod tests {
         assert!(body.contains(r#""autostart":"other","autostartPath":"D:\\old\\rekey.exe""#));
         api.handle("POST", &url("/api/start"));
         assert_eq!(fake.started.get(), 1);
+    }
+
+    #[test]
+    fn admin_switch_reports_a_pending_change() {
+        let fake = Fake::default();
+        let api = Api::new(&fake, scratch("admin"));
+        let body = api.handle("GET", &url("/api/state")).body;
+        assert!(body.contains(r#""admin":{"on":false,"pending":false,"error":null}"#));
+        let body = api.handle("POST", &url("/api/admin?on=true")).body;
+        assert!(body.contains(r#""admin":{"on":true,"pending":true,"error":null}"#));
+        assert_eq!(api.handle("POST", &url("/api/admin?on=false")).status, 409);
+        assert_eq!(api.handle("GET", &url("/api/admin?on=true")).status, 405);
     }
 
     #[test]

@@ -9,6 +9,13 @@ const GENERAL = [
     text: "Open Rekey when you sign in.",
   },
   {
+    key: "admin",
+    icon: "\uE7EF",
+    title: "Run as administrator",
+    badge: "Experimental",
+    text: "Shortcuts work in admin windows too. Windows asks for approval when you change this.",
+  },
+  {
     key: "pause_in_game_libraries",
     icon: "\uE7FC",
     title: "Pause in game libraries",
@@ -173,6 +180,7 @@ function conflictText({ kind, program }) {
 }
 
 const POLL_MS = 2000;
+const FAST_POLL_MS = 500;
 const START_WAIT_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
@@ -201,7 +209,7 @@ function speak(text) {
     .replace(/[←→↑↓]/g, (arrow) => SPOKEN[arrow]);
 }
 
-function switchRow({ key, icon, title, text }, classes) {
+function switchRow({ key, icon, title, badge, text }, classes) {
   const id = `switch-${key}`;
   const input = el("input", {
     type: "checkbox",
@@ -220,7 +228,12 @@ function switchRow({ key, icon, title, text }, classes) {
     el(
       "span",
       { class: "row-text" },
-      el("span", { class: "title", id: `${id}-title`, text: title }),
+      el(
+        "span",
+        { class: "title" },
+        el("span", { id: `${id}-title`, text: title }),
+        ...(badge ? [el("span", { class: "badge", text: badge })] : []),
+      ),
       el("span", { class: "secondary", id: `${id}-text`, text }),
     ),
     el("span", { class: "switch" }, label, input),
@@ -303,9 +316,30 @@ async function refresh() {
 }
 
 function toggle(key, on) {
-  const path = key === "autostart" ? "/api/autostart" : "/api/set";
-  const params = key === "autostart" ? { on } : { key, on };
+  const [path, params] =
+    key === "autostart"
+      ? ["/api/autostart", { on }]
+      : key === "admin"
+        ? ["/api/admin", { on }]
+        : ["/api/set", { key, on }];
   change(path, params).catch((error) => toast(error.message));
+}
+
+/** Whether a switch is on and whether it can change, from the state. */
+function switchState(key, next) {
+  const broken = next.configError !== null;
+  const { admin } = next;
+  if (key === "admin") {
+    // While Windows asks for approval, the switch keeps the position the user gave it.
+    const on = admin.pending ? switches.get(key).input.checked : admin.on;
+    return { on, disabled: admin.pending };
+  }
+  if (key === "autostart") {
+    return admin.on
+      ? { on: true, disabled: true }
+      : { on: next.autostart === "on", disabled: false };
+  }
+  return { on: next.flags[key], disabled: broken };
 }
 
 function render(next) {
@@ -335,13 +369,18 @@ function render(next) {
 
   const broken = next.configError !== null;
   for (const [key, { input, label }] of switches) {
-    const on = key === "autostart" ? next.autostart === "on" : next.flags[key];
+    const { on, disabled } = switchState(key, next);
     input.checked = on;
-    input.disabled = broken && key !== "autostart";
+    input.disabled = disabled;
     label.textContent = on ? "On" : "Off";
     $(`group-${key}`)?.classList.toggle("off", !on);
   }
   $("switch-autostart-text").textContent = autostartText(next);
+  const adminText = $("switch-admin-text");
+  adminText.textContent = next.admin.pending
+    ? "Waiting for your approval in the Windows prompt."
+    : (next.admin.error ?? GENERAL.find((item) => item.key === "admin").text);
+  adminText.classList.toggle("warning", !next.admin.pending && next.admin.error !== null);
   const conflicts = next.conflicts.map(conflictText);
   if ($("conflict-list").textContent !== conflicts.join("")) {
     $("conflict-list").replaceChildren(...conflicts.map((text) => el("li", { text })));
@@ -356,7 +395,8 @@ function render(next) {
   $("version").textContent = `Version ${next.version}`;
 }
 
-function autostartText({ autostart, autostartPath }) {
+function autostartText({ autostart, autostartPath, admin }) {
+  if (admin.on) return "Rekey starts as administrator when you sign in.";
   if (autostart === "disabled") {
     return "Turned off in Task Manager's Startup apps. Switch on to start with Windows again.";
   }
@@ -478,7 +518,11 @@ $("open-config").addEventListener("click", () =>
   change("/api/open-config").catch((error) => toast(error.message)),
 );
 window.addEventListener("focus", refresh);
+// A UAC prompt's answer shows within half a second; everything else every two seconds.
+let ticks = 0;
 setInterval(() => {
-  if (document.visibilityState === "visible") refresh();
-}, POLL_MS);
+  ticks += 1;
+  const due = state?.admin.pending || ticks % (POLL_MS / FAST_POLL_MS) === 0;
+  if (due && document.visibilityState === "visible") refresh();
+}, FAST_POLL_MS);
 refresh();

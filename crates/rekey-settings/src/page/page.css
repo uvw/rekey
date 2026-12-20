@@ -257,6 +257,22 @@ label.card:hover,
   border-radius: var(--radius) var(--radius) 0 0;
 }
 
+.badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border: 1px solid var(--control-stroke);
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.row-text .warning {
+  color: var(--error);
+}
+
 .row-icon {
   flex: none;
   width: 20px;

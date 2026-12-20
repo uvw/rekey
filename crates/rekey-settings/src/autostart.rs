@@ -1,7 +1,10 @@
-//! Starting Rekey with Windows: a value under the user's `Run` key.
+//! Starting Rekey with Windows: a value under the user's `Run` key, or, with "Run as
+//! administrator" on, a scheduled task that starts it elevated at sign-in.
 
 use std::io;
+use std::os::windows::process::CommandExt as _;
 use std::path::Path;
+use std::process::Command;
 
 use rekey_core::ipc;
 
@@ -92,12 +95,149 @@ pub fn is_enabled() -> bool {
 ///
 /// When the registry refuses the change.
 pub fn set_enabled(on: bool) -> io::Result<()> {
-    let name = value_name(&ipc::instance());
+    set_run_value(&ipc::instance(), on)
+}
+
+fn set_run_value(instance: &str, on: bool) -> io::Result<()> {
+    let name = value_name(instance);
     if on {
         registry::write_string(RUN_KEY, &name, &command(&std::env::current_exe()?))?;
         registry::delete(APPROVED_KEY, &name)
     } else {
         registry::delete(RUN_KEY, &name)
+    }
+}
+
+/// Keeps `schtasks.exe` from flashing a console window.
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+fn task_name(instance: &str) -> String {
+    if instance == "default" {
+        "Rekey".to_owned()
+    } else {
+        format!("Rekey ({instance})")
+    }
+}
+
+/// The scheduled task's name: `Rekey`, or `Rekey (<instance>)` for a named instance.
+pub fn admin_task_name() -> String {
+    task_name(&ipc::instance())
+}
+
+fn escape_xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A task that starts `exe` elevated when `user` signs in. Task Scheduler runs tasks at
+/// below-normal priority unless told otherwise, and a keyboard hook needs normal.
+fn task_xml(exe: &Path, user: &str) -> String {
+    let exe = escape_xml(&exe.display().to_string());
+    let user = escape_xml(user);
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Starts Rekey as administrator when you sign in.</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>{user}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{user}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{exe}</Command>
+    </Exec>
+  </Actions>
+</Task>
+"#
+    )
+}
+
+fn current_user() -> io::Result<String> {
+    let name = std::env::var("USERNAME").map_err(|_| io::Error::other("USERNAME isn't set"))?;
+    Ok(match std::env::var("USERDOMAIN") {
+        Ok(domain) if !domain.is_empty() => format!("{domain}\\{name}"),
+        _ => name,
+    })
+}
+
+fn schtasks(args: &[&str]) -> io::Result<()> {
+    let output = Command::new("schtasks.exe")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    Err(io::Error::other(format!("schtasks {}: {message}", args[0])))
+}
+
+/// Whether the "Run as administrator" task exists. It runs `schtasks.exe`, so call it
+/// rarely.
+pub fn admin_task_enabled() -> bool {
+    schtasks(&["/Query", "/TN", &admin_task_name()]).is_ok()
+}
+
+/// Creates or deletes the "Run as administrator" task. Creating it needs an elevated
+/// process.
+///
+/// On, the task starts Rekey at sign-in, so the `Run` value goes. Off, the `Run` value comes
+/// back, because Rekey was starting with Windows while the task existed.
+///
+/// # Errors
+///
+/// When `schtasks.exe` or the registry refuses the change.
+pub fn set_admin_task(on: bool) -> io::Result<()> {
+    set_admin_task_for(&ipc::instance(), on)
+}
+
+/// [`set_admin_task`] for a named instance, for an elevated process that didn't get the
+/// caller's environment.
+///
+/// # Errors
+///
+/// When `schtasks.exe` or the registry refuses the change.
+pub fn set_admin_task_for(instance: &str, on: bool) -> io::Result<()> {
+    let name = task_name(instance);
+    if on {
+        let xml = task_xml(&std::env::current_exe()?, &current_user()?);
+        // schtasks reads the file's encoding from its byte order mark.
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(xml.encode_utf16().flat_map(u16::to_le_bytes));
+        let file = std::env::temp_dir().join(format!("rekey-task-{}.xml", std::process::id()));
+        std::fs::write(&file, bytes)?;
+        let path = file.display().to_string();
+        let created = schtasks(&["/Create", "/TN", &name, "/XML", &path, "/F"]);
+        let _ = std::fs::remove_file(&file);
+        created?;
+        set_run_value(instance, false)
+    } else {
+        if let Err(error) = schtasks(&["/Delete", "/TN", &name, "/F"])
+            && schtasks(&["/Query", "/TN", &name]).is_ok()
+        {
+            return Err(error);
+        }
+        set_run_value(instance, true)
     }
 }
 
@@ -120,6 +260,24 @@ mod tests {
         assert_eq!(command(Path::new(EXE)), format!("\"{EXE}\""));
         assert_eq!(program(&command(Path::new(EXE))), EXE);
         assert_eq!(program(r"C:\rekey\rekey.exe --flag"), r"C:\rekey\rekey.exe");
+    }
+
+    #[test]
+    fn task_names_include_the_instance() {
+        assert_eq!(task_name("default"), "Rekey");
+        assert_eq!(task_name("settings-dev"), "Rekey (settings-dev)");
+    }
+
+    #[test]
+    fn task_xml_runs_this_exe_elevated_at_sign_in() {
+        let xml = task_xml(Path::new(r"C:\R&D\<rekey>\rekey.exe"), r"ZOXT\uvw");
+        assert!(xml.contains(r"<Command>C:\R&amp;D\&lt;rekey&gt;\rekey.exe</Command>"));
+        assert!(xml.contains(r"<UserId>ZOXT\uvw</UserId>"));
+        assert!(xml.contains("<LogonTrigger>"));
+        assert!(xml.contains("<RunLevel>HighestAvailable</RunLevel>"));
+        assert!(xml.contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>"));
+        assert!(xml.contains("<Priority>5</Priority>"));
+        assert!(!xml.contains("<Arguments>"));
     }
 
     #[test]
