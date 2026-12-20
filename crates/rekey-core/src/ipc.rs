@@ -17,6 +17,9 @@ pub const MSG_STATE: &str = "rekey.state";
 pub const MSG_PAUSE: &str = "rekey.pause";
 /// Registered window message that makes the daemon open the settings window.
 pub const MSG_OPEN_SETTINGS: &str = "rekey.open-settings";
+/// Registered window message the settings window sends the daemon. The reply is a
+/// [`DaemonFlags`] bitfield.
+pub const MSG_FLAGS: &str = "rekey.flags";
 
 /// What the daemon is doing, as [`MSG_STATE`] reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +35,39 @@ impl DaemonState {
         [Self::Running, Self::Paused, Self::PausedForGame]
             .into_iter()
             .find(|state| *state as isize == reply)
+    }
+}
+
+/// How the daemon is running, as [`MSG_FLAGS`] reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DaemonFlags {
+    /// `REKEY_TRACE=1` is logging key events.
+    pub tracing: bool,
+    /// The daemon runs as administrator.
+    pub elevated: bool,
+}
+
+impl DaemonFlags {
+    pub const TRACING: isize = 1;
+    pub const ELEVATED: isize = 2;
+
+    /// Reads a reply, ignoring bits this version doesn't know.
+    pub fn from_reply(reply: isize) -> Self {
+        Self {
+            tracing: reply & Self::TRACING != 0,
+            elevated: reply & Self::ELEVATED != 0,
+        }
+    }
+
+    pub fn to_reply(self) -> isize {
+        let mut reply = 0;
+        if self.tracing {
+            reply |= Self::TRACING;
+        }
+        if self.elevated {
+            reply |= Self::ELEVATED;
+        }
+        reply
     }
 }
 
@@ -119,5 +155,20 @@ mod tests {
             assert_eq!(DaemonState::from_reply(state as isize), Some(state));
         }
         assert_eq!(DaemonState::from_reply(0), None);
+    }
+
+    #[test]
+    fn flags_round_trip() {
+        assert_eq!(DaemonFlags::from_reply(0), DaemonFlags::default());
+        let both = DaemonFlags::from_reply(3);
+        assert!(both.tracing && both.elevated);
+        let elevated = DaemonFlags::from_reply(DaemonFlags::ELEVATED);
+        assert!(elevated.elevated && !elevated.tracing);
+        assert_eq!(elevated.to_reply(), 2);
+        assert_eq!(
+            DaemonFlags::from_reply(4 | 1).to_reply(),
+            1,
+            "unknown bits are ignored"
+        );
     }
 }
