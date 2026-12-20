@@ -1,0 +1,101 @@
+name: Pages
+
+# Builds the website from site/ and the repository files it publishes, and
+# pushes the output to the gh-pages branch, which GitHub Pages serves ("Deploy
+# from a branch: gh-pages"). Nobody edits gh-pages by hand: each run replaces
+# its whole tree. The site links the latest release rather than naming a
+# version, so a release doesn't need to rebuild it.
+on:
+  push:
+    branches: [main]
+    # site/src/pages.ts lists the files the site publishes or reads.
+    paths:
+      - "site/**"
+      - "docs/design.md"
+      - "SECURITY.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+# One publish at a time, and a running one finishes rather than being cut off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # No npm cache: the publish job pushes what this job builds.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: tools/.nvmrc
+      - run: npm ci --prefix site
+      - run: npm run check --prefix site
+      - run: npm run build --prefix site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Only this job can write, and it runs no project code: it commits the
+  # built files to gh-pages and pushes.
+  publish:
+    name: Push to gh-pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push gh-pages
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+      - name: Commit and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ runner.temp }}/site
+          SHA: ${{ needs.build.outputs.sha }}
+          REMOTE: https://github.com/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git init -q --initial-branch=gh-pages pages
+          cd pages
+          git config http.https://github.com/.extraheader "$auth"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "$REMOTE"
+          # Commit on top of the branch when it exists. The index starts empty, so the
+          # commit holds exactly the new build and drops files the site no longer has.
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+            git fetch -q --depth=1 origin gh-pages
+            git reset -q --soft FETCH_HEAD
+          fi
+          cp -R "$SITE"/. .
+          # Pages would run Jekyll otherwise, which drops Astro's _astro folder.
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The site hasn't changed."
+            exit 0
+          fi
+          git commit -q -m "Publish the site from ${SHA}"
+          git push -q origin HEAD:gh-pages
