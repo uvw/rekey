@@ -321,11 +321,13 @@ value back if Start with Windows is on.
 
 ### Tray
 
-The tray icon is drawn at runtime: a Cmd symbol, dimmed while paused. It follows
-the taskbar's DPI and high contrast. Clicking it opens settings. Its tooltip is
-"Rekey", with notes in parentheses when they apply: "admin", "paused", "paused
-for a game", and "key tracing on", such as "Rekey (paused, key tracing on)". Its
-menu holds:
+The tray icon is the app icon's key with the Cmd symbol cut out, in white on a
+dark taskbar and black on a light one, dimmed while paused. Its art is drawn to
+the pixel grid at 16, 20, 24, 32, 40, and 48 pixels, and Rekey picks the largest
+size that fits the taskbar's DPI. High contrast themes color it with their text
+color. Clicking it opens settings. Its tooltip is "Rekey", with notes in
+parentheses when they apply: "admin", "paused", "paused for a game", and "key
+tracing on", such as "Rekey (paused, key tracing on)". Its menu holds:
 
 1. A grayed "Rekey" header
 2. Pause (checked while paused by hand)
