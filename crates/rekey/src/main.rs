@@ -14,6 +14,8 @@ mod win;
 use crate::log::log;
 
 const USAGE: &str = "usage: rekey [settings | --version]";
+const WEBVIEW2_MISSING: &str = "rekey can't open its settings without the Microsoft Edge WebView2 \
+Runtime. Download it from:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -30,6 +32,7 @@ fn main() {
                 Ok(()) => 0,
                 Err(error) => {
                     log!("error: settings window: {error}");
+                    win::show_error(WEBVIEW2_MISSING);
                     1
                 }
             }

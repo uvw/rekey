@@ -7,7 +7,9 @@ use std::os::windows::ffi::OsStrExt;
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, GetLastError, HWND, SYSTEMTIME};
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
-use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, RegisterWindowMessageW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetClassNameW, MB_ICONERROR, MB_OK, MessageBoxW, RegisterWindowMessageW,
+};
 
 /// A null-terminated UTF-16 copy of `text`.
 pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
@@ -37,6 +39,21 @@ pub fn class_name(hwnd: HWND) -> String {
     // SAFETY: the buffer length passed matches the buffer.
     let len = unsafe { GetClassNameW(hwnd, buffer.as_mut_ptr(), 256) };
     String::from_utf16_lossy(&buffer[..usize::try_from(len).unwrap_or(0)])
+}
+
+/// Shows an error in a message box titled "rekey" and waits for the user to close it.
+pub fn show_error(text: &str) {
+    let text = wide(text);
+    let title = wide("rekey");
+    // SAFETY: both strings are null-terminated and outlive the call.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        )
+    };
 }
 
 /// A DWORD value under `HKEY_CURRENT_USER`.
