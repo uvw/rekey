@@ -78,11 +78,12 @@ wraps Markdown at 80 columns, so don't wrap by hand.
 `cargo run -p rekey-e2e` checks rekey end to end. It builds `rekey.exe`, starts
 its own instance named `e2e` with a scratch data folder, presses each case's
 keys through it, and compares what comes out with the design. Its own keyboard
-hook swallows everything, so no program sees the keys. `--list` shows the cases
-and `--case <name>` runs one.
+hook swallows everything, so apps don't receive the keys, though programs that
+read raw input, such as the Xbox Game Bar, still see them. `--list` shows the
+cases, `--case <name>` runs one, and `--trace` prints every event the hooks saw.
 
 It needs an unlocked, interactive desktop and takes over the keyboard for about
-half a minute, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
+15 seconds, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
 hook swallows it. Run it after any change to the engine, the hook, or key
 injection.
 
