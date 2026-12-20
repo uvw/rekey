@@ -167,10 +167,12 @@ game when any of these hold:
 
 1. Its program lives under a game library folder (`steamapps\common`,
    `Epic Games`, `GOG Games`, or `XboxGames`), and its window covers its
-   monitor, full screen or borderless. A launcher or a windowed game in those
-   folders keeps the shortcuts. On by default.
+   monitor, full screen or borderless. A launcher or a windowed tool in those
+   folders, such as the Epic launcher or Blender from Steam, keeps the
+   shortcuts. On by default.
 2. Its program is in "Apps that pause Rekey" (`games.programs`), named by file
-   name, full path, or folder, in any letter case. A listed app pauses Rekey
+   name, full path, or folder, with or without a trailing backslash. Entries
+   match ignoring letter case and slash direction. A listed app pauses Rekey
    whatever its window size.
 3. Its window covers its monitor, when "Pause in any full-screen app" is on. Off
    by default, because a full-screen browser video would count too.
@@ -377,11 +379,15 @@ on" while it is.
 
 1. **Elevated windows.** Windows blocks a normal program from sending keys to an
    elevated one. When the window in focus belongs to an elevated program, Cmd
-   does nothing there: no Mac shortcut and no Windows key shortcut. Every other
-   key passes through unchanged, so CapsLock toggles caps there. The
-   experimental "Run as administrator" switch starts Rekey elevated at sign-in
-   through a scheduled task with highest privileges, so the shortcuts work in
-   elevated windows too. Switching it on or off shows one UAC prompt.
+   does nothing there: Rekey swallows its press, its release, and every key
+   pressed while it's held, so there's no Mac shortcut and no Windows key
+   shortcut. Every other key passes through unchanged, so CapsLock toggles caps
+   there. A Cmd hold that began in an ordinary app keeps working until Cmd comes
+   up. A Windows key already held from a game and released in an elevated window
+   can still open Start, because Windows blocks the key Rekey would send to stop
+   it. The experimental "Run as administrator" switch starts Rekey elevated at
+   sign-in through a scheduled task with highest privileges, so the shortcuts
+   work in elevated windows too. Switching it on or off shows one UAC prompt.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too

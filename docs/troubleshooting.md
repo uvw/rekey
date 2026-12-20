@@ -62,9 +62,9 @@ in any full-screen app** on, pauses Rekey once you switch away and back.
 
 Windows blocks a normal program from sending keys to a program running as
 administrator, such as an elevated terminal, Registry Editor, or an installer.
-In such a window, Cmd does nothing, and every other key works as it does without
-Rekey. CapsLock turns caps on or off there instead of switching the language.
-Use the Ctrl shortcuts in those windows.
+In such a window, Cmd and any key you press while holding it do nothing. Every
+other key works as it does without Rekey, and CapsLock turns caps on or off
+instead of switching the language. Use the Ctrl shortcuts in those windows.
 
 To get the Mac shortcuts in admin windows too, turn on the experimental **Run as
 administrator** switch in settings and accept the UAC prompt. Rekey starts
