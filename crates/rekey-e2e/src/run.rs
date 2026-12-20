@@ -1,9 +1,11 @@
 //! A live run: start a scratch rekey behind the recording hooks, play each case, and judge it.
 
 use crate::cases::{Phase, Resolved};
-use crate::check::{self, CONFIG_RELOADED, HOOK_INSTALLED};
+use crate::check::{self, CONFIG_RELOADED, HOOK_INSTALLED, StepTiming};
 use crate::instance::{Instance, write_config};
+use crate::lang::LangHotkey;
 use crate::notation::{Event, Input, Step};
+use crate::replay;
 use crate::win::{self, Harness};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -11,6 +13,10 @@ use std::time::{Duration, Instant};
 
 /// How long a case waits for the events and commands it expects.
 const SETTLE: Duration = Duration::from_millis(500);
+/// The longest a step may take to come out of rekey.
+const LATENCY_LIMIT: Duration = Duration::from_millis(50);
+/// How long a step waits for the events the engine says it produces.
+const STEP_WAIT: Duration = Duration::from_millis(300);
 /// How many times a case is played when other windows keep taking focus.
 const FOCUS_TRIES: u32 = 3;
 /// How long a case keeps listening after the last expected event, to catch extra ones.
@@ -24,6 +30,8 @@ pub struct Outcome {
     pub problems: Vec<String>,
     /// What the hooks recorded, for `--trace`.
     pub raw: Vec<check::Raw>,
+    /// The slowest step's delay from injection to its first event, in microseconds.
+    pub slowest: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -39,6 +47,7 @@ pub enum Stop {
 /// Everything a run sets up, torn down in the safe order: keys up, rekey stopped, then hooks.
 #[derive(Debug)]
 struct Session {
+    lang: LangHotkey,
     held: Vec<Input>,
     /// Modifiers Windows saw held after the last case, so each leak is reported once.
     leaked: Vec<u16>,
@@ -147,10 +156,11 @@ pub fn run(
     exe: &Path,
     dir: &Path,
     cases: &[Resolved],
+    lang: LangHotkey,
     trace: bool,
 ) -> (Vec<Outcome>, Option<Stop>) {
     let mut outcomes = Vec::new();
-    let stop = play(exe, dir, cases, trace, &mut outcomes).err();
+    let stop = play(exe, dir, cases, lang, trace, &mut outcomes).err();
     (outcomes, stop)
 }
 
@@ -158,6 +168,7 @@ fn play(
     exe: &Path,
     dir: &Path,
     cases: &[Resolved],
+    lang: LangHotkey,
     trace: bool,
     outcomes: &mut Vec<Outcome>,
 ) -> Result<(), Stop> {
@@ -177,6 +188,7 @@ fn play(
         win::release_in_windows(&stuck);
     }
     let mut session = Session {
+        lang,
         held: Vec::new(),
         leaked: Vec::new(),
         cursor: None,
@@ -253,14 +265,27 @@ fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
         )));
     }
     let offset = session.instance().log_len();
+    let per_step = replay::replay(case, session.lang).per_step;
+    let mut timings = Vec::new();
     win::clear_records();
-    for step in &case.steps {
+    for (step, events) in case.steps.iter().zip(per_step) {
         if win::stop_requested() {
             return Err(Stop::Asked);
         }
         check_focus(session, case)?;
+        let first_record = win::record_count();
+        let sent_at = win::micros();
         session.press(*step).map_err(Stop::Failed)?;
+        let waiting = Instant::now();
+        while win::record_count() < first_record + events && waiting.elapsed() < STEP_WAIT {
+            thread::sleep(Duration::from_millis(1));
+        }
         settle_quiet();
+        timings.push(StepTiming {
+            sent_at,
+            first_record,
+            events,
+        });
     }
     let start = Instant::now();
     while recorded().len() < case.expect.len() && start.elapsed() < SETTLE {
@@ -277,6 +302,39 @@ fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
     session.release_all();
     check_focus(session, case)?;
     let mut problems = check::judge(&case.expect, &actual, &case.commands, &commands);
+    if let Some((index, arrived)) = check::misplaced(&timings, &raw) {
+        let step = case.steps[index];
+        let sign = if step.down { '+' } else { '-' };
+        problems.push(format!(
+            "step {} ({sign}{}) produced {arrived} events; the engine says {}",
+            index + 1,
+            step.input,
+            timings[index].events
+        ));
+    }
+    let arrivals: Vec<u64> = raw.iter().map(|record| record.at).collect();
+    let slowest = check::slowest(&timings, &arrivals);
+    if let Some((index, delay)) = slowest
+        && delay > u64::try_from(LATENCY_LIMIT.as_micros()).unwrap_or(u64::MAX)
+    {
+        let step = case.steps[index];
+        let sign = if step.down { '+' } else { '-' };
+        problems.push(if delay == u64::MAX {
+            format!(
+                "step {} ({sign}{}): nothing came out of rekey",
+                index + 1,
+                step.input
+            )
+        } else {
+            format!(
+                "step {} ({sign}{}) took {} ms to come out of rekey (limit {} ms)",
+                index + 1,
+                step.input,
+                delay / 1000,
+                LATENCY_LIMIT.as_millis()
+            )
+        });
+    }
     let leaked = win::held_in_windows();
     let new: Vec<u16> = leaked
         .iter()
@@ -296,5 +354,6 @@ fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
         actual,
         problems,
         raw,
+        slowest: slowest.map(|(_, delay)| delay),
     })
 }

@@ -25,6 +25,36 @@ pub struct Raw {
     pub extra: usize,
     /// The event's time stamp in milliseconds.
     pub time: u32,
+    /// When the harness's hook received it, in microseconds on the harness's clock.
+    pub at: u64,
+}
+
+/// One injected step's timing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepTiming {
+    /// When the harness injected it, in microseconds on the harness's clock.
+    pub sent_at: u64,
+    /// How many records the hooks held just before.
+    pub first_record: usize,
+    /// How many events the engine says reach Windows for it.
+    pub events: usize,
+}
+
+/// The slowest step, as its index and the microseconds from injection to its first event.
+/// Steps the engine swallows without output aren't timed, and a timed step whose event never
+/// came counts as `u64::MAX`.
+pub fn slowest(timings: &[StepTiming], arrivals: &[u64]) -> Option<(usize, u64)> {
+    timings
+        .iter()
+        .enumerate()
+        .filter(|(_, timing)| timing.events > 0)
+        .map(|(index, timing)| {
+            let delay = arrivals
+                .get(timing.first_record)
+                .map_or(u64::MAX, |at| at.saturating_sub(timing.sent_at));
+            (index, delay)
+        })
+        .max_by_key(|(_, delay)| *delay)
 }
 
 /// The event a hook record stands for, or `None` for the left Ctrl press Windows makes up for
@@ -110,6 +140,24 @@ pub fn judge(
     problems
 }
 
+/// The first step that produced a different number of events than the engine says it should,
+/// as its index and the count that arrived. A stream can match while its events come out at
+/// the wrong step, such as full-screen F11 going out before Cmd is released.
+pub fn misplaced(timings: &[StepTiming], records: &[Raw]) -> Option<(usize, usize)> {
+    timings.iter().enumerate().find_map(|(index, timing)| {
+        let end = timings
+            .get(index + 1)
+            .map_or(records.len(), |next| next.first_record);
+        let arrived = records
+            .get(timing.first_record..end.min(records.len()))
+            .unwrap_or_default()
+            .iter()
+            .filter(|record| classify(**record).is_some())
+            .count();
+        (arrived != timing.events).then_some((index, arrived))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,7 +189,44 @@ mod tests {
             scan,
             extra,
             time: 0,
+            at: 0,
         }
+    }
+
+    #[test]
+    fn events_at_the_wrong_step() {
+        let timing = |first_record, events| StepTiming {
+            sent_at: 0,
+            first_record,
+            events,
+        };
+        let records = [raw(keys::F11, true, 0x57, REKEY_MARKER); 2];
+        let on_release = [timing(0, 0), timing(0, 2)];
+        assert_eq!(misplaced(&on_release, &records), None);
+        let on_press = [timing(0, 0), timing(2, 2)];
+        assert_eq!(misplaced(&on_press, &records), Some((0, 2)));
+        let fake_ctrl = [raw(keys::LCONTROL, true, 0x21D, REKEY_MARKER)];
+        assert_eq!(misplaced(&[timing(0, 0)], &fake_ctrl), None);
+    }
+
+    #[test]
+    fn slowest_step() {
+        let timing = |sent_at, first_record, events| StepTiming {
+            sent_at,
+            first_record,
+            events,
+        };
+        let timings = [
+            timing(1_000, 0, 0),
+            timing(2_000, 0, 2),
+            timing(30_000, 2, 1),
+        ];
+        assert_eq!(
+            slowest(&timings, &[2_400, 2_500, 95_000]),
+            Some((2, 65_000))
+        );
+        assert_eq!(slowest(&timings, &[2_400, 2_500]), Some((2, u64::MAX)));
+        assert_eq!(slowest(&timings[..1], &[]), None);
     }
 
     #[test]

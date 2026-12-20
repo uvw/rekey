@@ -7,9 +7,8 @@ mod check;
 mod instance;
 mod lang;
 mod notation;
+mod replay;
 mod run;
-#[cfg(test)]
-mod sim;
 mod win;
 
 use cases::{CASES, Resolved};
@@ -105,6 +104,24 @@ fn select(lang: LangHotkey, name: Option<&str>, skip: &[String]) -> Result<Vec<R
     chosen.into_iter().map(|case| case.resolve(lang)).collect()
 }
 
+/// Refuses cases that could open Game Bar or the Xbox full screen experience.
+fn guard(cases: &[Resolved], ad_hoc: bool, lang: LangHotkey) -> Result<(), String> {
+    if ad_hoc {
+        for case in cases {
+            replay::check_steps(&case.steps).map_err(|why| format!("refusing to run: {why}"))?;
+        }
+    }
+    let hint = if ad_hoc {
+        ""
+    } else {
+        "; --skip leaves a case out"
+    };
+    for case in cases {
+        replay::check_safe(case, lang).map_err(|why| format!("refusing to run {why}{hint}"))?;
+    }
+    Ok(())
+}
+
 fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize, trace: bool) -> bool {
     let width = outcomes
         .iter()
@@ -117,7 +134,12 @@ fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize, trace: bool) 
         } else {
             "fail"
         };
-        println!("{verdict}  {:width$}", outcome.name);
+        let slowest = match outcome.slowest {
+            Some(u64::MAX) => "  slowest step: no output".to_owned(),
+            Some(delay) => format!("  slowest step {}.{} ms", delay / 1000, delay % 1000 / 100),
+            None => String::new(),
+        };
+        println!("{verdict}  {:width$}{slowest}", outcome.name);
         if trace {
             for raw in &outcome.raw {
                 println!(
@@ -206,6 +228,7 @@ fn live(options: &Options) -> Result<bool, String> {
         }],
         None => select(lang, options.case.as_deref(), &options.skip)?,
     };
+    guard(&cases, options.inject.is_some(), lang)?;
     if options.build {
         build_rekey()?;
     }
@@ -224,7 +247,7 @@ fn live(options: &Options) -> Result<bool, String> {
         "rekey-e2e: {} cases, language hot key {lang:?}. Hands off the keyboard.",
         cases.len()
     );
-    let (outcomes, stop) = run::run(&exe, &dir, &cases, options.trace);
+    let (outcomes, stop) = run::run(&exe, &dir, &cases, lang, options.trace);
     let passed = report(&outcomes, stop.as_ref(), cases.len(), options.trace);
     if passed {
         let _ = std::fs::remove_dir_all(&dir);
@@ -250,6 +273,33 @@ mod tests {
         assert!(args(&[]).unwrap().build);
         assert!(args(&["--case"]).is_err());
         assert!(args(&["--bogus"]).is_err());
+    }
+
+    #[test]
+    fn guarding() {
+        let lang = LangHotkey::CtrlShift;
+        assert_eq!(
+            guard(&select(lang, None, &[]).unwrap(), false, lang),
+            Ok(())
+        );
+        let ad_hoc = |steps| Resolved {
+            name: "inject",
+            phase: cases::Phase::Defaults,
+            steps: notation::parse_steps(steps).unwrap(),
+            expect: Vec::new(),
+            commands: Vec::new(),
+        };
+        let error = guard(&[ad_hoc("+LWin +G -G -LWin")], true, lang).unwrap_err();
+        assert!(error.contains("Game Bar"), "{error}");
+        let game = Resolved {
+            phase: cases::Phase::Game,
+            ..ad_hoc("+LWin +F11 -F11 -LWin")
+        };
+        let error = guard(&[game], false, lang).unwrap_err();
+        assert!(
+            error.contains("Xbox") && error.contains("--skip"),
+            "{error}"
+        );
     }
 
     #[test]

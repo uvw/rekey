@@ -20,6 +20,14 @@ impl LangHotkey {
         }
     }
 
+    pub fn engine(self) -> rekey_core::LangHotkey {
+        match self {
+            Self::CtrlShift => rekey_core::LangHotkey::CtrlShift,
+            Self::AltShift => rekey_core::LangHotkey::AltShift,
+            Self::None => rekey_core::LangHotkey::None,
+        }
+    }
+
     /// What a `CapsLock` press should produce: the stream rekey sends, and the dry-run command
     /// it logs instead when no hot key is set.
     pub fn switch(self) -> (&'static str, Option<&'static str>) {

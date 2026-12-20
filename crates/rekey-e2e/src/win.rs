@@ -70,11 +70,14 @@ const HOOK_LIMIT: Duration = Duration::from_secs(120);
 /// How long the hooks keep swallowing after a stop, while the run cleans up.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
-fn millis() -> u64 {
+/// Microseconds since the hooks went in, on the clock that times the hooks' records.
+pub fn micros() -> u64 {
     let elapsed = EPOCH.get_or_init(Instant::now).elapsed();
-    u64::try_from(elapsed.as_millis())
-        .unwrap_or(u64::MAX)
-        .max(1)
+    u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX)
+}
+
+fn millis() -> u64 {
+    (micros() / 1000).max(1)
 }
 
 fn request_stop() {
@@ -145,6 +148,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         scan: info.scanCode,
         extra: info.dwExtraInfo,
         time: info.time,
+        at: micros(),
     };
     let ours = matches!(
         raw.extra,
@@ -186,6 +190,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             scan: 0,
             extra: info.dwExtraInfo,
             time: info.time,
+            at: micros(),
         });
     }
     1
