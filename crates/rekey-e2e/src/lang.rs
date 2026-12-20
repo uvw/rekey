@@ -10,10 +10,11 @@ pub enum LangHotkey {
 
 impl LangHotkey {
     /// Reads the `Language Hotkey` and `Hotkey` values the way the daemon does: the first wins,
-    /// "1" is left Alt+Shift, "2" is Ctrl+Shift, and anything else means no hot key.
+    /// "1" is left Alt+Shift, "2" is Ctrl+Shift, and anything else means no hot key. With
+    /// neither value set, Windows uses left Alt+Shift.
     pub fn parse(language_hotkey: Option<&str>, hotkey: Option<&str>) -> Self {
         match language_hotkey.or(hotkey).map(str::trim) {
-            Some("1") => Self::AltShift,
+            None | Some("1") => Self::AltShift,
             Some("2") => Self::CtrlShift,
             _ => Self::None,
         }
@@ -40,7 +41,7 @@ mod tests {
         assert_eq!(LangHotkey::parse(Some(" 2 "), None), LangHotkey::CtrlShift);
         assert_eq!(LangHotkey::parse(Some("3"), None), LangHotkey::None);
         assert_eq!(LangHotkey::parse(Some("4"), None), LangHotkey::None);
-        assert_eq!(LangHotkey::parse(None, None), LangHotkey::None);
+        assert_eq!(LangHotkey::parse(None, None), LangHotkey::AltShift);
     }
 
     #[test]

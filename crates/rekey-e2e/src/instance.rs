@@ -107,7 +107,7 @@ impl Instance {
         if !self.running() {
             return;
         }
-        if crate::win::close_message_window(&ipc::daemon_class(INSTANCE)) {
+        if crate::win::close_window(&ipc::daemon_class(INSTANCE)) {
             let start = Instant::now();
             while start.elapsed() < Duration::from_secs(2) {
                 if !self.running() {

@@ -45,8 +45,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, FindWindowExW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-    HWND_MESSAGE, KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW, PostThreadMessageW, RegisterClassW,
+    DispatchMessageW, FindWindowW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
+    KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW, PostThreadMessageW, RegisterClassW,
     SW_SHOWNORMAL, SetForegroundWindow, SetWindowsHookExW, ShowWindow, TranslateMessage,
     UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
     WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
@@ -589,11 +589,11 @@ impl Drop for Job {
     }
 }
 
-/// Asks a daemon to quit through its message-only window. Returns whether the window exists.
-pub fn close_message_window(class: &str) -> bool {
+/// Asks a daemon to quit through its hidden window. Returns whether the window exists.
+pub fn close_window(class: &str) -> bool {
     let class = wide(class);
     // SAFETY: the class name is null-terminated and outlives the call.
-    let hwnd = unsafe { FindWindowExW(HWND_MESSAGE, null_mut(), class.as_ptr(), null()) };
+    let hwnd = unsafe { FindWindowW(class.as_ptr(), null()) };
     // SAFETY: posting to a found window has no memory effects.
     !hwnd.is_null() && unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) } != 0
 }
