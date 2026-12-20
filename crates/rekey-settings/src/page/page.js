@@ -319,12 +319,13 @@ function render(next) {
 
   const broken = next.configError !== null;
   for (const [key, { input, label }] of switches) {
-    const on = key === "autostart" ? next.autostart : next.flags[key];
+    const on = key === "autostart" ? next.autostart === "on" : next.flags[key];
     input.checked = on;
     input.disabled = broken && key !== "autostart";
     label.textContent = on ? "On" : "Off";
     $(`group-${key}`)?.classList.toggle("off", !on);
   }
+  $("switch-autostart-text").textContent = autostartText(next);
   $("config-error").hidden = !broken;
   $("config-error-text").textContent = next.configError ?? "";
   $("game-name").disabled = broken;
@@ -332,6 +333,16 @@ function render(next) {
 
   renderGames(next.games, broken);
   $("version").textContent = `Version ${next.version}`;
+}
+
+function autostartText({ autostart, autostartPath }) {
+  if (autostart === "disabled") {
+    return "Turned off in Task Manager's Startup apps. Switch on to start with Windows again.";
+  }
+  if (autostart === "other") {
+    return `Points at another copy: ${autostartPath}. Switch on to start this one.`;
+  }
+  return GENERAL[0].text;
 }
 
 function renderGames(games, broken) {

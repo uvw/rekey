@@ -7,8 +7,8 @@ use std::ptr::null_mut;
 
 use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows_sys::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_ROUTINE_FLAGS, REG_SZ, RRF_RT_ANY, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
-    RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+    HKEY_CURRENT_USER, REG_ROUTINE_FLAGS, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
+    RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 
 use crate::wide;
@@ -57,10 +57,6 @@ fn read(key: &str, name: &str, flags: REG_ROUTINE_FLAGS) -> Option<Vec<u8>> {
     Some(data)
 }
 
-pub fn exists(key: &str, name: &str) -> bool {
-    read(key, name, RRF_RT_ANY).is_some()
-}
-
 pub fn read_dword(key: &str, name: &str) -> Option<u32> {
     let data = read(key, name, RRF_RT_REG_DWORD)?;
     Some(u32::from_le_bytes(data.get(..4)?.try_into().ok()?))
@@ -68,6 +64,16 @@ pub fn read_dword(key: &str, name: &str) -> Option<u32> {
 
 pub fn read_binary(key: &str, name: &str) -> Option<Vec<u8>> {
     read(key, name, RRF_RT_REG_BINARY)
+}
+
+pub fn read_string(key: &str, name: &str) -> Option<String> {
+    let data = read(key, name, RRF_RT_REG_SZ)?;
+    let units: Vec<u16> = data
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .take_while(|&unit| unit != 0)
+        .collect();
+    Some(String::from_utf16_lossy(&units))
 }
 
 pub fn write_string(key: &str, name: &str, value: &str) -> io::Result<()> {

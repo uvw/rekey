@@ -122,8 +122,8 @@ impl System for Desktop {
             .map_err(|e| format!("Can't start rekey: {e}"))
     }
 
-    fn autostart(&self) -> bool {
-        autostart::is_enabled()
+    fn autostart(&self) -> autostart::Status {
+        autostart::status()
     }
 
     fn set_autostart(&self, on: bool) -> Result<(), String> {

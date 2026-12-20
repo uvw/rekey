@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use rekey_core::{Config, Games, Groups};
 
+use crate::autostart::Status as Autostart;
 use crate::store::{self, EditError};
 
 pub const ORIGIN: &str = "https://rekey.invalid";
@@ -52,7 +53,7 @@ pub trait System {
     fn daemon(&self) -> Daemon;
     fn set_paused(&self, paused: bool) -> Result<(), String>;
     fn start_daemon(&self) -> Result<(), String>;
-    fn autostart(&self) -> bool;
+    fn autostart(&self) -> Autostart;
     fn set_autostart(&self, on: bool) -> Result<(), String>;
     fn open_file(&self, path: &Path) -> Result<(), String>;
     fn accent(&self) -> Option<Accent>;
@@ -187,7 +188,18 @@ impl<S: System> Api<S> {
         let mut out = String::from("{");
         field(&mut out, "version", &string(env!("CARGO_PKG_VERSION")));
         field(&mut out, "daemon", &string(self.system.daemon().name()));
-        field(&mut out, "autostart", &self.system.autostart().to_string());
+        let (autostart, other) = match self.system.autostart() {
+            Autostart::On => ("on", None),
+            Autostart::Off => ("off", None),
+            Autostart::Disabled => ("disabled", None),
+            Autostart::OtherCopy(path) => ("other", Some(path)),
+        };
+        field(&mut out, "autostart", &string(autostart));
+        field(
+            &mut out,
+            "autostartPath",
+            &other.map_or_else(|| "null".to_owned(), |p| string(&p)),
+        );
         let accent = self.system.accent().map_or_else(
             || "null".to_owned(),
             |accent| {
@@ -449,7 +461,7 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         daemon: Cell<Option<Daemon>>,
-        autostart: Cell<bool>,
+        autostart: RefCell<Option<Autostart>>,
         opened: RefCell<Vec<PathBuf>>,
         started: Cell<u32>,
     }
@@ -476,11 +488,12 @@ mod tests {
             self.started.set(self.started.get() + 1);
             Ok(())
         }
-        fn autostart(&self) -> bool {
-            self.autostart.get()
+        fn autostart(&self) -> Autostart {
+            self.autostart.borrow().clone().unwrap_or(Autostart::Off)
         }
         fn set_autostart(&self, on: bool) -> Result<(), String> {
-            self.autostart.set(on);
+            let status = if on { Autostart::On } else { Autostart::Off };
+            *self.autostart.borrow_mut() = Some(status);
             Ok(())
         }
         fn open_file(&self, path: &Path) -> Result<(), String> {
@@ -628,7 +641,7 @@ mod tests {
 
         let body = api.handle("GET", &url("/api/state")).body;
         assert!(body.contains("\"daemon\":\"off\""));
-        assert!(body.contains("\"autostart\":false"));
+        assert!(body.contains("\"autostart\":\"off\",\"autostartPath\":null"));
         assert!(body.contains("\"accent\":{\"light\":\"#005fb8\",\"dark\":\"#60cdff\"}"));
         assert!(body.contains("\"configError\":null"));
         assert_eq!(api.handle("POST", &url("/api/pause?on=true")).status, 500);
@@ -637,7 +650,10 @@ mod tests {
         let body = api.handle("POST", &url("/api/pause?on=true")).body;
         assert!(body.contains("\"daemon\":\"paused\""));
         let body = api.handle("POST", &url("/api/autostart?on=true")).body;
-        assert!(body.contains("\"autostart\":true"));
+        assert!(body.contains("\"autostart\":\"on\""));
+        *fake.autostart.borrow_mut() = Some(Autostart::OtherCopy(r"D:\old\rekey.exe".into()));
+        let body = api.handle("GET", &url("/api/state")).body;
+        assert!(body.contains(r#""autostart":"other","autostartPath":"D:\\old\\rekey.exe""#));
         api.handle("POST", &url("/api/start"));
         assert_eq!(fake.started.get(), 1);
     }
