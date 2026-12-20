@@ -19,7 +19,7 @@ use std::sync::{Mutex, OnceLock, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
+    CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows_sys::Win32::Security::{
     GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
@@ -36,21 +36,23 @@ use windows_sys::Win32::System::StationsAndDesktops::{
     CloseDesktop, DESKTOP_READOBJECTS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME,
 };
 use windows_sys::Win32::System::Threading::{
-    AttachThreadInput, GetCurrentProcess, GetCurrentThreadId, OpenProcessToken,
+    AttachThreadInput, GetCurrentProcess, GetCurrentThreadId, OpenProcess, OpenProcessToken,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT,
-    MapVirtualKeyW, SendInput,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEINPUT, MapVirtualKeyW, SendInput,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
-    DispatchMessageW, FindWindowW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-    KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW, PostThreadMessageW, RegisterClassW,
-    SW_SHOWNORMAL, SetForegroundWindow, SetWindowsHookExW, ShowWindow, TranslateMessage,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
-    WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
+    DispatchMessageW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
+    GetWindowRect, GetWindowThreadProcessId, KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW,
+    PostThreadMessageW, RegisterClassW, SW_SHOWNORMAL, SetCursorPos, SetForegroundWindow,
+    SetWindowsHookExW, ShowWindow, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
+    WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW,
+    WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
 };
 
 /// Tags the key taps that win the foreground. The harness's hook lets them through unrecorded.
@@ -141,6 +143,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         down: info.flags & LLKHF_UP == 0,
         scan: info.scanCode,
         extra: info.dwExtraInfo,
+        time: info.time,
     };
     let ours = matches!(
         raw.extra,
@@ -181,6 +184,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             down: message == WM_LBUTTONDOWN,
             scan: 0,
             extra: info.dwExtraInfo,
+            time: info.time,
         });
     }
     1
@@ -342,9 +346,61 @@ fn create_windows(instance: HANDLE) -> Result<[HWND; 2], String> {
     Ok(windows)
 }
 
+/// Moves the pointer to the middle of a test window and returns where it was, so an injected
+/// click that slips past the hooks lands on the harness instead of another program.
+pub fn park_cursor(window: usize) -> Option<(i32, i32)> {
+    let mut was = POINT::default();
+    let mut rect = RECT::default();
+    // SAFETY: both calls fill structures owned here and fail harmlessly.
+    unsafe {
+        if GetCursorPos(&raw mut was) == 0 || GetWindowRect(window as HWND, &raw mut rect) == 0 {
+            return None;
+        }
+        SetCursorPos(
+            i32::midpoint(rect.left, rect.right),
+            i32::midpoint(rect.top, rect.bottom),
+        );
+    }
+    Some((was.x, was.y))
+}
+
+pub fn move_cursor((x, y): (i32, i32)) {
+    // SAFETY: SetCursorPos takes any coordinates.
+    unsafe { SetCursorPos(x, y) };
+}
+
 pub fn foreground() -> usize {
     // SAFETY: GetForegroundWindow has no preconditions.
     unsafe { GetForegroundWindow() as usize }
+}
+
+/// The program file name and window class of the window in front, for telling the person
+/// what took focus.
+pub fn foreground_program() -> String {
+    let mut pid = 0;
+    // SAFETY: the calls fail harmlessly on a missing window or process, and the process
+    // handle is closed once.
+    let path = unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), &raw mut pid);
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return format!("process {pid}");
+        }
+        let mut buffer = [0u16; 1024];
+        let mut len = u32::try_from(buffer.len()).unwrap_or_default();
+        let ok = QueryFullProcessImageNameW(process, 0, buffer.as_mut_ptr(), &raw mut len);
+        CloseHandle(process);
+        if ok == 0 {
+            return format!("process {pid}");
+        }
+        String::from_utf16_lossy(&buffer[..len as usize])
+    };
+    let mut class = [0u16; 256];
+    // SAFETY: the buffer length passed matches the buffer.
+    let len = unsafe { GetClassNameW(GetForegroundWindow(), class.as_mut_ptr(), 256) };
+    let class = String::from_utf16_lossy(&class[..usize::try_from(len).unwrap_or_default()]);
+    let program = path.rsplit('\\').next().unwrap_or_default();
+    format!("{program} ({class})")
 }
 
 fn wait_for_foreground(hwnd: usize) -> bool {
@@ -418,6 +474,34 @@ fn send(input: &INPUT) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("SendInput failed (error {})", last_error()))
+    }
+}
+
+const MODIFIERS: [u16; 8] = [
+    keys::LWIN,
+    keys::RWIN,
+    keys::LCONTROL,
+    keys::RCONTROL,
+    keys::LSHIFT,
+    keys::RSHIFT,
+    keys::LMENU,
+    keys::RMENU,
+];
+
+/// The modifiers Windows believes are held. With the hooks swallowing everything, any key here
+/// got past them.
+pub fn held_in_windows() -> Vec<u16> {
+    MODIFIERS
+        .into_iter()
+        // SAFETY: GetAsyncKeyState only reads key state.
+        .filter(|vk| unsafe { GetAsyncKeyState(i32::from(*vk)) } < 0)
+        .collect()
+}
+
+/// Releases keys in Windows, marked as rekey's so a running rekey passes them unchanged.
+pub fn release_in_windows(vks: &[u16]) {
+    for vk in vks {
+        let _ = send(&key_input(*vk, false, crate::check::REKEY_MARKER));
     }
 }
 

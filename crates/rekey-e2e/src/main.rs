@@ -23,17 +23,23 @@ use std::process::{Command, ExitCode};
 pub const PROGRAM: &str = "rekey-e2e.exe";
 
 const USAGE: &str = "\
-usage: rekey-e2e [--list] [--case <name>] [--no-build] [--trace]
+usage: rekey-e2e [--list] [--case <name>] [--skip <name>]... [--inject <steps>]
+                 [--no-build] [--trace]
 
-  --list        list the cases and exit
-  --case NAME   run one case
-  --no-build    use the rekey.exe already built beside this program
-  --trace       start rekey with REKEY_TRACE=1, which logs every key event";
+  --list          list the cases and exit
+  --case NAME     run one case
+  --skip NAME     leave a case out; repeat for more
+  --inject STEPS  play steps such as \"+LWin +C -C -LWin\" and show what comes out
+  --no-build      use the rekey.exe already built beside this program
+  --trace         print every event the hooks saw, and start rekey with REKEY_TRACE=1,
+                  which logs every key event";
 
 #[derive(Debug, Default)]
 struct Options {
     list: bool,
     case: Option<String>,
+    inject: Option<String>,
+    skip: Vec<String>,
     build: bool,
     trace: bool,
 }
@@ -48,6 +54,10 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String>
         match arg.as_str() {
             "--list" => options.list = true,
             "--case" => options.case = Some(args.next().ok_or("--case needs a case name")?),
+            "--skip" => options
+                .skip
+                .push(args.next().ok_or("--skip needs a case name")?),
+            "--inject" => options.inject = Some(args.next().ok_or("--inject needs steps")?),
             "--no-build" => options.build = false,
             "--trace" => options.trace = true,
             "-h" | "--help" => return Err(String::new()),
@@ -80,10 +90,11 @@ fn build_rekey() -> Result<(), String> {
     }
 }
 
-fn select(lang: LangHotkey, name: Option<&str>) -> Result<Vec<Resolved>, String> {
+fn select(lang: LangHotkey, name: Option<&str>, skip: &[String]) -> Result<Vec<Resolved>, String> {
     let chosen: Vec<_> = CASES
         .iter()
         .filter(|case| name.is_none_or(|n| case.name == n))
+        .filter(|case| !skip.iter().any(|s| s == case.name))
         .collect();
     if chosen.is_empty() {
         return Err(format!(
@@ -94,7 +105,7 @@ fn select(lang: LangHotkey, name: Option<&str>) -> Result<Vec<Resolved>, String>
     chosen.into_iter().map(|case| case.resolve(lang)).collect()
 }
 
-fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize) -> bool {
+fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize, trace: bool) -> bool {
     let width = outcomes
         .iter()
         .map(|outcome| outcome.name.len())
@@ -107,6 +118,19 @@ fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize) -> bool {
             "fail"
         };
         println!("{verdict}  {:width$}", outcome.name);
+        if trace {
+            for raw in &outcome.raw {
+                println!(
+                    "      {:>10} {:+} {}{} scan {:#x} extra {:#x}",
+                    raw.time,
+                    i64::from(raw.time) - i64::from(outcome.raw[0].time),
+                    if raw.down { '+' } else { '-' },
+                    raw.input,
+                    raw.scan,
+                    raw.extra
+                );
+            }
+        }
         if outcome.problems.is_empty() {
             continue;
         }
@@ -127,7 +151,9 @@ fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize) -> bool {
         total - outcomes.len()
     );
     match stop {
-        Some(Stop::Failed(reason)) => eprintln!("the run stopped: {reason}"),
+        Some(Stop::Failed(reason) | Stop::FocusLost(reason)) => {
+            eprintln!("the run stopped: {reason}");
+        }
         Some(Stop::Asked) => eprintln!("the run stopped: Esc was pressed"),
         None => {}
     }
@@ -170,7 +196,16 @@ fn live(options: &Options) -> Result<bool, String> {
         win::toggle_value("Language Hotkey").as_deref(),
         win::toggle_value("Hotkey").as_deref(),
     );
-    let cases = select(lang, options.case.as_deref())?;
+    let cases = match &options.inject {
+        Some(steps) => vec![Resolved {
+            name: "inject",
+            phase: cases::Phase::Defaults,
+            steps: notation::parse_steps(steps)?,
+            expect: Vec::new(),
+            commands: Vec::new(),
+        }],
+        None => select(lang, options.case.as_deref(), &options.skip)?,
+    };
     if options.build {
         build_rekey()?;
     }
@@ -190,7 +225,7 @@ fn live(options: &Options) -> Result<bool, String> {
         cases.len()
     );
     let (outcomes, stop) = run::run(&exe, &dir, &cases, options.trace);
-    let passed = report(&outcomes, stop.as_ref(), cases.len());
+    let passed = report(&outcomes, stop.as_ref(), cases.len(), options.trace);
     if passed {
         let _ = std::fs::remove_dir_all(&dir);
     } else {
@@ -219,8 +254,20 @@ mod tests {
 
     #[test]
     fn selecting_cases() {
-        assert_eq!(select(LangHotkey::None, None).unwrap().len(), CASES.len());
-        assert_eq!(select(LangHotkey::None, Some("cmd-q")).unwrap().len(), 1);
-        assert!(select(LangHotkey::None, Some("nope")).is_err());
+        let none = &[];
+        assert_eq!(
+            select(LangHotkey::None, None, none).unwrap().len(),
+            CASES.len()
+        );
+        assert_eq!(
+            select(LangHotkey::None, Some("cmd-q"), none).unwrap().len(),
+            1
+        );
+        assert!(select(LangHotkey::None, Some("nope"), none).is_err());
+        let skip = ["cmd-q".to_owned()];
+        assert_eq!(
+            select(LangHotkey::None, None, &skip).unwrap().len(),
+            CASES.len() - 1
+        );
     }
 }

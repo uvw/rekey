@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 /// How long a case waits for the events and commands it expects.
 const SETTLE: Duration = Duration::from_millis(500);
+/// How many times a case is played when other windows keep taking focus.
+const FOCUS_TRIES: u32 = 3;
 /// How long a case keeps listening after the last expected event, to catch extra ones.
 const GRACE: Duration = Duration::from_millis(80);
 
@@ -20,12 +22,16 @@ pub struct Outcome {
     pub expected: Vec<Event>,
     pub actual: Vec<Event>,
     pub problems: Vec<String>,
+    /// What the hooks recorded, for `--trace`.
+    pub raw: Vec<check::Raw>,
 }
 
 #[derive(Debug)]
 pub enum Stop {
-    /// The run couldn't go on, such as when the test window lost focus.
+    /// The run couldn't go on, such as when rekey exited.
     Failed(String),
+    /// Another window took focus. The case is played again.
+    FocusLost(String),
     /// The person at the keyboard pressed Esc.
     Asked,
 }
@@ -34,6 +40,9 @@ pub enum Stop {
 #[derive(Debug)]
 struct Session {
     held: Vec<Input>,
+    /// Modifiers Windows saw held after the last case, so each leak is reported once.
+    leaked: Vec<u16>,
+    cursor: Option<(i32, i32)>,
     instance: Option<Instance>,
     harness: Option<Harness>,
 }
@@ -73,6 +82,14 @@ impl Drop for Session {
         self.release_all();
         self.instance.take();
         self.harness.take();
+        let leaked = win::held_in_windows();
+        if !leaked.is_empty() {
+            eprintln!("released keys that got past the hooks: {}", names(&leaked));
+            win::release_in_windows(&leaked);
+        }
+        if let Some(cursor) = self.cursor {
+            win::move_cursor(cursor);
+        }
     }
 }
 
@@ -94,6 +111,11 @@ fn settle_quiet() {
     }
 }
 
+fn names(vks: &[u16]) -> String {
+    let names: Vec<String> = vks.iter().map(|vk| Input::Key(*vk).to_string()).collect();
+    names.join(" ")
+}
+
 fn recorded() -> Vec<Event> {
     win::records()
         .into_iter()
@@ -109,9 +131,10 @@ fn refocus(session: &Session) -> Result<(), Stop> {
     let harness = session.harness();
     for window in [harness.other_window(), harness.window()] {
         if !win::bring_to_front(window) {
-            return Err(Stop::Failed(
-                "couldn't bring the test window to the front".to_owned(),
-            ));
+            return Err(Stop::Failed(format!(
+                "couldn't take focus back from {}",
+                win::foreground_program()
+            )));
         }
     }
     // rekey classifies the window in focus when focus changes, on its own thread.
@@ -145,17 +168,28 @@ fn play(
     let mut phase = first.phase;
     write_config(dir, &phase.config()).map_err(failed)?;
     win::handle_console_stop();
+    let stuck = win::held_in_windows();
+    if !stuck.is_empty() {
+        eprintln!(
+            "released keys Windows saw held before the run: {}",
+            names(&stuck)
+        );
+        win::release_in_windows(&stuck);
+    }
     let mut session = Session {
         held: Vec::new(),
+        leaked: Vec::new(),
+        cursor: None,
         instance: None,
         harness: Some(Harness::start().map_err(failed)?),
     };
     if !win::bring_to_front(session.harness().window()) {
-        return Err(Stop::Failed(
-            "couldn't bring the test window to the front, so the run would test another app"
-                .to_owned(),
-        ));
+        return Err(Stop::Failed(format!(
+            "couldn't take focus from {}, so the run would test another app",
+            win::foreground_program()
+        )));
     }
+    session.cursor = win::park_cursor(session.harness().window());
     session.instance = Some(Instance::start(exe, dir, trace).map_err(failed)?);
     session
         .instance()
@@ -167,7 +201,22 @@ fn play(
             switch_phase(&mut session, dir, case.phase)?;
             phase = case.phase;
         }
-        outcomes.push(play_case(&mut session, case)?);
+        let mut tries = 1;
+        loop {
+            match play_case(&mut session, case) {
+                Ok(outcome) => {
+                    outcomes.push(outcome);
+                    break;
+                }
+                Err(Stop::FocusLost(reason)) if tries < FOCUS_TRIES => {
+                    println!("      {reason}; playing it again");
+                    session.release_all();
+                    tries += 1;
+                    refocus(&session)?;
+                }
+                Err(stop) => return Err(stop),
+            }
+        }
     }
     Ok(())
 }
@@ -182,13 +231,21 @@ fn switch_phase(session: &mut Session, dir: &Path, phase: Phase) -> Result<(), S
     refocus(session)
 }
 
-fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
-    if win::foreground() != session.harness().window() {
-        return Err(Stop::Failed(format!(
-            "the test window lost focus before case {}",
-            case.name
-        )));
+/// Stops the run when another window took focus: rekey would classify that window instead,
+/// and Windows drops injected input while an elevated window is in front.
+fn check_focus(session: &Session, case: &Resolved) -> Result<(), Stop> {
+    if win::foreground() == session.harness().window() {
+        return Ok(());
     }
+    Err(Stop::FocusLost(format!(
+        "{} took focus during case {}",
+        win::foreground_program(),
+        case.name
+    )))
+}
+
+fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
+    check_focus(session, case)?;
     if !session.instance().running() {
         return Err(Stop::Failed(format!(
             "rekey exited before case {}",
@@ -201,6 +258,7 @@ fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
         if win::stop_requested() {
             return Err(Stop::Asked);
         }
+        check_focus(session, case)?;
         session.press(*step).map_err(Stop::Failed)?;
         settle_quiet();
     }
@@ -214,13 +272,29 @@ fn play_case(session: &mut Session, case: &Resolved) -> Result<Outcome, Stop> {
         thread::sleep(Duration::from_millis(20));
         commands = check::commands_in(&session.instance().log_since(offset));
     }
-    let actual = recorded();
+    let raw = win::records();
+    let actual: Vec<Event> = raw.iter().copied().filter_map(check::classify).collect();
     session.release_all();
-    let problems = check::judge(&case.expect, &actual, &case.commands, &commands);
+    check_focus(session, case)?;
+    let mut problems = check::judge(&case.expect, &actual, &case.commands, &commands);
+    let leaked = win::held_in_windows();
+    let new: Vec<u16> = leaked
+        .iter()
+        .copied()
+        .filter(|vk| !session.leaked.contains(vk))
+        .collect();
+    if !new.is_empty() {
+        problems.push(format!(
+            "Windows sees {} held: an event got past the hooks",
+            names(&new)
+        ));
+    }
+    session.leaked = leaked;
     Ok(Outcome {
         name: case.name,
         expected: case.expect.clone(),
         actual,
         problems,
+        raw,
     })
 }

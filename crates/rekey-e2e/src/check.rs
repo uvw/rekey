@@ -23,6 +23,8 @@ pub struct Raw {
     pub down: bool,
     pub scan: u32,
     pub extra: usize,
+    /// The event's time stamp in milliseconds.
+    pub time: u32,
 }
 
 /// The event a hook record stands for, or `None` for the left Ctrl press Windows makes up for
@@ -138,6 +140,7 @@ mod tests {
             down,
             scan,
             extra,
+            time: 0,
         }
     }
 
