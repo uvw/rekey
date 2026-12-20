@@ -49,9 +49,9 @@ them. Right Alt stays AltGr.
 for File Explorer and Windows Terminal, and the groups you can switch off in
 settings.
 
-While a game is in focus, Rekey passes every key through unchanged. It
-recognizes games from Steam, Epic, GOG, and Xbox, and any program you add to the
-games list in settings.
+While a game is in focus, Rekey pauses its shortcuts and only CapsLock keeps
+switching the language. It recognizes games from Steam, Epic, GOG, and Xbox, and
+any program you add to the games list in settings.
 
 ## Docs
 
