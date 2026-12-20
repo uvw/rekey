@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The comment written at the top of the config file.
-const HEADER: &str = "# rekey config. The settings window edits this file too.\n\n";
+const HEADER: &str = "# Rekey config. The settings window edits this file too.\n\n";
 
 /// The shortcut groups from the design, each on or off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,7 +106,7 @@ pub fn is_game_path(path: &str, games: &Games) -> bool {
     games
         .programs
         .iter()
-        .any(|program| program.trim().eq_ignore_ascii_case(file))
+        .any(|program| program.trim().to_lowercase() == file)
 }
 
 #[cfg(test)]
@@ -117,7 +117,11 @@ mod tests {
     fn default_round_trips() {
         let config = Config::default();
         assert_eq!(Config::parse(&config.to_toml()).unwrap(), config);
-        assert!(config.to_toml().starts_with("# rekey config."));
+        assert!(
+            config
+                .to_toml()
+                .starts_with("# Rekey config. The settings window edits this file too.\n")
+        );
     }
 
     #[test]
@@ -168,11 +172,16 @@ mod tests {
     #[test]
     fn listed_programs_count_as_games() {
         let games = Games {
-            programs: vec!["CS2.exe".into(), " valorant.exe ".into()],
+            programs: vec![
+                "CS2.exe".into(),
+                " valorant.exe ".into(),
+                "Ärger.EXE".into(),
+            ],
             ..Games::default()
         };
         assert!(is_game_path(r"D:\Games\cs2.exe", &games));
         assert!(is_game_path(r"C:\Riot\VALORANT.EXE", &games));
+        assert!(is_game_path(r"D:\Spiele\ärger.exe", &games));
         assert!(!is_game_path(r"D:\Games\cs2.exe.bak", &games));
     }
 }
