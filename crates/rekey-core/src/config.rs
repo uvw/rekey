@@ -37,19 +37,24 @@ impl Default for Groups {
     }
 }
 
-/// When a game in focus pauses the shortcuts.
+/// When a game or a listed app in focus pauses the shortcuts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Games {
+    /// Off means nothing ever pauses for games or listed apps.
+    pub enabled: bool,
+    /// Pause for full-screen windows of programs under a game library folder.
     pub pause_in_game_libraries: bool,
     pub pause_in_full_screen: bool,
-    /// Program file names, such as `cs2.exe`, compared without case.
+    /// File names (`cs2.exe`), full paths, or folders (`D:\Games\Emu\`) that pause at any
+    /// window size.
     pub programs: Vec<String>,
 }
 
 impl Default for Games {
     fn default() -> Self {
         Self {
+            enabled: true,
             pause_in_game_libraries: true,
             pause_in_full_screen: false,
             programs: Vec::new(),
@@ -96,17 +101,46 @@ const GAME_LIBRARIES: &[&str] = &[
     "\\xboxgames\\",
 ];
 
-/// Whether the program at `path` counts as a game under `games`.
-pub fn is_game_path(path: &str, games: &Games) -> bool {
-    let path = path.replace('/', "\\").to_lowercase();
-    if games.pause_in_game_libraries && GAME_LIBRARIES.iter().any(|dir| path.contains(dir)) {
-        return true;
+/// Whether the program at `path` pauses the shortcuts. `full_screen` says whether its window
+/// covers its monitor, borderless included.
+pub fn is_paused_app(path: &str, full_screen: bool, games: &Games) -> bool {
+    if !games.enabled {
+        return false;
     }
-    let file = path.rsplit('\\').next().unwrap_or(&path);
-    games
+    let path = normalize(path);
+    if games
         .programs
         .iter()
-        .any(|program| program.trim().to_lowercase() == file)
+        .any(|program| program_matches(&normalize(program), &path))
+    {
+        return true;
+    }
+    // Launchers and tools such as Blender also live in game libraries, so only full-screen
+    // windows there count.
+    let in_library = GAME_LIBRARIES.iter().any(|dir| path.contains(dir));
+    full_screen && (games.pause_in_full_screen || (games.pause_in_game_libraries && in_library))
+}
+
+/// Lowercase with Unicode rules and backslashes, so paths compare the way Windows does.
+fn normalize(path: &str) -> String {
+    path.trim()
+        .trim_matches('"')
+        .replace('/', "\\")
+        .to_lowercase()
+}
+
+fn program_matches(program: &str, path: &str) -> bool {
+    if program.is_empty() {
+        return false;
+    }
+    if !program.contains('\\') {
+        return path.rsplit('\\').next() == Some(program);
+    }
+    let folder = program.trim_end_matches('\\');
+    path == program
+        || path
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('\\'))
 }
 
 #[cfg(test)]
@@ -150,38 +184,93 @@ mod tests {
     }
 
     #[test]
-    fn game_libraries_count_as_games() {
+    fn old_games_tables_keep_loading() {
+        let config = Config::parse("[games]\npause_in_full_screen = true\n").unwrap();
+        assert!(config.games.enabled);
+        assert!(config.games.pause_in_full_screen);
+        assert!(
+            Config::default()
+                .to_toml()
+                .contains("[games]\nenabled = true\n")
+        );
+    }
+
+    #[test]
+    fn game_libraries_pause_only_full_screen_windows() {
         let games = Games::default();
-        assert!(is_game_path(
-            r"E:\Steam\steamapps\common\Game\game.exe",
+        let steam = r"E:\Steam\steamapps\common\Game\game.exe";
+        assert!(is_paused_app(steam, true, &games));
+        assert!(!is_paused_app(steam, false, &games), "a launcher or tool");
+        assert!(is_paused_app(
+            r"C:\Program Files\Epic Games\X\x.exe",
+            true,
             &games
         ));
-        assert!(is_game_path(r"C:\Program Files\Epic Games\X\x.exe", &games));
-        assert!(is_game_path("D:/XboxGames/Halo/Content/halo.exe", &games));
-        assert!(!is_game_path(r"C:\Windows\explorer.exe", &games));
+        assert!(is_paused_app(
+            "D:/XboxGames/Halo/Content/halo.exe",
+            true,
+            &games
+        ));
+        assert!(!is_paused_app(r"C:\Windows\explorer.exe", true, &games));
         let off = Games {
             pause_in_game_libraries: false,
             ..Games::default()
         };
-        assert!(!is_game_path(
-            r"E:\Steam\steamapps\common\Game\game.exe",
-            &off
-        ));
+        assert!(!is_paused_app(steam, true, &off));
     }
 
     #[test]
-    fn listed_programs_count_as_games() {
+    fn any_full_screen_window_when_asked() {
+        let games = Games {
+            pause_in_full_screen: true,
+            ..Games::default()
+        };
+        assert!(is_paused_app(r"C:\Apps\player.exe", true, &games));
+        assert!(!is_paused_app(r"C:\Apps\player.exe", false, &games));
+    }
+
+    #[test]
+    fn listed_programs_pause_at_any_size() {
         let games = Games {
             programs: vec![
                 "CS2.exe".into(),
                 " valorant.exe ".into(),
                 "Ärger.EXE".into(),
+                r"D:\Games\Tool\tool.exe".into(),
+                "D:/Games/Emu/".into(),
+                r"E:\Retro".into(),
             ],
             ..Games::default()
         };
-        assert!(is_game_path(r"D:\Games\cs2.exe", &games));
-        assert!(is_game_path(r"C:\Riot\VALORANT.EXE", &games));
-        assert!(is_game_path(r"D:\Spiele\ärger.exe", &games));
-        assert!(!is_game_path(r"D:\Games\cs2.exe.bak", &games));
+        let paused = |path| is_paused_app(path, false, &games);
+        assert!(paused(r"D:\Games\cs2.exe"));
+        assert!(paused(r"C:\Riot\VALORANT.EXE"));
+        assert!(paused(r"D:\Spiele\ärger.exe"));
+        assert!(!paused(r"D:\Games\cs2.exe.bak"));
+        assert!(paused("d:/games/tool/TOOL.exe"));
+        assert!(
+            !paused(r"C:\Games\Tool\tool.exe"),
+            "the path names one copy"
+        );
+        assert!(paused(r"D:\Games\Emu\snes\snes9x.exe"));
+        assert!(!paused(r"D:\Games\Emulators\x.exe"));
+        assert!(paused(r"E:\Retro\dosbox.exe"));
+        assert!(!paused(r"E:\RetroArch\retroarch.exe"));
+    }
+
+    #[test]
+    fn switched_off_nothing_pauses() {
+        let games = Games {
+            enabled: false,
+            pause_in_full_screen: true,
+            programs: vec!["cs2.exe".into()],
+            ..Games::default()
+        };
+        assert!(!is_paused_app(r"D:\Games\cs2.exe", true, &games));
+        assert!(!is_paused_app(
+            r"E:\Steam\steamapps\common\G\g.exe",
+            true,
+            &games
+        ));
     }
 }

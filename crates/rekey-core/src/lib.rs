@@ -7,7 +7,7 @@ pub mod keys;
 pub mod mods;
 pub mod rules;
 
-pub use config::{Config, ConfigError, Games, Groups, is_game_path};
+pub use config::{Config, ConfigError, Games, Groups, is_paused_app};
 pub use engine::{Context, Decision, Engine, KeyEvent, LangHotkey, Mode, MouseButton, Output};
 pub use mods::{ModKeys, Mods};
 pub use rules::{App, Chord, Command, Held, Target};
