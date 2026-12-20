@@ -229,8 +229,10 @@ modifiers go back to what's physically held.
 1. **The hook** runs on its own thread with its own message loop, and does no
    slow work inside the callback. Windows silently removes a low-level hook that
    takes too long.
-2. **The program in focus** is looked up when focus changes, through a
-   `SetWinEventHook` focus event, and cached. The hook only reads the cache.
+2. **A worker thread** does everything slow or able to block. It watches focus
+   and desktop switches through `SetWinEventHook`, looks up the program in focus
+   and caches it, and runs commands such as locking. The hook only reads the
+   cache.
 3. **Cmd+click** installs a low-level mouse hook only while Cmd is held, so
    Rekey adds nothing to mouse input the rest of the time, which matters for
    high-polling gaming mice.
@@ -240,8 +242,23 @@ modifiers go back to what's physically held.
    `WM_INPUTLANGCHANGEREQUEST`.
 5. **Locking** calls `LockWorkStation`, and minimizing posts `SC_MINIMIZE` to
    the window in focus.
-6. **After the screen unlocks**, the engine resets its state and releases any
-   modifier it injected, so no key sticks after the secure desktop.
+6. **Held keys reset** when the screen unlocks, after another desktop such as
+   the Ctrl+Alt+Del screen or a UAC prompt, on resume from sleep, and when a
+   keyboard connects or disconnects, as on a KVM switch. The engine forgets what
+   it thought was held and releases any modifier it injected, so no key sticks
+   when a key's release went somewhere else.
+7. **A watchdog** notices when Windows drops the hook. The daemon window gets
+   every key through raw input whether or not the hook runs. When keys keep
+   arriving there and the hook has seen none, the daemon installs the hook
+   again. Nothing is injected to test it.
+8. **A crash** logs its reason and releases the modifiers Rekey held down, so no
+   Ctrl or Alt stays stuck after the process is gone.
+9. **The daemon needs no file beside it.** The C runtime links statically, so no
+   Visual C++ Redistributable is needed, and `WebView2Loader.dll` loads only
+   when the settings window opens. Load-time DLLs come only from System32, and
+   later loads only from `rekey.exe`'s folder and System32.
+10. **Start failures** show a "Rekey couldn't start" message with the reason, as
+    well as a log line.
 
 ### Config
 
@@ -249,7 +266,8 @@ The config is a TOML file at `%APPDATA%\rekey\config.toml`. The daemon creates
 it with the defaults on first run and rereads it when the file changes; it
 checks the file's modified time every 2 seconds. The settings window edits the
 same file, so a change made there applies within 2 seconds, and so does a change
-made by hand.
+made by hand. A save from the settings window changes only the values it sets,
+so comments, key order, and keys from a newer Rekey survive.
 
 ```toml
 # rekey config. The settings window edits this file too.
@@ -289,14 +307,18 @@ value back if Start with Windows is on.
 
 ### Tray
 
-The tray icon is drawn at runtime: a Cmd symbol, dimmed while paused. Clicking
-it opens settings. Its menu holds:
+The tray icon is drawn at runtime: a Cmd symbol, dimmed while paused. It follows
+the taskbar's DPI and high contrast. Clicking it opens settings. Its tooltip is
+"Rekey", with notes in parentheses when they apply: "admin", "paused", "paused
+for a game", and "key tracing on", such as "Rekey (paused, key tracing on)". Its
+menu holds:
 
-1. Pause (checked while paused by hand)
-2. Settings
-3. Open config file
-4. Start with Windows (checked when on)
-5. Quit
+1. A grayed "Rekey" header
+2. Pause (checked while paused by hand)
+3. Settings
+4. Open config file
+5. Start with Windows (checked when on)
+6. Quit
 
 The menu is Windows' own popup menu, so it matches the system theme.
 
@@ -306,12 +328,15 @@ The settings window is one HTML page compiled into `rekey.exe`. It follows the
 Windows 11 look and the system's light or dark mode. It shows:
 
 1. A header with Rekey's state (running, paused, or paused for a game).
-2. General switches: start with Windows, run as administrator (experimental),
+2. A yellow notice while PowerToys Keyboard Manager or an AutoHotkey script is
+   running, naming what to turn off.
+3. General switches: start with Windows, run as administrator (experimental),
    pause for games and listed apps, pause in game libraries, and pause in any
-   full-screen app.
-3. One switch per group, each with the shortcuts it covers.
-4. "Apps that pause Rekey", with add and remove.
-5. A button to open the config file.
+   full-screen app. Start with Windows says when Task Manager turned the entry
+   off, or when it points at another copy of `rekey.exe`.
+4. One switch per group, each with the shortcuts it covers.
+5. "Apps that pause Rekey", with add and remove.
+6. A button to open the config file.
 
 The page talks to Rust through requests to `https://rekey.invalid/api/...`,
 which the host answers from memory through WebView2's resource-request event.
@@ -324,10 +349,15 @@ and left no process behind after closing.
 
 ### Logs
 
-The daemon writes start, stop, config reloads, and errors to
-`%LOCALAPPDATA%\rekey\rekey.log`, and keeps one previous file. Key events are
-never logged, except with the environment variable `REKEY_TRACE=1`, which is for
-debugging only.
+The daemon writes start, stop, config reloads, key resets, hook reinstalls,
+crashes, and errors to `%LOCALAPPDATA%\rekey\rekey.log`. The settings window
+writes its own `rekey-settings.log` beside it. Each keeps one previous file,
+ending in `.1`. A logger thread does the writing, so no caller waits on the
+disk.
+
+Key events are never logged, except with the environment variable
+`REKEY_TRACE=1`, which is for debugging only. The tray tooltip says "key tracing
+on" while it is.
 
 ## Limits
 
@@ -341,7 +371,9 @@ debugging only.
 2. **The secure desktop.** The sign-in screen, the lock screen, and UAC prompts
    don't run hooks. Mac shortcuts don't work there.
 3. **Hook removal.** Windows drops a low-level hook whose callback takes too
-   long. Rekey keeps the callback short and does all slow work on other threads.
+   long, without telling the program. Rekey keeps the callback short, and its
+   watchdog reinstalls the hook. Keys typed between the drop and the reinstall
+   reach Windows unmapped.
 4. **More than one keyboard.** A low-level hook can't tell which keyboard a key
    came from, so every keyboard on the PC gets the Mac mapping. On a laptop, the
    built-in keyboard's Windows key acts as Cmd and stops opening Start.

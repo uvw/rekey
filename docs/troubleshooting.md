@@ -16,9 +16,21 @@ prompt takes the key's release.
 
 Tap the key that seems stuck: Cmd, Ctrl, Option, or Shift. Rekey also resets
 every key when you unlock the PC, come back from the Ctrl+Alt+Del screen or a
-UAC prompt, or wake the PC from sleep.
+UAC prompt, wake the PC from sleep, or a keyboard connects or disconnects. Most
+KVM switches disconnect the keyboard when they change machines, so switching
+back resets the keys too.
 
-Release every key before you switch the KVM, and this won't happen.
+If your KVM switch keeps the keyboard connected, release every key before you
+switch.
+
+## Shortcuts stop working for a moment
+
+Windows sometimes drops a keyboard hook without telling the program, and keys
+then reach Windows unmapped. Rekey notices about 2 seconds after the next key
+you press and installs its hook again. The log then shows
+`the keyboard hook stopped seeing keys; installing it again`. If shortcuts stay
+off, quit Rekey from its tray menu and start it again, then
+[report it](#reporting-a-problem) with the log.
 
 ## A game kicks you or misbehaves
 
@@ -100,22 +112,25 @@ With Rekey on both, the far one remaps what the near one sends again.
    the switch on again.
 2. If settings says the startup entry points at another copy, you moved or
    replaced the folder. Turn the switch on again from the copy you run now.
-3. Read the end of the [log](#the-log). Rekey logs why it couldn't start.
+3. If Rekey can't start, it shows a "Rekey couldn't start" message with the
+   reason, and the [log](#the-log) has the same line.
 
 ## Windows says a file is missing
 
-`rekey.exe` needs `WebView2Loader.dll` in the same folder. If Windows says it
-can't find the DLL, unzip the release again and keep both files together.
+The settings window needs `WebView2Loader.dll` in the same folder as
+`rekey.exe`. The shortcuts keep working without it, but settings won't open.
+Unzip the release again and keep both files together.
 
 If the settings window says the WebView2 Runtime is missing, install it from the
 link in the message. Windows 11 ships it, so this is rare.
 
 ## The log
 
-Rekey writes start, stop, config reloads, and errors to
-`%LOCALAPPDATA%\rekey\rekey.log`, and keeps the previous file as `rekey.log.1`.
-Paste `%LOCALAPPDATA%\rekey` into File Explorer's address bar to open the
-folder. The log holds no keys you press.
+Rekey writes start, stop, config reloads, key resets, hook reinstalls, crashes,
+and errors to `%LOCALAPPDATA%\rekey\rekey.log`. The settings window writes its
+own `rekey-settings.log` beside it. Each keeps the previous file, ending in
+`.1`. Paste `%LOCALAPPDATA%\rekey` into File Explorer's address bar to open the
+folder. The logs hold no keys you press.
 
 ### Logging key events
 
@@ -130,7 +145,8 @@ on only to reproduce a problem, and turn it off right after.
    & "$env:LOCALAPPDATA\Programs\rekey\rekey.exe"
    ```
 
-3. Reproduce the problem.
+3. Check that the tray icon's tooltip says "key tracing on", then reproduce the
+   problem.
 4. Quit Rekey from its tray menu, close the PowerShell window, and start
    `rekey.exe` as usual.
 5. Copy the lines you need, then delete `rekey.log` and `rekey.log.1`.

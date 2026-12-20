@@ -33,7 +33,8 @@ Rekey keeps its files in two folders:
 ## Switching over from PowerToys Keyboard Manager
 
 Two remappers running at once fight over the same keys. Which one wins can
-change after a reboot or a PowerToys update.
+change after a reboot or a PowerToys update. Rekey's settings show a yellow
+notice while Keyboard Manager or an AutoHotkey script is running.
 
 1. Open PowerToys Settings and select **Keyboard Manager**.
 2. Turn Keyboard Manager off at the top of the page.
