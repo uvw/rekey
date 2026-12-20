@@ -750,6 +750,8 @@ fn capslock_sends_the_language_hot_key() {
                 kd(keys::LMENU),
                 kd(keys::LSHIFT),
                 ku(keys::LSHIFT),
+                kd(keys::DUMMY),
+                ku(keys::DUMMY),
                 ku(keys::LMENU),
             ]),
         ),

@@ -350,22 +350,26 @@ impl Engine {
             return self.on_other_down(keys::CAPITAL, ctx);
         }
         self.caps_held = true;
-        let tap = |first: u16, second: u16| {
-            vec![
-                key(first, true),
-                key(second, true),
-                key(second, false),
-                key(first, false),
-            ]
-        };
         let out = if self.phys.intersects(ModKeys::CTRL) {
             vec![key(keys::CAPITAL, true), key(keys::CAPITAL, false)]
         } else if !self.os.is_empty() {
             vec![Output::Command(Command::SwitchLanguage)]
         } else {
             match self.lang {
-                LangHotkey::CtrlShift => tap(keys::LCONTROL, keys::LSHIFT),
-                LangHotkey::AltShift => tap(keys::LMENU, keys::LSHIFT),
+                LangHotkey::CtrlShift => vec![
+                    key(keys::LCONTROL, true),
+                    key(keys::LSHIFT, true),
+                    key(keys::LSHIFT, false),
+                    key(keys::LCONTROL, false),
+                ],
+                LangHotkey::AltShift => vec![
+                    key(keys::LMENU, true),
+                    key(keys::LSHIFT, true),
+                    key(keys::LSHIFT, false),
+                    key(keys::DUMMY, true),
+                    key(keys::DUMMY, false),
+                    key(keys::LMENU, false),
+                ],
                 LangHotkey::None => vec![Output::Command(Command::SwitchLanguage)],
             }
         };
