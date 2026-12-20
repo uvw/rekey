@@ -33,8 +33,9 @@ Rekey keeps its files in two folders:
 ## Switching over from PowerToys Keyboard Manager
 
 Two remappers running at once fight over the same keys. Which one wins can
-change after a reboot or a PowerToys update. Rekey's settings show a yellow
-notice while Keyboard Manager or an AutoHotkey script is running.
+change after a reboot or a PowerToys update. While Keyboard Manager runs,
+Rekey's settings show "Turn off PowerToys Keyboard Manager so it doesn't fight
+Rekey." For an AutoHotkey script, the notice names the script's program.
 
 1. Open PowerToys Settings and select **Keyboard Manager**.
 2. Turn Keyboard Manager off at the top of the page.
@@ -60,11 +61,12 @@ then starts when you sign in. No admin rights are needed.
 
 The switch writes a `rekey` value under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that holds the path of the
-`rekey.exe` you turned it on from. If you move the folder, settings says the
-entry points at another copy; turn the switch on again from the new copy.
+`rekey.exe` you turned it on from. If you move the folder, the switch shows
+"Points at another copy" with the old path. Switch it on from the new copy.
 
 Task Manager's **Startup apps** page lists Rekey too. Disabling it there stops
-Rekey from starting, and the switch in Rekey shows off.
+Rekey from starting, and the switch shows "Turned off in Task Manager's Startup
+apps." Switching it on in Rekey turns it back on.
 
 ### Run as administrator
 

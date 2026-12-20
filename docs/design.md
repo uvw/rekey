@@ -341,11 +341,13 @@ Windows 11 look and the system's light or dark mode. It shows:
 
 1. A header with Rekey's state (running, paused, or paused for a game).
 2. A yellow notice while PowerToys Keyboard Manager or an AutoHotkey script is
-   running, naming what to turn off.
+   running: "Turn off PowerToys Keyboard Manager so it doesn't fight Rekey." or
+   "Quit `<name>.exe`, an AutoHotkey script, so it doesn't fight Rekey."
 3. General switches: start with Windows, run as administrator (experimental),
    pause for games and listed apps, pause in game libraries, and pause in any
-   full-screen app. Start with Windows says when Task Manager turned the entry
-   off, or when it points at another copy of `rekey.exe`.
+   full-screen app. Under Start with Windows, "Turned off in Task Manager's
+   Startup apps. Switch on to start with Windows again." or "Points at another
+   copy: `<path>`. Switch on to start this one."
 4. One switch per group, each with the shortcuts it covers.
 5. "Apps that pause Rekey", with add and remove.
 6. A button to open the config file.

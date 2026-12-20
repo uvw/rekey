@@ -40,8 +40,8 @@ anywhere else, needs adding to **Apps that pause Rekey**:
 
 1. Start the game, then find its program's file name, such as `cs2.exe`, in Task
    Manager's **Details** tab.
-2. Open Rekey's settings and add the file name under **Games**. A full path, or
-   a folder that holds several games, works too.
+2. Open Rekey's settings and add the file name under **Apps that pause Rekey**.
+   A full path, or a folder that holds several games, works too.
 
 A listed app pauses Rekey whatever its window size. Check that **Pause for games
 and listed apps** is on; it switches all of this on or off.
@@ -108,11 +108,10 @@ With Rekey on both, the far one remaps what the near one sends again.
 
 ## Rekey doesn't start at sign-in
 
-1. Check that **Start with Windows** is on in settings. It shows off when Task
-   Manager's **Startup apps** page has disabled Rekey; enable it there or turn
-   the switch on again.
-2. If settings says the startup entry points at another copy, you moved or
-   replaced the folder. Turn the switch on again from the copy you run now.
+1. Check that **Start with Windows** is on in settings. If it says "Turned off
+   in Task Manager's Startup apps", switch it on again.
+2. If it says "Points at another copy" and a path, you moved or replaced the
+   folder. Switch it on from the copy you run now.
 3. If Rekey can't start, it shows a "Rekey couldn't start" message with the
    reason, and the [log](#the-log) has the same line.
 
