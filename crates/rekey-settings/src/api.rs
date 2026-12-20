@@ -48,6 +48,14 @@ pub struct Accent {
     pub dark: u32,
 }
 
+/// Another keyboard tool that remaps the same keys.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Conflict {
+    PowerToys,
+    /// The file name of the process that runs the script.
+    AutoHotkey(String),
+}
+
 /// What the API needs from Windows and the daemon.
 pub trait System {
     fn daemon(&self) -> Daemon;
@@ -57,6 +65,7 @@ pub trait System {
     fn set_autostart(&self, on: bool) -> Result<(), String>;
     fn open_file(&self, path: &Path) -> Result<(), String>;
     fn accent(&self) -> Option<Accent>;
+    fn conflicts(&self) -> Vec<Conflict>;
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -210,6 +219,21 @@ impl<S: System> Api<S> {
             },
         );
         field(&mut out, "accent", &accent);
+        let conflicts: Vec<String> = self
+            .system
+            .conflicts()
+            .into_iter()
+            .map(|conflict| match conflict {
+                Conflict::PowerToys => "{\"kind\":\"powertoys\"}".to_owned(),
+                Conflict::AutoHotkey(program) => {
+                    format!(
+                        "{{\"kind\":\"autohotkey\",\"program\":{}}}",
+                        string(&program)
+                    )
+                }
+            })
+            .collect();
+        field(&mut out, "conflicts", &format!("[{}]", conflicts.join(",")));
         field(
             &mut out,
             "configPath",
@@ -470,6 +494,7 @@ mod tests {
         autostart: RefCell<Option<Autostart>>,
         opened: RefCell<Vec<PathBuf>>,
         started: Cell<u32>,
+        conflicts: RefCell<Vec<Conflict>>,
     }
 
     impl System for &Fake {
@@ -505,6 +530,9 @@ mod tests {
         fn open_file(&self, path: &Path) -> Result<(), String> {
             self.opened.borrow_mut().push(path.to_owned());
             Ok(())
+        }
+        fn conflicts(&self) -> Vec<Conflict> {
+            self.conflicts.borrow().clone()
         }
         fn accent(&self) -> Option<Accent> {
             Some(Accent {
@@ -665,6 +693,13 @@ mod tests {
         assert!(body.contains("\"autostart\":\"off\",\"autostartPath\":null"));
         assert!(body.contains("\"accent\":{\"light\":\"#005fb8\",\"dark\":\"#60cdff\"}"));
         assert!(body.contains("\"configError\":null"));
+        assert!(body.contains("\"conflicts\":[]"));
+        *fake.conflicts.borrow_mut() =
+            vec![Conflict::PowerToys, Conflict::AutoHotkey("caps.exe".into())];
+        let body = api.handle("GET", &url("/api/state")).body;
+        assert!(body.contains(
+            r#""conflicts":[{"kind":"powertoys"},{"kind":"autohotkey","program":"caps.exe"}]"#
+        ));
         assert_eq!(api.handle("POST", &url("/api/pause?on=true")).status, 500);
 
         fake.daemon.set(Some(Daemon::Running));
