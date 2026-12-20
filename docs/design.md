@@ -53,7 +53,8 @@ demand and exits when closed.
 
 The keyboard is a Mac keyboard. On Windows, Cmd arrives as the Windows key and
 Option as Alt. "Cmd" below means either Windows key and "Option" means left Alt.
-Right Alt is never touched, because the Birman layouts use it as AltGr.
+Right Alt is never touched, because the Birman layouts use it as AltGr. It
+passes through, and stays held through Option shortcuts.
 
 ### Rules
 
@@ -62,7 +63,9 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
    otherwise. Shift rides along, so Cmd+Shift+T is Ctrl+Shift+T.
 3. **Ctrl + Cmd + key is the Windows key + key**, for every key the tables don't
    claim. Ctrl+Cmd+R opens Run, Ctrl+Cmd+V opens clipboard history, and
-   Ctrl+Cmd+arrows snap windows.
+   Ctrl+Cmd+arrows snap windows. Ctrl+Cmd+F11 and Ctrl+Cmd+G do nothing, with or
+   without Shift or Option, so the Xbox full screen experience and Game Bar
+   can't open by accident.
 4. **Tapping Cmd alone does nothing**, as on a Mac. Windows never sees the
    Windows key, so the Start menu never opens by accident. Cmd+Space opens
    search.
@@ -73,7 +76,8 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
    either side. Option + a key from the Option table keeps its Mac meaning.
    Option + any other key, such as Tab or a function key, stays Alt.
 7. **CapsLock switches the input language.** Ctrl+CapsLock toggles CapsLock.
-   CapsLock never turns on by itself.
+   CapsLock never turns on by itself. With `language_switch` off, CapsLock is an
+   ordinary key, so Cmd+CapsLock sends Ctrl+CapsLock.
 
 ### Cmd shortcuts that differ from Ctrl
 
@@ -100,7 +104,9 @@ Right Alt is never touched, because the Birman layouts use it as AltGr.
 | Cmd+click                  | Open in new tab, multi-select | Ctrl+click                    |
 
 Shift extends the selection on the arrow rows: Cmd+Shift+Left sends Shift+Home.
-Cmd+Option + a key without a row sends Ctrl+Alt + that key.
+Cmd+Option + a key without a row sends Ctrl+Alt + that key. Cmd+Esc does
+nothing, because Ctrl+Esc would open the Start menu; Cmd+Shift+Esc still sends
+Ctrl+Shift+Esc and opens Task Manager.
 
 ### Option shortcuts
 
@@ -164,8 +170,8 @@ game when any of these hold:
    monitor, full screen or borderless. A launcher or a windowed game in those
    folders keeps the shortcuts. On by default.
 2. Its program is in "Apps that pause Rekey" (`games.programs`), named by file
-   name, full path, or folder. A listed app pauses Rekey whatever its window
-   size.
+   name, full path, or folder, in any letter case. A listed app pauses Rekey
+   whatever its window size.
 3. Its window covers its monitor, when "Pause in any full-screen app" is on. Off
    by default, because a full-screen browser video would count too.
 
@@ -208,7 +214,8 @@ Windows currently believes are held. To send Ctrl+C for Cmd+C, it moves Windows'
 modifiers to the set the target needs (here, adding Ctrl), then presses the key.
 Injected modifiers stay down while Cmd is held, so Cmd+C then Cmd+V in one hold
 works, and Cmd+Tab keeps the app switcher open. When Cmd comes up, Windows'
-modifiers go back to what's physically held.
+modifiers go back to what's physically held, even with Option down, so Cmd+Tab,
+then Option, then releasing Cmd picks the app in the switcher.
 
 1. **Cmd is held back.** A Cmd press is swallowed and never reaches Windows.
    That stops the Start menu and Windows' own Win+key shortcuts, including
@@ -223,6 +230,11 @@ modifiers go back to what's physically held.
 4. **Every key Rekey sends carries a marker**, a fixed value in the event's
    extra information. The hook passes marked events straight through, so Rekey
    never remaps its own output.
+5. **A Cmd held from a game or a pause becomes Cmd again.** While paused, Cmd
+   reaches Windows as the Windows key. If it's still held when focus returns to
+   an ordinary app, the first key after that releases the Windows key behind the
+   unassigned key code and treats Cmd as Cmd: no Start menu, and Cmd+L sends
+   Ctrl+L.
 
 ### Windows side
 
@@ -270,7 +282,7 @@ made by hand. A save from the settings window changes only the values it sets,
 so comments, key order, and keys from a newer Rekey survive.
 
 ```toml
-# rekey config. The settings window edits this file too.
+# Rekey config. The settings window edits this file too.
 
 [groups]
 cmd_as_ctrl = true
@@ -290,7 +302,7 @@ enabled = true
 pause_in_game_libraries = true
 # Any app whose window covers its monitor.
 pause_in_full_screen = false
-# Apps that pause rekey whatever their window size: a file name such as
+# Apps that pause Rekey whatever their window size: a file name such as
 # "cs2.exe", a full path, or a folder.
 programs = []
 ```

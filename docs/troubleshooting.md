@@ -47,7 +47,8 @@ A listed app pauses Rekey whatever its window size. Check that **Pause for games
 and listed apps** is on; it switches all of this on or off.
 
 CapsLock keeps switching the input language in a game, so chat works in both
-languages.
+languages. If you leave a game while holding Cmd, Rekey takes Cmd back on the
+next key you press, so the Start menu doesn't open.
 
 Pausing leaves Rekey's keyboard hook installed. If a game's anti-cheat still
 flags or kicks you, quit Rekey from its tray menu before you start the game.
