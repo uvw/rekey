@@ -134,5 +134,14 @@ today.
 
 Rekey is under the [MIT license](LICENSE). The release ZIP also ships
 `WebView2Loader.dll` and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which
-holds the DLL's BSD-3-Clause license. When the ZIP gains another file from
-another project, add its license there.
+holds the DLL's BSD-3-Clause license and the license of every crate in
+`rekey.exe`. When the ZIP gains another file from another project, add its
+license to `about.hbs`.
+
+After a dependency change, regenerate the notices with
+[cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.8.4
+(`cargo install --locked cargo-about@0.8.4`) and commit the result:
+
+```powershell
+cargo about generate --locked -m crates/rekey/Cargo.toml -o THIRD-PARTY-NOTICES.md about.hbs
+```
