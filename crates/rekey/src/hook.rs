@@ -272,7 +272,10 @@ fn handle_requests(inbox: &Receiver<Request>) -> bool {
 
 fn refresh_focus() {
     // SAFETY: GetForegroundWindow takes no arguments.
-    let window = unsafe { GetForegroundWindow() };
+    focus_on(unsafe { GetForegroundWindow() });
+}
+
+fn focus_on(window: HWND) {
     let Some((games, rekey_elevated)) =
         with_state(|state| (state.config.games.clone(), state.rekey_elevated))
     else {
@@ -306,13 +309,13 @@ fn refresh_focus() {
 unsafe extern "system" fn focus_proc(
     _hook: HWINEVENTHOOK,
     _event: u32,
-    _hwnd: HWND,
+    hwnd: HWND,
     _object: i32,
     _child: i32,
     _thread: u32,
     _time: u32,
 ) {
-    refresh_focus();
+    focus_on(hwnd);
 }
 
 fn run_command(command: Command) {

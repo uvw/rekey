@@ -62,6 +62,12 @@ pub fn covers(window: (i32, i32, i32, i32), monitor: (i32, i32, i32, i32)) -> bo
     window.0 <= monitor.0 && window.1 <= monitor.1 && window.2 >= monitor.2 && window.3 >= monitor.3
 }
 
+/// Whether the program is Explorer, whose transparent, topmost shell surfaces cover the whole
+/// monitor and take focus without being an app.
+pub fn is_shell(path: &str) -> bool {
+    file_name(path).eq_ignore_ascii_case("explorer.exe")
+}
+
 /// Windows that belong to the desktop or the shell, never a full-screen app.
 fn is_desktop(hwnd: HWND, class: &str) -> bool {
     // SAFETY: neither call takes arguments.
@@ -193,8 +199,8 @@ pub fn inspect(hwnd: HWND, games: &Games, rekey_elevated: bool) -> Focus {
     unsafe { GetWindowThreadProcessId(hwnd, &raw mut pid) };
     let (path, elevated) = inspect_process(pid, rekey_elevated);
     let class = win::class_name(hwnd);
-    let game =
-        is_game_path(&path, games) || (games.pause_in_full_screen && is_full_screen(hwnd, &class));
+    let game = is_game_path(&path, games)
+        || (games.pause_in_full_screen && !is_shell(&path) && is_full_screen(hwnd, &class));
     Focus {
         app: app_for(&path, &class),
         path,
@@ -229,6 +235,12 @@ mod tests {
             App::Other
         );
         assert_eq!(app_for("", ""), App::Other);
+    }
+
+    #[test]
+    fn explorer_is_never_full_screen() {
+        assert!(is_shell(r"C:\WINDOWS\Explorer.EXE"));
+        assert!(!is_shell(r"D:\Games\explorer-quest.exe"));
     }
 
     #[test]
