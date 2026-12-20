@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>rekey settings</title>
+    <title>Rekey settings</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/page.css" />
     <script src="/page.js" defer></script>
@@ -14,7 +14,7 @@
       <header class="card hero">
         <div class="hero-icon" aria-hidden="true">⌘</div>
         <div class="hero-text">
-          <h1>rekey</h1>
+          <h1>Rekey</h1>
           <p id="status" class="status" role="status">
             <span class="dot" aria-hidden="true"></span>
             <span id="status-text"></span>
@@ -23,6 +23,25 @@
         </div>
         <button id="pause" type="button" class="button accent" hidden></button>
       </header>
+
+      <div id="load-error" class="card notice" role="alert" hidden>
+        <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="8" />
+          <path d="M8 4v5M8 11.5v.5" />
+        </svg>
+        <div>
+          <p class="strong">Rekey settings couldn't load. Trying again.</p>
+          <p id="load-error-text" class="secondary"></p>
+        </div>
+      </div>
+
+      <div id="conflicts" class="card notice caution" role="status" hidden>
+        <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="8" />
+          <path d="M8 4v5M8 11.5v.5" />
+        </svg>
+        <ul id="conflict-list" class="conflict-list"></ul>
+      </div>
 
       <div id="config-error" class="card notice" role="alert" hidden>
         <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -51,7 +70,7 @@
           <div class="card games">
             <div class="row">
               <div class="row-text">
-                <p class="strong" id="games-title">Programs that pause rekey</p>
+                <p class="strong" id="games-title">Programs that pause Rekey</p>
                 <p class="secondary" id="games-description">
                   Shortcuts pause while one of these is in focus. CapsLock still switches the
                   language.

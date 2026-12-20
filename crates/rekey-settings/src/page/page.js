@@ -6,7 +6,7 @@ const GENERAL = [
     key: "autostart",
     icon: "\uE7E8",
     title: "Start with Windows",
-    text: "Open rekey when you sign in.",
+    text: "Open Rekey when you sign in.",
   },
   {
     key: "pause_in_game_libraries",
@@ -143,8 +143,8 @@ const DAEMON = {
     detail: "Shortcuts come back when you leave the game.",
     action: "Pause",
   },
-  off: { label: "Not running", detail: "Start rekey to use the shortcuts.", action: "Start rekey" },
-  starting: { label: "Starting", detail: "Waiting for rekey to start.", action: "Start rekey" },
+  off: { label: "Not running", detail: "Start Rekey to use the shortcuts.", action: "Start Rekey" },
+  starting: { label: "Starting", detail: "Waiting for Rekey to start.", action: "Start Rekey" },
 };
 
 const SPOKEN = {
@@ -165,6 +165,12 @@ const KEY_SHAPES = {
   "⇧": "M8 2.5l5.5 6h-3v5h-5v-5h-3z",
   "⇪": "M8 2l5.5 5.5h-3v3h-5v-3h-3zM5.5 12.5h5v1.5h-5z",
 };
+
+function conflictText({ kind, program }) {
+  if (kind === "powertoys") return "Turn off PowerToys Keyboard Manager so it doesn't fight Rekey.";
+  if (/^autohotkey/i.test(program)) return "Quit AutoHotkey so it doesn't fight Rekey.";
+  return `Quit ${program}, an AutoHotkey script, so it doesn't fight Rekey.`;
+}
 
 const POLL_MS = 2000;
 const START_WAIT_MS = 5000;
@@ -284,7 +290,15 @@ async function refresh() {
     const next = await call("/api/state", {}, "GET");
     if (writing === 0) render(next);
   } catch (error) {
-    toast(error.message);
+    if (state) {
+      toast(error.message);
+    } else {
+      // Nothing to show yet, so show the error in place of the settings.
+      page.removeAttribute("aria-busy");
+      page.classList.add("failed");
+      $("load-error").hidden = false;
+      $("load-error-text").textContent = error.message;
+    }
   }
 }
 
@@ -297,6 +311,8 @@ function toggle(key, on) {
 function render(next) {
   state = next;
   page.removeAttribute("aria-busy");
+  page.classList.remove("failed");
+  $("load-error").hidden = true;
 
   const root = document.documentElement.style;
   if (next.accent) {
@@ -326,6 +342,11 @@ function render(next) {
     $(`group-${key}`)?.classList.toggle("off", !on);
   }
   $("switch-autostart-text").textContent = autostartText(next);
+  const conflicts = next.conflicts.map(conflictText);
+  if ($("conflict-list").textContent !== conflicts.join("")) {
+    $("conflict-list").replaceChildren(...conflicts.map((text) => el("li", { text })));
+  }
+  $("conflicts").hidden = conflicts.length === 0;
   $("config-error").hidden = !broken;
   $("config-error-text").textContent = next.configError ?? "";
   $("game-name").disabled = broken;
@@ -428,7 +449,7 @@ async function pauseOrStart() {
         await refresh();
       }
       startingUntil = 0;
-      if (state.daemon === "off") toast("rekey didn't start.");
+      if (state.daemon === "off") toast("Rekey didn't start.");
       render(state);
     } else {
       await change("/api/pause", { on: daemon !== "paused" });
