@@ -102,9 +102,9 @@ covers them.
 Use Conventional Commits with a scope: `type(scope): subject`, in lowercase
 imperative, such as `fix(core): release Ctrl when Cmd comes up`. Types are
 `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, and `chore`. Scopes are `core`,
-`app`, `settings`, `e2e`, `release`, `docs`, and `deps`. Leave the scope out
-only when a commit spans several areas. Keep the body to one or two sentences on
-what changed and why.
+`app`, `settings`, `e2e`, `site`, `release`, `docs`, and `deps`. Leave the scope
+out only when a commit spans several areas. Keep the body to one or two
+sentences on what changed and why.
 
 Once release automation is on, release-please makes a release for `feat` and
 `fix` commits and lists them in `CHANGELOG.md`.
@@ -129,6 +129,26 @@ title becomes the commit on `main`, so it follows the commit rules.
 Update a doc in the same change as the code it describes, and add a new doc to
 the [docs index](docs/README.md). `docs/design.md` describes how Rekey works
 today.
+
+## Website
+
+`site/` is the website, an Astro Starlight project. `site/src/pages.ts` lists
+the repository files it publishes as pages, and the shortcuts page reads the
+tables under `## Keys` in `docs/design.md`. Renaming one of those headings or
+changing a table's columns fails the site build. It needs Node.js at the version
+in `tools/.nvmrc`.
+
+```powershell
+npm ci --prefix site           # once, and after the lockfile changes
+npm run dev --prefix site      # http://localhost:4321/rekey/, with hot reload
+npm run check --prefix site    # type checks
+npm run build --prefix site    # builds into site\dist
+npm run preview --prefix site  # serves site\dist
+```
+
+Run the check and the build after changing `site/`, `docs/design.md`, or
+`SECURITY.md`. The Pages workflow is drafted in `.github/drafts` and stays off
+until the repository is public.
 
 ## License
 

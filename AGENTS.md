@@ -16,6 +16,7 @@
 | `rekey.exe`: the hook, injection, or tray     | `crates/rekey`                                  |
 | The settings window and its HTML page         | `crates/rekey-settings`                         |
 | The live end-to-end check                     | `crates/rekey-e2e`                              |
+| The website, and how docs become its pages    | `site/`, then `site/src/pages.ts`               |
 | CI and releases, off until the repo is public | `.github/drafts`                                |
 
 ## The user's keyboard
