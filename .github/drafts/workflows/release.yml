@@ -62,7 +62,7 @@ jobs:
           }
           $stage = New-Item -ItemType Directory -Path "portable/rekey"
           Copy-Item target/release/rekey.exe, target/release/WebView2Loader.dll $stage
-          Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $stage
+          Copy-Item README.md, LICENSE, THIRD-PARTY-NOTICES.md $stage
           New-Item -ItemType Directory -Path release-files | Out-Null
           Compress-Archive -Path $stage -DestinationPath "release-files/rekey_${version}_x64_portable.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
