@@ -1,0 +1,328 @@
+---
+import Keys from "../components/Keys.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { DOES, SENDS, cmdShortcuts, optionShortcuts, row } from "../keys.ts";
+import { BASE, ICON, REPO, SITE, docPages, downloads, pageTitle } from "../pages.ts";
+import shot from "../assets/settings-dark.png";
+import "../styles/landing.css";
+
+const url = `${SITE}${BASE}`;
+const shotUrl = `${SITE}${shot.src}`;
+const title = "Rekey: Mac shortcuts on Windows";
+const description =
+  "Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, Caps Lock for the input language, and a pause for games. Free and open source.";
+const shotAlt =
+  "Rekey's settings window in dark mode, on its Shortcuts page. Rekey is running, and each shortcut group, from Cmd as Ctrl to Copy in Terminal, has its own switch.";
+
+const softwareApplication = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Rekey",
+  description,
+  url,
+  image: shotUrl,
+  screenshot: shotUrl,
+  applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Windows 11",
+  downloadUrl: downloads.setup,
+  license: "https://opensource.org/license/mit",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  sameAs: REPO,
+};
+
+const fromCmd = (mac: string) => {
+  const r = row(cmdShortcuts, mac);
+  return { mac, does: r[DOES]!, sends: r[SENDS]! };
+};
+
+// The rules give the first, Ctrl+Cmd+R, and Caps Lock rows; the tables give the rest.
+const headline = [
+  { mac: "Cmd+C, Cmd+V, Cmd+Z", does: "Copy, paste, undo", sends: "Ctrl+C, Ctrl+V, Ctrl+Z" },
+  fromCmd("Cmd+Q"),
+  fromCmd("Cmd+Tab, Cmd+Shift+Tab"),
+  fromCmd("Cmd+Space"),
+  fromCmd("Cmd+Left, Cmd+Right"),
+  {
+    mac: "Option+Left, Option+Right",
+    does: "Word left, word right",
+    sends: row(optionShortcuts, "Option+Left, Option+Right")[SENDS]!,
+  },
+  fromCmd("Cmd+Shift+4, Cmd+Shift+5"),
+  fromCmd("Ctrl+Cmd+Q"),
+  { mac: "Ctrl+Cmd+R", does: "Run, like any Win+key", sends: "Win+R" },
+  { mac: "Caps Lock", does: "Next input language", sends: "Your language hot key" },
+];
+
+const features = [
+  {
+    title: "Cmd is Cmd",
+    text: "Both Windows keys act as Mac Cmd. Tapping Cmd alone does nothing, so the Start menu never opens by accident.",
+  },
+  {
+    title: "Windows shortcuts stay",
+    text: "Ctrl+Cmd+key sends Win+key. Ctrl+Cmd+V opens clipboard history, and Ctrl+Cmd+arrows snap windows.",
+  },
+  {
+    title: "Caps Lock switches the language",
+    text: "It sends the input language hot key Windows has set. Ctrl+Caps\u00a0Lock toggles Caps Lock, which never turns on by itself.",
+  },
+  {
+    title: "Games pause it",
+    text: "In a full-screen game from Steam, Epic, GOG, or Xbox, every key but Caps Lock passes through unchanged, and Caps Lock still switches the language for chat. Add any other game to Excluded apps.",
+  },
+  {
+    title: "Typography on Option",
+    text: "Either Option key reaches the Birman layouts' typography layer, as on a Mac. Right Alt is never touched.",
+  },
+  {
+    title: "Small",
+    text: "A few MB of memory while it runs. The settings window and the daily update check run as separate processes that exit when they're done.",
+  },
+  {
+    title: "Keys stay on your PC",
+    text: "Rekey writes no key it sees to disk, except in a debugging trace you turn on yourself. It goes online only to check GitHub for updates, and sends only its version: once a day while Updates is on, or when you select Check for updates or Install.",
+  },
+  {
+    title: "Switch off what you don't want",
+    text: "Each group of shortcuts has its own switch. The config is a TOML file you can edit by hand, and changes apply within 2 seconds.",
+  },
+];
+
+const docs = [
+  {
+    title: "Shortcuts",
+    href: `${BASE}shortcuts/`,
+    description: "Every shortcut Rekey changes, the rules behind them, and the groups.",
+  },
+  ...Object.entries(docPages).map(([path, page]) => ({
+    title: pageTitle(path),
+    href: `${BASE}${page.slug}/`,
+    description: page.description,
+  })),
+  {
+    title: "Contributing",
+    href: `${REPO}/blob/main/docs/contributing.md`,
+    description: "Build Rekey from source, run the checks, and send a change.",
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <link rel="sitemap" href={`${BASE}sitemap-index.xml`} />
+    <link rel="icon" href={ICON} type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Rekey" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={shotUrl} />
+    <meta property="og:image:width" content={String(shot.width)} />
+    <meta property="og:image:height" content={String(shot.height)} />
+    <meta property="og:image:alt" content={shotAlt} />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shotUrl} />
+    <meta name="twitter:image:alt" content={shotAlt} />
+
+    <script type="application/ld+json" set:html={JSON.stringify(softwareApplication)} />
+
+    {/* The theme picked on a docs page applies here too, before the first paint. */}
+    <script is:inline>
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <SiteHeader variant="home" />
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <p class="eyebrow">For a Mac keyboard on Windows</p>
+          <h1 id="hero-title">Mac shortcuts on Windows</h1>
+          <p class="lead">
+            Rekey makes Cmd, Option, and Caps Lock do what they do on a Mac. Share one keyboard
+            between a MacBook and a PC through a KVM switch, and every shortcut stays where your
+            hands expect it. On a PC keyboard, the Windows key is Cmd and left Alt is Option, so
+            Win+C copies.
+          </p>
+          <div class="actions">
+            <a class="button button-primary" href={downloads.setup}>Download Rekey</a>
+            <a class="button" href={`${BASE}shortcuts/`}>Every shortcut</a>
+          </div>
+          <p class="facts">Free and open source · MIT license · Windows 11</p>
+        </div>
+        <figure class="shot">
+          <img
+            src={shot.src}
+            width={shot.width}
+            height={shot.height}
+            alt={shotAlt}
+            fetchpriority="high"
+          />
+        </figure>
+      </section>
+
+      <section id="shortcuts" class="section wrap" aria-labelledby="shortcuts-title">
+        <div class="section-head">
+          <h2 id="shortcuts-title">Shortcuts</h2>
+          <p>
+            Cmd plus any key sends Ctrl plus that key. Where a Mac does something else, Rekey
+            sends what Windows needs for the same result.
+          </p>
+        </div>
+        <ul class="keymap">
+          {
+            headline.map((shortcut) => (
+              <li>
+                <span class="keymap-mac">
+                  <Keys text={shortcut.mac} side="mac" />
+                </span>
+                <span class="keymap-does">{shortcut.does}</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <Keys text={shortcut.sends} side="windows" />
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="more"><a href={`${BASE}shortcuts/`}>Every shortcut and the rules behind them</a></p>
+      </section>
+
+      <section id="features" class="section wrap" aria-labelledby="features-title">
+        <h2 id="features-title">Features</h2>
+        <ul class="features">
+          {
+            features.map((feature) => (
+              <li>
+                <h3>{feature.title}</h3>
+                <p>{feature.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section id="why" class="section wrap" aria-labelledby="why-title">
+        <h2 id="why-title">Why Rekey</h2>
+        <div class="prose">
+          <p>
+            Your hands already know the Mac shortcuts. With Rekey they work on Windows too: Cmd+C
+            copies, Cmd+Tab switches apps, and Option+Left moves back a word.
+          </p>
+          <p>
+            Put one keyboard on a KVM switch between a MacBook and a PC. When you switch machines,
+            every shortcut stays where it was.
+          </p>
+          <p>
+            Rekey is one small tray app that uses a few MB of memory. It needs no driver and no admin
+            rights. It pauses in full-screen games from Steam, Epic, GOG, and Xbox, and in any app
+            you exclude.
+          </p>
+        </div>
+      </section>
+
+      <section id="download" class="section wrap" aria-labelledby="download-title">
+        <h2 id="download-title">Download and install</h2>
+        <div class="install">
+          <div>
+            <a class="button button-primary" href={downloads.setup}>Download the installer</a>
+            <ol class="steps">
+              <li>
+                Run the installer. It installs Rekey for your account only, so it needs no admin
+                rights, and adds Rekey to the Start menu.
+              </li>
+              <li>Choose whether Rekey starts with Windows. You can change this later in settings.</li>
+              <li>
+                Rekey starts and opens its settings with a welcome note. Its icon stays in the
+                notification area; select it to open settings again.
+              </li>
+            </ol>
+            <p class="smartscreen">
+              These downloads are a beta while they aren't code-signed, so Windows may show "Windows
+              protected your PC." Select <strong>More info</strong>, then <strong>Run anyway</strong>.
+              A Microsoft Store edition is coming.
+            </p>
+          </div>
+          <div class="install-side">
+            <h3>Other downloads</h3>
+            <ul class="other-downloads">
+              <li>
+                <a href={downloads.msi}>MSI package</a>
+                <p>
+                  Installs for your account only, with no options. Turn on Start with Windows in
+                  settings.
+                </p>
+              </li>
+              <li>
+                <a href={downloads.portable}>Portable ZIP</a>
+                <p>
+                  Runs from any folder. Unzip it, keep <code>WebView2Loader.dll</code> next to
+                  <code>rekey.exe</code>, and run <code>rekey.exe</code>.
+                </p>
+              </li>
+            </ul>
+            <dl class="install-notes">
+              <div>
+                <dt>Needs</dt>
+                <dd>Windows 11 on x64. No admin rights.</dd>
+              </div>
+              <div>
+                <dt>Check the download</dt>
+                <dd>
+                  Compare its SHA-256 with the release's <code>checksums.txt</code>. The
+                  <a href={`${BASE}security/#checking-a-download`}>security page</a> shows how.
+                </dd>
+              </div>
+              <div>
+                <dt>Uninstall</dt>
+                <dd>
+                  Go to Settings &gt; Apps &gt; Installed apps, open the menu next to Rekey, and
+                  select Uninstall. Your settings and log stay for a reinstall unless you check
+                  <strong>Also delete my settings and log</strong>. The MSI always keeps them. For
+                  the portable ZIP, turn off Start with Windows, quit from the tray menu, and delete
+                  the folder.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section id="docs" class="section wrap" aria-labelledby="docs-title">
+        <h2 id="docs-title">Docs</h2>
+        <ul class="docs">
+          {
+            docs.map((doc) => (
+              <li>
+                <a href={doc.href}>{doc.title}</a>
+                <p>{doc.description}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    </main>
+
+    <SiteFooter variant="home" />
+  </body>
+</html>

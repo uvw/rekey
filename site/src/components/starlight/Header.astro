@@ -1,0 +1,30 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+import SiteHeader from "../SiteHeader.astro";
+---
+
+<SiteHeader variant="docs" current={Astro.url.pathname}>
+  <div slot="search" class="site-search"><Search /></div>
+  <div slot="end" class="site-theme"><ThemeSelect /></div>
+</SiteHeader>
+
+<style>
+  .site-search {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  /* Starlight's mobile menu has its own theme picker. */
+  @media (max-width: 49.99rem) {
+    .site-search {
+      justify-content: flex-end;
+    }
+
+    .site-theme {
+      display: none;
+    }
+  }
+</style>

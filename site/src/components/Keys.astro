@@ -1,0 +1,84 @@
+---
+import { parseKeys } from "../keys.ts";
+
+interface Props {
+  /** A cell from design.md, such as "Cmd+Tab, Cmd+Shift+Tab". */
+  text: string;
+  /** "mac" draws the modifiers as the Mac's symbols. */
+  side: "mac" | "windows";
+}
+
+const { text, side } = Astro.props;
+const parts = parseKeys(text, side);
+---
+
+<span class:list={["keys", side]}>
+  {
+    parts.map((part) =>
+      "text" in part ? (
+        <span class="keys-text">{part.text}</span>
+      ) : (
+        <span class="combo">
+          {part.keys.map((key) =>
+            key.name ? (
+              <kbd class="key" title={key.name}>
+                <span aria-hidden="true">{key.cap}</span>
+                <span class="key-name">{key.name}</span>
+              </kbd>
+            ) : (
+              <kbd class="key">{key.cap}</kbd>
+            ),
+          )}
+        </span>
+      ),
+    )
+  }
+</span>
+
+<style>
+  .keys {
+    display: inline;
+    line-height: 2.1;
+  }
+
+  .combo {
+    display: inline-flex;
+    gap: 0.25rem;
+    vertical-align: baseline;
+    white-space: nowrap;
+  }
+
+  .key {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.75em;
+    height: 1.75em;
+    padding: 0 0.45em;
+    border: 1px solid var(--key-edge);
+    border-radius: 0.375em;
+    background: var(--key);
+    box-shadow: 0 1.5px 0 var(--key-shadow);
+    color: var(--key-text);
+    font-family: var(--font);
+    font-size: 0.875em;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .windows .key {
+    border-style: dashed;
+    box-shadow: none;
+    background: transparent;
+    font-weight: 500;
+  }
+
+  /* The symbol is what sighted readers see; a screen reader reads the name instead. */
+  .key-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

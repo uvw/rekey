@@ -1,0 +1,9 @@
+# The site's npm packages and build output.
+node_modules/
+dist/
+
+# Astro's generated types.
+.astro/
+
+# Local browser screenshots of the site.
+.preview/

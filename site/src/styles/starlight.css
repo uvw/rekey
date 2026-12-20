@@ -1,0 +1,129 @@
+/* Starlight's own look, with Rekey's accent and the colors the shared header and footer use.
+   The accent is the app icon's violet, #a855f7, darkened in light mode so text meets AA. */
+@import "./tokens.css";
+
+:root,
+:root[data-theme] {
+  --text: var(--sl-color-white);
+  --dim: var(--sl-color-gray-3);
+  --line: var(--sl-color-hairline);
+}
+
+/* Gray 3 is too faint for the header links on Starlight's dark background. */
+:root[data-theme="dark"] {
+  --dim: var(--sl-color-gray-2);
+}
+
+:root {
+  --sl-color-accent-low: #2b1450;
+  --sl-color-accent: #a855f7;
+  --sl-color-accent-high: #e4ccff;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #f1e6fe;
+  --sl-color-accent: #9333ea;
+  --sl-color-accent-high: #5b1a98;
+}
+
+/* Docs layout. These rules sit outside Starlight's cascade layer, so they win over its own.
+   The sidebar is narrower, the table of contents keeps a fixed width from 80rem and folds into
+   the drop-down above the page below that. Everything in the content shares one column, centered
+   between the sidebar and the table of contents. */
+:root {
+  --sl-sidebar-width: 15rem;
+  --sl-content-width: 66rem;
+  --toc-width: 13.75rem;
+}
+
+@media (min-width: 72rem) {
+  :root {
+    --sl-content-pad-x: clamp(2rem, 4vw, 5rem);
+  }
+
+  .content-panel .sl-container {
+    margin-inline: auto;
+  }
+
+  .right-sidebar-container,
+  .right-sidebar {
+    width: var(--toc-width);
+  }
+
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(100% - var(--toc-width));
+  }
+
+  .right-sidebar-panel .sl-container {
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (min-width: 72rem) and (max-width: 79.99rem) {
+  html[data-has-toc] {
+    --sl-mobile-toc-height: 3rem;
+
+    scroll-padding-top: calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height));
+  }
+
+  .right-sidebar-container,
+  .right-sidebar {
+    width: 0;
+    border-inline-start: 0;
+  }
+
+  .right-sidebar-panel {
+    display: none;
+  }
+
+  .right-sidebar .lg\:sl-hidden {
+    display: block;
+  }
+
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: 100%;
+  }
+}
+
+/* Markdown tables get the same card as the shortcut tables and fill the column. Cells wrap long
+   words, so a table never needs to scroll, which a keyboard couldn't reach. */
+.sl-markdown-content table:not(:where(.not-content *)) {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 0.75rem;
+  border-collapse: separate;
+  display: table;
+  width: 100%;
+  overflow: hidden;
+  font-size: var(--sl-text-sm);
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.55rem 1rem;
+  border-bottom: 0;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+  padding-inline-start: 1rem;
+}
+
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding-inline-end: 1rem;
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+  padding-block: 0.6rem;
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-xs);
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.sl-markdown-content td:not(:where(.not-content *)) {
+  border-top: 1px solid var(--sl-color-hairline);
+  color: var(--sl-color-gray-2);
+}

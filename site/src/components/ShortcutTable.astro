@@ -1,0 +1,124 @@
+---
+import Keys from "./Keys.astro";
+import type { Column, Row } from "../keys.ts";
+
+interface Props {
+  rows: Row[];
+  columns: Column[];
+}
+
+const { rows, columns } = Astro.props;
+---
+
+<div class="shortcut-table not-content">
+  <table>
+    <thead>
+      <tr>{columns.map((column) => <th scope="col">{column.label ?? column.key}</th>)}</tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((row) => (
+          <tr>
+            {columns.map((column) => {
+              const cell = row[column.key] ?? "";
+              const label = column.label ?? column.key;
+              return (
+                <td data-label={label} class={column.kind}>
+                  {column.kind === "mac" || column.kind === "windows" ? (
+                    <Keys text={cell} side={column.kind} />
+                  ) : column.kind === "code" ? (
+                    <code>{cell.replaceAll("`", "")}</code>
+                  ) : (
+                    cell.replace(/\\(.)/g, "$1")
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .shortcut-table {
+    margin-block: 1.25rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--sl-text-sm);
+  }
+
+  th {
+    padding: 0.6rem 1rem;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: start;
+    text-transform: uppercase;
+  }
+
+  td {
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    color: var(--sl-color-gray-2);
+    vertical-align: middle;
+  }
+
+  td.mac {
+    color: var(--sl-color-white);
+  }
+
+  tbody tr:hover td {
+    background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+  }
+
+  code {
+    font-size: 0.9em;
+  }
+
+  /* On a phone each row becomes a small card, labeled by column. */
+  @media (max-width: 40rem) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      gap: 0.25rem;
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--sl-color-hairline);
+    }
+
+    tbody tr:first-child {
+      border-top: 0;
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: 6.5rem 1fr;
+      gap: 0.75rem;
+      padding: 0;
+      border: 0;
+    }
+
+    td::before {
+      content: attr(data-label);
+      color: var(--sl-color-gray-3);
+      font-size: var(--sl-text-xs);
+      line-height: 2.1;
+    }
+
+    tbody tr:hover td {
+      background: none;
+    }
+  }
+</style>

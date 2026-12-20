@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://uvw.github.io/rekey/sitemap-index.xml

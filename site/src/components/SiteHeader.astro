@@ -1,0 +1,119 @@
+---
+import BrandLockup from "./BrandLockup.astro";
+import GitHubIcon from "./GitHubIcon.astro";
+import { navLinks } from "../nav.ts";
+import { BASE, REPO } from "../pages.ts";
+
+interface Props {
+  /** "home" draws the full-width bar; "docs" sits in Starlight's bar. */
+  variant: "home" | "docs";
+  /** The current page's path, to mark its link. */
+  current?: string;
+}
+
+const { variant, current } = Astro.props;
+const Wrapper = variant === "home" ? "header" : "div";
+---
+
+<Wrapper class:list={["site-header", variant]}>
+  <div class:list={["header-row", { wrap: variant === "home" }]}>
+    <a class="brand" href={BASE} aria-label="Rekey home">
+      <BrandLockup />
+    </a>
+    <slot name="search" />
+    <nav aria-label="Sections">
+      <ul class="nav-list">
+        {
+          navLinks.map((link) => (
+            <li class="nav-section">
+              <a href={link.href} aria-current={link.href === current ? "page" : undefined}>
+                {link.label}
+              </a>
+            </li>
+          ))
+        }
+        <li class="nav-github-item">
+          <a class="nav-github" href={REPO}>
+            <GitHubIcon />
+            GitHub
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <slot name="end" />
+  </div>
+</Wrapper>
+
+<style>
+  .site-header.home {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .site-header.docs,
+  .docs .header-row {
+    height: 100%;
+  }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    flex-shrink: 0;
+    text-decoration: none;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nav-list a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--dim);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .nav-list a:hover,
+  .nav-list a[aria-current="page"] {
+    color: var(--text);
+  }
+
+  .nav-github :global(svg) {
+    display: block;
+  }
+
+  /* On a phone the home bar keeps only the GitHub link; the page body links every section. */
+  @media (max-width: 47.99rem) {
+    .home .nav-section {
+      display: none;
+    }
+  }
+
+  /* Starlight's sidebar lists the docs pages, so the bar drops its links first. */
+  @media (max-width: 71.99rem) {
+    .docs .nav-section {
+      display: none;
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .docs .nav-github-item {
+      display: none;
+    }
+  }
+</style>
