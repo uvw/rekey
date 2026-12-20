@@ -34,6 +34,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 const WM_WAKE: u32 = WM_APP + 1;
 /// Thread message: run the command whose code is in `wParam`.
 const WM_COMMAND_RUN: u32 = WM_APP + 2;
+/// Thread message: send the outputs the mouse hook held back.
+const WM_FLUSH: u32 = WM_APP + 3;
 /// Sent to the daemon window when a game gains or loses focus; `wParam` is 1 for a game.
 pub const WM_GAME_CHANGED: u32 = WM_APP + 20;
 
@@ -139,8 +141,62 @@ impl State {
     }
 }
 
+/// What the hook callback does with an event once outputs are queued.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Pass,
+    Block,
+    /// Block, and post `WM_FLUSH` because the queue was empty until now.
+    BlockAndWake,
+}
+
+/// Outputs held back until the hook callback returns. A `SendInput` of mouse events inside
+/// the mouse hook stalls on rekey's own busy hook until Windows times it out, so the mouse
+/// hook queues instead. While anything waits here, later key and button events queue behind
+/// it, so nothing reaches Windows out of order.
+#[derive(Debug, Default)]
+pub struct Pending(Vec<Output>);
+
+impl Pending {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn queue(&mut self, outputs: impl IntoIterator<Item = Output>) -> Verdict {
+        let wake = self.0.is_empty();
+        self.0.extend(outputs);
+        if wake && !self.0.is_empty() {
+            Verdict::BlockAndWake
+        } else {
+            Verdict::Block
+        }
+    }
+
+    /// A mouse button event and the engine's decision on it.
+    pub fn mouse(&mut self, decision: Decision, button: MouseButton, down: bool) -> Verdict {
+        match decision {
+            Decision::Swallow(outputs) => self.queue(outputs),
+            Decision::Pass if self.0.is_empty() => Verdict::Pass,
+            Decision::Pass => self.queue([Output::Mouse { button, down }]),
+        }
+    }
+
+    /// A key event that arrived while outputs wait, and the engine's decision on it.
+    pub fn key_behind(&mut self, decision: Decision, vk: u16, down: bool) -> Verdict {
+        match decision {
+            Decision::Swallow(outputs) => self.queue(outputs),
+            Decision::Pass => self.queue([Output::Key { vk, down }]),
+        }
+    }
+
+    pub fn take(&mut self) -> Vec<Output> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    static PENDING: RefCell<Pending> = const { RefCell::new(Pending(Vec::new())) };
     static BATCH: RefCell<Vec<INPUT>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -214,6 +270,8 @@ fn run(setup: Setup, inbox: &Receiver<Request>, ready: &Sender<Result<u32, Strin
             if !handle_requests(inbox) {
                 break;
             }
+        } else if msg.hwnd.is_null() && msg.message == WM_FLUSH {
+            send_in_order(Vec::new());
         } else if msg.hwnd.is_null() && msg.message == WM_COMMAND_RUN {
             if let Some(command) = command_from(msg.wParam) {
                 run_command(command);
@@ -225,7 +283,7 @@ fn run(setup: Setup, inbox: &Receiver<Request>, ready: &Sender<Result<u32, Strin
     }
 
     let outputs = with_state(|state| state.engine.reset()).unwrap_or_default();
-    send_outputs(outputs);
+    send_in_order(outputs);
     set_mouse_hook(false);
     // SAFETY: the hooks were installed above on this thread.
     unsafe {
@@ -258,11 +316,11 @@ fn handle_requests(inbox: &Receiver<Request>) -> bool {
                     state.paused = paused;
                     state.release_on_leaving_active(before)
                 });
-                send_outputs(outputs.unwrap_or_default());
+                send_in_order(outputs.unwrap_or_default());
             }
             Request::Reset => {
                 let outputs = with_state(|state| state.engine.reset()).unwrap_or_default();
-                send_outputs(outputs);
+                send_in_order(outputs);
             }
             Request::Quit => return false,
         }
@@ -299,7 +357,7 @@ fn focus_on(window: HWND) {
     let Some((changed, outputs)) = changed else {
         return;
     };
-    send_outputs(outputs);
+    send_in_order(outputs);
     if let Some((daemon, game)) = changed {
         // SAFETY: posting to a window that has gone away fails harmlessly.
         unsafe { PostMessageW(daemon as HWND, WM_GAME_CHANGED, usize::from(game), 0) };
@@ -481,11 +539,21 @@ fn send_outputs(outputs: Vec<Output>) {
     });
 }
 
-fn decide(f: impl FnOnce(&mut State) -> Decision) -> Option<Vec<Output>> {
-    match with_state(f)? {
-        Decision::Pass => None,
-        Decision::Swallow(outputs) => Some(outputs),
+/// Sends whatever the mouse hook held back, then `outputs`. For use outside hook callbacks.
+fn send_in_order(outputs: Vec<Output>) {
+    let mut all = PENDING.with(|pending| pending.borrow_mut().take());
+    all.extend(outputs);
+    send_outputs(all);
+}
+
+/// Applies a verdict in a hook callback: blocks the event, and wakes the hook thread to send
+/// the queue after the callback returns.
+fn blocked(verdict: Verdict) -> bool {
+    if verdict == Verdict::BlockAndWake {
+        // SAFETY: posting a thread message to the current thread.
+        unsafe { PostThreadMessageW(GetCurrentThreadId(), WM_FLUSH, 0, 0) };
     }
+    verdict != Verdict::Pass
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -502,16 +570,35 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                     WM_KEYDOWN | WM_SYSKEYDOWN
                 ),
             };
-            let outputs = decide(|state| {
+            let decision = with_state(|state| {
                 let decision = state.engine.on_key(event, &state.context());
                 if state.trace {
                     log!("key {event:?} -> {decision:?}");
                 }
                 decision
+            })
+            .unwrap_or(Decision::Pass);
+            let queued = PENDING.with(|pending| {
+                let mut pending = pending.borrow_mut();
+                if pending.is_empty() {
+                    Err(decision)
+                } else {
+                    Ok(pending.key_behind(decision, event.vk, event.down))
+                }
             });
-            if let Some(outputs) = outputs {
-                send_outputs(outputs);
-                return 1;
+            match queued {
+                Ok(verdict) => {
+                    if blocked(verdict) {
+                        return 1;
+                    }
+                }
+                // Keys go out from inside the callback. Queuing them would turn any physical
+                // key that arrives before the flush into an injected copy.
+                Err(Decision::Swallow(outputs)) => {
+                    send_outputs(outputs);
+                    return 1;
+                }
+                Err(Decision::Pass) => {}
             }
         }
     }
@@ -536,8 +623,11 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                 u32::try_from(wparam).unwrap_or(0),
                 WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN
             );
-            if let Some(outputs) = decide(|state| state.engine.on_mouse_button(button, down)) {
-                send_outputs(outputs);
+            let decision = with_state(|state| state.engine.on_mouse_button(button, down))
+                .unwrap_or(Decision::Pass);
+            let verdict =
+                PENDING.with(|pending| pending.borrow_mut().mouse(decision, button, down));
+            if blocked(verdict) {
                 return 1;
             }
         }
@@ -549,6 +639,75 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn key(vk: u16, down: bool) -> Output {
+        Output::Key { vk, down }
+    }
+
+    fn click(down: bool) -> Output {
+        Output::Mouse {
+            button: MouseButton::Left,
+            down,
+        }
+    }
+
+    #[test]
+    fn a_swallowed_click_queues_and_wakes_once() {
+        let mut pending = Pending::default();
+        let ctrl_click = Decision::Swallow(vec![key(0xA2, true), click(true)]);
+        assert_eq!(
+            pending.mouse(ctrl_click, MouseButton::Left, true),
+            Verdict::BlockAndWake
+        );
+        assert_eq!(
+            pending.mouse(Decision::Pass, MouseButton::Left, false),
+            Verdict::Block
+        );
+        assert_eq!(pending.take(), [key(0xA2, true), click(true), click(false)]);
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn buttons_pass_when_nothing_waits() {
+        let mut pending = Pending::default();
+        assert_eq!(
+            pending.mouse(Decision::Pass, MouseButton::Right, true),
+            Verdict::Pass
+        );
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn keys_queue_behind_a_held_back_click() {
+        let mut pending = Pending::default();
+        pending.mouse(
+            Decision::Swallow(vec![click(true)]),
+            MouseButton::Left,
+            true,
+        );
+        assert_eq!(
+            pending.key_behind(Decision::Pass, 0x41, true),
+            Verdict::Block
+        );
+        assert_eq!(
+            pending.key_behind(Decision::Swallow(vec![key(0xA2, false)]), 0x5B, false),
+            Verdict::Block
+        );
+        assert_eq!(
+            pending.take(),
+            [click(true), key(0x41, true), key(0xA2, false)]
+        );
+    }
+
+    #[test]
+    fn an_empty_swallow_neither_blocks_twice_nor_wakes() {
+        let mut pending = Pending::default();
+        assert_eq!(
+            pending.mouse(Decision::Swallow(Vec::new()), MouseButton::Left, true),
+            Verdict::Block
+        );
+        assert!(pending.is_empty());
+    }
 
     #[test]
     fn command_codes_round_trip() {
