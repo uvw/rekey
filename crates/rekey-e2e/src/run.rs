@@ -5,6 +5,7 @@ use crate::check::{self, CONFIG_RELOADED, HOOK_INSTALLED, StepTiming};
 use crate::instance::{Instance, write_config};
 use crate::lang::LangHotkey;
 use crate::notation::{Event, Input, Step};
+use crate::png;
 use crate::replay;
 use crate::win::{self, Harness};
 use std::path::{Path, PathBuf};
@@ -152,31 +153,38 @@ fn refocus(session: &Session) -> Result<(), Stop> {
 }
 
 /// Plays the cases against a scratch rekey and returns each one's outcome, in order.
-pub fn run(
-    exe: &Path,
-    dir: &Path,
-    cases: &[Resolved],
-    lang: LangHotkey,
-    trace: bool,
-) -> (Vec<Outcome>, Option<Stop>) {
+/// What a live run does.
+#[derive(Debug)]
+pub struct Plan<'a> {
+    pub exe: &'a Path,
+    pub dir: &'a Path,
+    pub cases: &'a [Resolved],
+    pub lang: LangHotkey,
+    pub trace: bool,
+    /// Where to save a screenshot of the settings window, when the run opens it.
+    pub settings_shot: Option<PathBuf>,
+}
+
+/// The name the settings window step reports under.
+pub const SETTINGS_STEP: &str = "settings-window";
+
+pub fn run(plan: &Plan) -> (Vec<Outcome>, Option<Stop>) {
     let mut outcomes = Vec::new();
-    let stop = play(exe, dir, cases, lang, trace, &mut outcomes).err();
+    let stop = play(plan, &mut outcomes).err();
     (outcomes, stop)
 }
 
-fn play(
-    exe: &Path,
-    dir: &Path,
-    cases: &[Resolved],
-    lang: LangHotkey,
-    trace: bool,
-    outcomes: &mut Vec<Outcome>,
-) -> Result<(), Stop> {
+fn play(plan: &Plan, outcomes: &mut Vec<Outcome>) -> Result<(), Stop> {
+    let Plan {
+        exe,
+        dir,
+        cases,
+        lang,
+        trace,
+        ..
+    } = *plan;
     let failed = Stop::Failed;
-    let Some(first) = cases.first() else {
-        return Ok(());
-    };
-    let mut phase = first.phase;
+    let mut phase = cases.first().map_or(Phase::Defaults, |case| case.phase);
     write_config(dir, &phase.config()).map_err(failed)?;
     win::handle_console_stop();
     let stuck = win::held_in_windows();
@@ -233,7 +241,72 @@ fn play(
             }
         }
     }
+    if let Some(shot) = &plan.settings_shot {
+        outcomes.push(check_settings(&mut session, exe, dir, shot));
+    }
     Ok(())
+}
+
+/// Opens the settings window as the scratch instance, screenshots it, and closes it.
+fn check_settings(session: &mut Session, exe: &Path, dir: &Path, shot: &Path) -> Outcome {
+    let mut problems = Vec::new();
+    match session.instance().open_settings(exe, dir) {
+        Err(error) => problems.push(error),
+        Ok(mut child) => {
+            let class = rekey_core::ipc::settings_class(crate::instance::INSTANCE);
+            let start = Instant::now();
+            let window = loop {
+                if let Some(window) = win::find_visible(&class) {
+                    break Some(window);
+                }
+                if let Ok(Some(status)) = child.try_wait() {
+                    problems.push(format!("rekey.exe settings exited ({status})"));
+                    break None;
+                }
+                if start.elapsed() > Duration::from_secs(15) {
+                    problems.push("the settings window didn't appear within 15 s".to_owned());
+                    break None;
+                }
+                thread::sleep(Duration::from_millis(100));
+            };
+            if let Some(window) = window {
+                // WebView2 paints the page a moment after the window appears.
+                thread::sleep(Duration::from_secs(2));
+                win::bring_to_front(window);
+                match win::capture(window) {
+                    Ok((width, height, rgb)) => {
+                        if png::is_flat(&rgb) {
+                            problems
+                                .push("the window is one flat color: the page didn't draw".into());
+                        }
+                        if let Err(error) = std::fs::write(shot, png::encode(width, height, &rgb)) {
+                            problems.push(format!("couldn't save {}: {error}", shot.display()));
+                        }
+                    }
+                    Err(error) => problems.push(error),
+                }
+                win::post_close(window);
+            }
+            let closing = Instant::now();
+            while matches!(child.try_wait(), Ok(None)) {
+                if closing.elapsed() > Duration::from_secs(5) {
+                    problems.push("the settings window didn't close within 5 s".to_owned());
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break;
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+    Outcome {
+        name: SETTINGS_STEP,
+        expected: Vec::new(),
+        actual: Vec::new(),
+        problems,
+        raw: Vec::new(),
+        slowest: None,
+    }
 }
 
 fn switch_phase(session: &mut Session, dir: &Path, from: Phase, to: Phase) -> Result<(), Stop> {

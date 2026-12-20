@@ -22,6 +22,10 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
+use windows_sys::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleDC, CreateDIBSection,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, ReleaseDC, SRCCOPY, SelectObject,
+};
 use windows_sys::Win32::Security::{
     GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
 };
@@ -48,12 +52,13 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
-    GetWindowRect, GetWindowThreadProcessId, KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW,
-    PostThreadMessageW, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SW_SHOWNORMAL,
-    SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowsHookExW, ShowWindow,
-    TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN,
-    WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
+    GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, KBDLLHOOKSTRUCT, LLKHF_UP, MSG,
+    PostMessageW, PostThreadMessageW, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
+    SW_SHOWNORMAL, SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowsHookExW,
+    ShowWindow, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT,
+    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION,
+    WS_EX_TOPMOST, WS_VISIBLE,
 };
 
 /// Tags the key taps that win the foreground. The harness's hook lets them through unrecorded.
@@ -676,6 +681,76 @@ impl Drop for Job {
     fn drop(&mut self) {
         // SAFETY: the handle is open and closed once. Closing it kills what's left in the job.
         unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// The visible top-level window of `class`, if there is one.
+pub fn find_visible(class: &str) -> Option<usize> {
+    let class = wide(class);
+    // SAFETY: the class name is null-terminated and outlives the call.
+    let hwnd = unsafe { FindWindowW(class.as_ptr(), null()) };
+    // SAFETY: IsWindowVisible takes any handle.
+    (!hwnd.is_null() && unsafe { IsWindowVisible(hwnd) } != 0).then_some(hwnd as usize)
+}
+
+pub fn post_close(window: usize) {
+    // SAFETY: posting to any window has no memory effects.
+    unsafe { PostMessageW(window as HWND, WM_CLOSE, 0, 0) };
+}
+
+/// Copies a window's area of the screen, as width, height, and RGB rows from the top.
+pub fn capture(window: usize) -> Result<(u32, u32, Vec<u8>), String> {
+    let mut rect = RECT::default();
+    // SAFETY: fills a RECT owned here.
+    if unsafe { GetWindowRect(window as HWND, &raw mut rect) } == 0 {
+        return Err("the window has no size".to_owned());
+    }
+    let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+    let (Ok(w), Ok(h)) = (u32::try_from(width), u32::try_from(height)) else {
+        return Err("the window has no size".to_owned());
+    };
+    let mut info = BITMAPINFO::default();
+    info.bmiHeader.biSize = u32::try_from(size_of::<BITMAPINFOHEADER>()).unwrap_or_default();
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    let mut bits: *mut core::ffi::c_void = null_mut();
+    // SAFETY: every GDI object made here is released below, and the pixel buffer is read only
+    // while its bitmap exists, within the size the header gives it.
+    unsafe {
+        let screen = GetDC(null_mut());
+        let memory = CreateCompatibleDC(screen);
+        let bitmap = CreateDIBSection(
+            memory,
+            &raw const info,
+            DIB_RGB_COLORS,
+            &raw mut bits,
+            null_mut(),
+            0,
+        );
+        let mut result = Err("couldn't copy the screen".to_owned());
+        if !bitmap.is_null() && !bits.is_null() {
+            let old = SelectObject(memory, bitmap);
+            if BitBlt(
+                memory, 0, 0, width, height, screen, rect.left, rect.top, SRCCOPY,
+            ) != 0
+            {
+                let bgra =
+                    std::slice::from_raw_parts(bits.cast::<u8>(), w as usize * h as usize * 4);
+                let rgb = bgra
+                    .chunks(4)
+                    .flat_map(|px| [px[2], px[1], px[0]])
+                    .collect();
+                result = Ok((w, h, rgb));
+            }
+            SelectObject(memory, old);
+            DeleteObject(bitmap);
+        }
+        DeleteDC(memory);
+        ReleaseDC(null_mut(), screen);
+        result
     }
 }
 

@@ -98,6 +98,21 @@ impl Instance {
         }
     }
 
+    /// Starts `rekey.exe settings` as the same instance, in the same job.
+    pub fn open_settings(&self, exe: &Path, dir: &Path) -> Result<Child, String> {
+        let child = Command::new(exe)
+            .arg("settings")
+            .env(ipc::INSTANCE_VAR, INSTANCE)
+            .env(ipc::DATA_DIR_VAR, dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| format!("couldn't start {} settings: {error}", exe.display()))?;
+        self.job.assign(&child)?;
+        Ok(child)
+    }
+
     /// Pauses or resumes rekey the way its tray menu does, and waits for the log to say so.
     pub fn set_paused(&mut self, paused: bool) -> Result<(), String> {
         let offset = self.log_len();

@@ -7,6 +7,7 @@ mod check;
 mod instance;
 mod lang;
 mod notation;
+mod png;
 mod replay;
 mod run;
 mod win;
@@ -23,11 +24,12 @@ pub const PROGRAM: &str = "rekey-e2e.exe";
 
 const USAGE: &str = "\
 usage: rekey-e2e [--list] [--case <name>] [--skip <name>]... [--inject <steps>]
-                 [--no-build] [--trace]
+                 [--shot <file>] [--no-build] [--trace]
 
   --list          list the cases and exit
   --case NAME     run one case
   --skip NAME     leave a case out; repeat for more
+  --shot FILE     where to save the settings window's screenshot, a PNG
   --inject STEPS  play steps such as \"+LWin +C -C -LWin\" and show what comes out
   --no-build      use the rekey.exe already built beside this program
   --trace         print every event the hooks saw, and start rekey with REKEY_TRACE=1,
@@ -39,6 +41,7 @@ struct Options {
     case: Option<String>,
     inject: Option<String>,
     skip: Vec<String>,
+    shot: Option<PathBuf>,
     build: bool,
     trace: bool,
 }
@@ -53,6 +56,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String>
         match arg.as_str() {
             "--list" => options.list = true,
             "--case" => options.case = Some(args.next().ok_or("--case needs a case name")?),
+            "--shot" => options.shot = Some(args.next().ok_or("--shot needs a file path")?.into()),
             "--skip" => options
                 .skip
                 .push(args.next().ok_or("--skip needs a case name")?),
@@ -87,6 +91,13 @@ fn build_rekey() -> Result<(), String> {
     } else {
         Err(format!("cargo build -p rekey failed ({status})"))
     }
+}
+
+/// Whether the run opens the settings window: on a full run, or when asked for by name.
+fn opens_settings(options: &Options) -> bool {
+    let named = options.case.as_deref() == Some(run::SETTINGS_STEP);
+    let skipped = options.skip.iter().any(|name| name == run::SETTINGS_STEP);
+    options.inject.is_none() && (named || (options.case.is_none() && !skipped))
 }
 
 fn select(lang: LangHotkey, name: Option<&str>, skip: &[String]) -> Result<Vec<Resolved>, String> {
@@ -226,8 +237,15 @@ fn live(options: &Options) -> Result<bool, String> {
             expect: Vec::new(),
             commands: Vec::new(),
         }],
+        None if options.case.as_deref() == Some(run::SETTINGS_STEP) => Vec::new(),
         None => select(lang, options.case.as_deref(), &options.skip)?,
     };
+    let settings_shot = opens_settings(options).then(|| {
+        options
+            .shot
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("rekey-e2e-settings.png"))
+    });
     guard(&cases, options.inject.is_some(), lang)?;
     if options.build {
         build_rekey()?;
@@ -243,12 +261,21 @@ fn live(options: &Options) -> Result<bool, String> {
     }
     let dir = run::scratch_dir();
     std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    println!(
-        "rekey-e2e: {} cases, language hot key {lang:?}. Hands off the keyboard.",
-        cases.len()
-    );
-    let (outcomes, stop) = run::run(&exe, &dir, &cases, lang, options.trace);
-    let passed = report(&outcomes, stop.as_ref(), cases.len(), options.trace);
+    let total = cases.len() + usize::from(settings_shot.is_some());
+    println!("rekey-e2e: {total} checks, language hot key {lang:?}. Hands off the keyboard.");
+    let plan = run::Plan {
+        exe: &exe,
+        dir: &dir,
+        cases: &cases,
+        lang,
+        trace: options.trace,
+        settings_shot: settings_shot.clone(),
+    };
+    let (outcomes, stop) = run::run(&plan);
+    let passed = report(&outcomes, stop.as_ref(), total, options.trace);
+    if let Some(shot) = settings_shot.filter(|shot| shot.exists()) {
+        println!("settings window screenshot: {}", shot.display());
+    }
     if passed {
         let _ = std::fs::remove_dir_all(&dir);
     } else {
@@ -300,6 +327,19 @@ mod tests {
             error.contains("Xbox") && error.contains("--skip"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn settings_window_step() {
+        assert!(opens_settings(&args(&[]).unwrap()));
+        assert!(opens_settings(
+            &args(&["--case", "settings-window"]).unwrap()
+        ));
+        assert!(!opens_settings(&args(&["--case", "cmd-c"]).unwrap()));
+        assert!(!opens_settings(
+            &args(&["--skip", "settings-window"]).unwrap()
+        ));
+        assert!(!opens_settings(&args(&["--inject", "+C -C"]).unwrap()));
     }
 
     #[test]
