@@ -71,9 +71,9 @@ Prettier.
 6. **Never remap right Alt.** The Birman layouts use it as AltGr.
 7. **`rekey.exe` needs `WebView2Loader.dll` beside it.** The build copies the
    DLL into `target/<profile>/`. Move both together.
-8. **`cargo run -p rekey-e2e` takes over the keyboard for a few seconds.** It
-   needs an unlocked, interactive desktop, so CI can't run it. Don't type while
-   it runs.
+8. **`cargo run -p rekey-e2e` takes over the keyboard for about half a minute.**
+   It starts and stops its own `e2e` instance and needs an unlocked, interactive
+   desktop, so CI can't run it. Esc stops it; Ctrl+C can't.
 9. **Prettier wraps Markdown at 80 columns.** Run
    `npx --prefix tools prettier --write <file>` instead of wrapping by hand.
 

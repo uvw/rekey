@@ -75,13 +75,16 @@ wraps Markdown at 80 columns, so don't wrap by hand.
 
 ### The live check
 
-`cargo run -p rekey-e2e` checks a running rekey end to end. Start a named
-instance first, as in [Building and running](#building-and-running). The check
-injects key events into its own test window and compares what arrives.
+`cargo run -p rekey-e2e` checks rekey end to end. It builds `rekey.exe`, starts
+its own instance named `e2e` with a scratch data folder, presses each case's
+keys through it, and compares what comes out with the design. Its own keyboard
+hook swallows everything, so no program sees the keys. `--list` shows the cases
+and `--case <name>` runs one.
 
-It needs an unlocked, interactive desktop and takes over the keyboard for a few
-seconds, so CI doesn't run it. Run it after any change to the engine, the hook,
-or key injection, and stop the instance afterwards.
+It needs an unlocked, interactive desktop and takes over the keyboard for about
+half a minute, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
+hook swallows it. Run it after any change to the engine, the hook, or key
+injection.
 
 ## Tests
 
