@@ -1,2 +1,4 @@
-// rekey.exe's resources. The settings window loads icon 1 for its title bar.
+// rekey.exe's resources. The settings window loads icon 1 for its title bar. The manifest
+// turns on per-monitor DPI and the current common controls, so message boxes look current.
 1 ICON "rekey.ico"
+1 24 "rekey.manifest"

@@ -8,7 +8,8 @@ use windows_sys::Win32::Foundation::{ERROR_SUCCESS, GetLastError, HWND, SYSTEMTI
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, MB_ICONERROR, MB_OK, MessageBoxW, RegisterWindowMessageW,
+    GetClassNameW, MB_ICONERROR, MB_OK, MSG, MessageBoxW, PM_REMOVE, PeekMessageW,
+    RegisterWindowMessageW, WM_QUIT,
 };
 
 /// A null-terminated UTF-16 copy of `text`.
@@ -45,6 +46,19 @@ pub fn class_name(hwnd: HWND) -> String {
 pub fn show_error(text: &str) {
     let text = wide(text);
     let title = wide("rekey");
+    // A window that closed on the way to this error leaves WM_QUIT queued, and a message box
+    // returns at once when it finds one.
+    // SAFETY: MSG is plain data, and PeekMessageW only fills it.
+    unsafe {
+        let mut msg: MSG = std::mem::zeroed();
+        PeekMessageW(
+            &raw mut msg,
+            std::ptr::null_mut(),
+            WM_QUIT,
+            WM_QUIT,
+            PM_REMOVE,
+        );
+    }
     // SAFETY: both strings are null-terminated and outlive the call.
     unsafe {
         MessageBoxW(
