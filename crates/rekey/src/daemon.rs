@@ -9,7 +9,7 @@ use crate::log::{self, log};
 use crate::tray::{Tray, WM_TRAY};
 use crate::watchdog::{self, Watchdog};
 use crate::worker::{FOCUS_ELEVATED, WM_GAME_CHANGED, Worker};
-use crate::{crash, focus, win};
+use crate::{crash, focus, unelevated, win};
 use rekey_core::Config;
 use rekey_core::ipc::{self, DaemonState};
 use rekey_settings::autostart;
@@ -75,6 +75,7 @@ fn messages() -> &'static Messages {
     })
 }
 
+#[allow(clippy::struct_excessive_bools)]
 struct Daemon {
     hwnd: HWND,
     hook: Option<HookThread>,
@@ -89,7 +90,25 @@ struct Daemon {
     /// The modified time of the config last loaded, or last reported as broken.
     config_time: Option<SystemTime>,
     lang: Toggle,
-    settings: Option<Child>,
+    admin: bool,
+    settings: Option<Settings>,
+}
+
+/// The settings window's process, started directly or, from an elevated rekey, at normal
+/// integrity.
+#[derive(Debug)]
+enum Settings {
+    Child(Child),
+    Unelevated(unelevated::Owned),
+}
+
+impl Settings {
+    fn running(&mut self) -> bool {
+        match self {
+            Self::Child(child) => matches!(child.try_wait(), Ok(None)),
+            Self::Unelevated(process) => process.running(),
+        }
+    }
 }
 
 thread_local! {
@@ -211,8 +230,8 @@ impl Daemon {
 
     /// Starts `rekey.exe settings`, or brings the running settings window to the front.
     fn open_settings(&mut self) {
-        if let Some(child) = &mut self.settings
-            && matches!(child.try_wait(), Ok(None))
+        if let Some(settings) = &mut self.settings
+            && settings.running()
         {
             focus_window(&ipc::settings_class(&ipc::instance()));
             return;
@@ -221,11 +240,20 @@ impl Daemon {
             Ok(exe) => exe,
             Err(error) => return log::error("finding rekey.exe", &error),
         };
+        if self.admin {
+            match unelevated::spawn(&exe, "settings") {
+                Ok(process) => {
+                    self.settings = Some(Settings::Unelevated(process));
+                    return;
+                }
+                Err(error) => log::error("starting the settings window unelevated", &error),
+            }
+        }
         match std::process::Command::new(exe).arg("settings").spawn() {
             Ok(child) => {
                 // SAFETY: AllowSetForegroundWindow only takes a process id.
                 unsafe { AllowSetForegroundWindow(child.id()) };
-                self.settings = Some(child);
+                self.settings = Some(Settings::Child(child));
             }
             Err(error) => log::error("starting the settings window", &error),
         }
@@ -609,9 +637,17 @@ fn fail(error: &str) -> i32 {
     1
 }
 
-/// Lets Explorer reach an elevated rekey's tray icon, which UIPI blocks by default.
-fn allow_tray_messages(hwnd: HWND) {
-    for message in [messages().taskbar_created, WM_TRAY] {
+/// Lets Explorer's tray messages and the settings window's requests reach an elevated
+/// rekey, which UIPI blocks from normal-integrity programs by default.
+fn allow_messages(hwnd: HWND) {
+    let messages = messages();
+    for message in [
+        messages.taskbar_created,
+        WM_TRAY,
+        messages.state,
+        messages.pause,
+        messages.open_settings,
+    ] {
         // SAFETY: changes the message filter of rekey's own window.
         unsafe { ChangeWindowMessageFilterEx(hwnd, message, MSGFLT_ALLOW, std::ptr::null_mut()) };
     }
@@ -682,10 +718,11 @@ pub fn run() -> i32 {
         config,
         config_time,
         lang,
+        admin,
         settings: None,
     };
     if admin {
-        allow_tray_messages(hwnd);
+        allow_messages(hwnd);
     }
     daemon.tray.add(daemon.state());
     DAEMON.with(|slot| *slot.borrow_mut() = Some(daemon));

@@ -11,6 +11,7 @@ mod hook;
 mod lang;
 mod log;
 mod tray;
+mod unelevated;
 mod watchdog;
 mod win;
 mod worker;
