@@ -145,11 +145,9 @@ mod tests {
         let config = load(&path).unwrap();
         assert!(!config.groups.typography);
         assert!(!path.with_extension("toml.tmp").exists());
-        assert!(
-            fs::read_to_string(&path)
-                .unwrap()
-                .starts_with("# rekey config.")
-        );
+        let header = Config::default().to_toml();
+        let header = header.lines().next().unwrap();
+        assert!(fs::read_to_string(&path).unwrap().starts_with(header));
     }
 
     #[test]
