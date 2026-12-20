@@ -71,11 +71,17 @@ pub struct ConfigError(#[from] toml::de::Error);
 impl Config {
     /// Parses a config file. Missing keys take their defaults and unknown keys are ignored,
     /// so a file from an older or newer rekey still loads.
+    ///
+    /// # Errors
+    /// Returns [`ConfigError`] when the text isn't valid TOML or a value has the wrong type.
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
         Ok(toml::from_str(text)?)
     }
 
     /// Writes the config as the file's full text.
+    ///
+    /// # Panics
+    /// Never in practice: every field is a plain TOML value.
     pub fn to_toml(&self) -> String {
         let body = toml::to_string(self).expect("the config always serializes");
         format!("{HEADER}{body}")
@@ -142,7 +148,10 @@ mod tests {
     #[test]
     fn game_libraries_count_as_games() {
         let games = Games::default();
-        assert!(is_game_path(r"E:\Steam\steamapps\common\Game\game.exe", &games));
+        assert!(is_game_path(
+            r"E:\Steam\steamapps\common\Game\game.exe",
+            &games
+        ));
         assert!(is_game_path(r"C:\Program Files\Epic Games\X\x.exe", &games));
         assert!(is_game_path("D:/XboxGames/Halo/Content/halo.exe", &games));
         assert!(!is_game_path(r"C:\Windows\explorer.exe", &games));
@@ -150,7 +159,10 @@ mod tests {
             pause_in_game_libraries: false,
             ..Games::default()
         };
-        assert!(!is_game_path(r"E:\Steam\steamapps\common\Game\game.exe", &off));
+        assert!(!is_game_path(
+            r"E:\Steam\steamapps\common\Game\game.exe",
+            &off
+        ));
     }
 
     #[test]

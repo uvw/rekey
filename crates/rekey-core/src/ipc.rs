@@ -81,7 +81,7 @@ pub fn config_file() -> PathBuf {
     config_dir().join("config.toml")
 }
 
-/// `%LOCALAPPDATA%\rekey`, or `REKEY_DATA_DIR`. Holds the log and the WebView2 profile.
+/// `%LOCALAPPDATA%\rekey`, or `REKEY_DATA_DIR`. Holds the log and the `WebView2` profile.
 pub fn local_dir() -> PathBuf {
     base("LOCALAPPDATA")
 }
@@ -111,7 +111,11 @@ mod tests {
 
     #[test]
     fn state_replies_round_trip() {
-        for state in [DaemonState::Running, DaemonState::Paused, DaemonState::PausedForGame] {
+        for state in [
+            DaemonState::Running,
+            DaemonState::Paused,
+            DaemonState::PausedForGame,
+        ] {
             assert_eq!(DaemonState::from_reply(state as isize), Some(state));
         }
         assert_eq!(DaemonState::from_reply(0), None);
