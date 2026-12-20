@@ -1,0 +1,4 @@
+# Link the C runtime into every executable, so rekey.exe runs without the Visual C++
+# Redistributable.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
