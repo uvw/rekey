@@ -617,16 +617,41 @@ fn cmd_option_i_opens_dev_tools() {
 }
 
 #[test]
-fn option_releases_what_cmd_left_behind() {
+fn cmd_up_under_option_keeps_the_users_alt() {
     let mut sim = Sim::new();
     sim.press(keys::LMENU);
     sim.press(keys::LWIN);
     assert_eq!(sim.press(K), swallow([kd(keys::LCONTROL), kd(K)]));
     sim.release(K);
-    assert_eq!(sim.release(keys::LWIN), swallow([HOOK_OFF]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LCONTROL), HOOK_OFF])
+    );
+    assert_eq!(sim.windows(), vec![keys::LMENU]);
+    assert_eq!(sim.release(keys::LMENU), Decision::Pass);
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_up_under_option_restores_the_alt_a_chord_took() {
+    let mut sim = Sim::new();
+    sim.press(keys::LMENU);
+    sim.press(keys::LWIN);
+    sim.press(I);
+    sim.release(I);
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([
+            ku(keys::LSHIFT),
+            ku(keys::LCONTROL),
+            kd(keys::LMENU),
+            HOOK_OFF
+        ])
+    );
     assert_eq!(
         sim.release(keys::LMENU),
-        swallow([ku(keys::LCONTROL), ku(keys::LMENU)])
+        with_dummy([ku(keys::LMENU)]),
+        "Option alone after Cmd skips the menu bar"
     );
     sim.assert_idle();
 }
@@ -1141,6 +1166,22 @@ fn ctrl_cmd_f11_and_g_do_nothing() {
     sim.release(keys::LSHIFT);
     sim.release(keys::LWIN);
     sim.release(keys::LCONTROL);
+    sim.assert_idle();
+}
+
+#[test]
+fn cmd_tab_commits_when_cmd_comes_up_under_option() {
+    let mut sim = Sim::new();
+    sim.press(keys::LWIN);
+    sim.press(keys::TAB);
+    sim.release(keys::TAB);
+    assert_eq!(sim.press(keys::LMENU), swallow([]));
+    assert_eq!(
+        sim.release(keys::LWIN),
+        swallow([ku(keys::LMENU), HOOK_OFF])
+    );
+    assert_eq!(sim.windows(), Vec::<u16>::new());
+    assert_eq!(sim.release(keys::LMENU), swallow([]));
     sim.assert_idle();
 }
 

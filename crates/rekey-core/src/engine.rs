@@ -91,6 +91,8 @@ pub struct Engine {
     mouse_hook: bool,
     /// A bare F11 waiting for Cmd to come up.
     pending_f11: bool,
+    /// Windows saw the physical left Option go down, rather than holding an Alt of rekey's.
+    option_passed: bool,
 }
 
 impl Engine {
@@ -106,6 +108,7 @@ impl Engine {
             caps_held: false,
             mouse_hook: false,
             pending_f11: false,
+            option_passed: false,
         }
     }
 
@@ -256,10 +259,17 @@ impl Engine {
                 out.extend([key(keys::F11, true), key(keys::F11, false)]);
                 self.touched = true;
             }
-            // With Option still held, Option's release restores instead.
-            if !self.phys.contains(ModKeys::LALT) {
-                self.restore(&mut out);
-            }
+            // An Alt that is rekey's goes with Cmd, so Cmd+Tab commits even with Option held.
+            let rekeys_alt = self.phys.contains(ModKeys::LALT) && !self.option_passed;
+            let want = self.natural();
+            self.restore_to(
+                if rekeys_alt {
+                    want.without(ModKeys::LALT)
+                } else {
+                    want
+                },
+                &mut out,
+            );
             if self.mouse_hook {
                 self.mouse_hook = false;
                 out.push(Output::Command(Command::MouseHook(false)));
@@ -273,7 +283,11 @@ impl Engine {
         if down {
             let repeat = self.phys.contains(alt);
             self.phys.insert(alt);
-            if repeat || self.os.contains(alt) {
+            if repeat {
+                return Decision::Swallow(Vec::new());
+            }
+            self.option_passed = !self.os.contains(alt);
+            if !self.option_passed {
                 return Decision::Swallow(Vec::new());
             }
             self.os.insert(alt);
@@ -463,7 +477,10 @@ impl Engine {
     }
 
     fn restore(&mut self, out: &mut Vec<Output>) {
-        let want = self.natural();
+        self.restore_to(self.natural(), out);
+    }
+
+    fn restore_to(&mut self, want: ModKeys, out: &mut Vec<Output>) {
         let release = self.os.iter().filter(|k| !want.contains(*k));
         let press = want.iter().filter(|k| !self.os.contains(*k));
         let (release, press) = (collect(release), collect(press));
