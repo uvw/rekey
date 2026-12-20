@@ -14,8 +14,8 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::AsRawHandle;
 use std::process::Child;
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
@@ -58,6 +58,35 @@ const FOCUS_TAG: usize = 0xE2E0_0002;
 
 static RECORDS: Mutex<Vec<Raw>> = Mutex::new(Vec::new());
 static STOP: AtomicBool = AtomicBool::new(false);
+static EPOCH: OnceLock<Instant> = OnceLock::new();
+/// When a stop was asked for, in milliseconds since [`EPOCH`], or 0.
+static STOP_AT: AtomicU64 = AtomicU64::new(0);
+
+/// The hooks stop swallowing after this long, in case the harness hangs with them installed.
+const HOOK_LIMIT: Duration = Duration::from_secs(120);
+/// How long the hooks keep swallowing after a stop, while the run cleans up.
+const STOP_GRACE: Duration = Duration::from_secs(5);
+
+fn millis() -> u64 {
+    let elapsed = EPOCH.get_or_init(Instant::now).elapsed();
+    u64::try_from(elapsed.as_millis())
+        .unwrap_or(u64::MAX)
+        .max(1)
+}
+
+fn request_stop() {
+    STOP.store(true, Ordering::Relaxed);
+    let _ = STOP_AT.compare_exchange(0, millis(), Ordering::Relaxed, Ordering::Relaxed);
+}
+
+/// Whether the hooks should let everything through, so a hung harness can't keep the
+/// keyboard and mouse from working.
+fn released() -> bool {
+    let now = millis();
+    let stop_at = STOP_AT.load(Ordering::Relaxed);
+    let limit = |duration: Duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
+    now > limit(HOOK_LIMIT) || (stop_at != 0 && now - stop_at > limit(STOP_GRACE))
+}
 
 fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
@@ -97,7 +126,7 @@ pub fn stop_requested() -> bool {
 }
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code < 0 {
+    if code < 0 || released() {
         // SAFETY: passes the hook's own arguments on unchanged.
         return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
     }
@@ -118,7 +147,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
         crate::check::HARNESS_TAG | crate::check::REKEY_MARKER
     );
     if !ours && raw.down && info.vkCode == u32::from(keys::ESCAPE) {
-        STOP.store(true, Ordering::Relaxed);
+        request_stop();
     }
     record(raw);
     1
@@ -138,7 +167,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             | WM_XBUTTONDOWN
             | WM_XBUTTONUP
     );
-    if code < 0 || !button {
+    if code < 0 || !button || released() {
         // SAFETY: passes the hook's own arguments on unchanged.
         return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
     }
@@ -216,6 +245,7 @@ impl Drop for Harness {
 type Started = Result<(u32, [usize; 2]), String>;
 
 fn hook_thread(sender: &mpsc::Sender<Started>) {
+    millis();
     // SAFETY: a null name asks for this program's own module.
     let instance = unsafe { GetModuleHandleW(null()) };
     // SAFETY: the procedures live for the whole program, and `instance` is this module.
@@ -569,7 +599,7 @@ pub fn close_message_window(class: &str) -> bool {
 }
 
 unsafe extern "system" fn on_console_ctrl(_kind: u32) -> windows_sys::core::BOOL {
-    STOP.store(true, Ordering::Relaxed);
+    request_stop();
     1
 }
 
