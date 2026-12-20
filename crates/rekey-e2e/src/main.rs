@@ -1,1 +1,224 @@
-fn main() {}
+//! Checks a running rekey end to end. It starts a scratch rekey, presses keys through it, and
+//! compares what comes out with the design. Its own keyboard hook swallows everything, so no
+//! program sees the keys. It takes over the keyboard for a few seconds; Esc stops it.
+
+mod cases;
+mod check;
+mod instance;
+mod lang;
+mod notation;
+mod run;
+mod win;
+
+use cases::{CASES, Resolved};
+use lang::LangHotkey;
+use notation::show;
+use run::{Outcome, Stop};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+/// This program's file name, which the game-mode cases put in rekey's games list.
+pub const PROGRAM: &str = "rekey-e2e.exe";
+
+const USAGE: &str = "\
+usage: rekey-e2e [--list] [--case <name>] [--no-build] [--trace]
+
+  --list        list the cases and exit
+  --case NAME   run one case
+  --no-build    use the rekey.exe already built beside this program
+  --trace       start rekey with REKEY_TRACE=1, which logs every key event";
+
+#[derive(Debug, Default)]
+struct Options {
+    list: bool,
+    case: Option<String>,
+    build: bool,
+    trace: bool,
+}
+
+fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Options, String> {
+    let mut options = Options {
+        build: true,
+        ..Options::default()
+    };
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--list" => options.list = true,
+            "--case" => options.case = Some(args.next().ok_or("--case needs a case name")?),
+            "--no-build" => options.build = false,
+            "--trace" => options.trace = true,
+            "-h" | "--help" => return Err(String::new()),
+            other => return Err(format!("unknown argument `{other}`")),
+        }
+    }
+    Ok(options)
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+fn build_rekey() -> Result<(), String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    command
+        .args(["build", "-p", "rekey"])
+        .current_dir(workspace_root());
+    if !cfg!(debug_assertions) {
+        command.arg("--release");
+    }
+    let status = command
+        .status()
+        .map_err(|error| format!("couldn't run cargo: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("cargo build -p rekey failed ({status})"))
+    }
+}
+
+fn select(lang: LangHotkey, name: Option<&str>) -> Result<Vec<Resolved>, String> {
+    let chosen: Vec<_> = CASES
+        .iter()
+        .filter(|case| name.is_none_or(|n| case.name == n))
+        .collect();
+    if chosen.is_empty() {
+        return Err(format!(
+            "no case named `{}`; --list shows them",
+            name.unwrap_or_default()
+        ));
+    }
+    chosen.into_iter().map(|case| case.resolve(lang)).collect()
+}
+
+fn report(outcomes: &[Outcome], stop: Option<&Stop>, total: usize) -> bool {
+    let width = outcomes
+        .iter()
+        .map(|outcome| outcome.name.len())
+        .max()
+        .unwrap_or(0);
+    for outcome in outcomes {
+        let verdict = if outcome.problems.is_empty() {
+            "pass"
+        } else {
+            "fail"
+        };
+        println!("{verdict}  {:width$}", outcome.name);
+        if outcome.problems.is_empty() {
+            continue;
+        }
+        println!("      expected  {}", show(&outcome.expected));
+        println!("      actual    {}", show(&outcome.actual));
+        for problem in &outcome.problems {
+            println!("      - {problem}");
+        }
+    }
+    let failed = outcomes
+        .iter()
+        .filter(|outcome| !outcome.problems.is_empty())
+        .count();
+    println!();
+    println!(
+        "{} passed, {failed} failed, {} not run",
+        outcomes.len() - failed,
+        total - outcomes.len()
+    );
+    match stop {
+        Some(Stop::Failed(reason)) => eprintln!("the run stopped: {reason}"),
+        Some(Stop::Asked) => eprintln!("the run stopped: Esc was pressed"),
+        None => {}
+    }
+    failed == 0 && stop.is_none()
+}
+
+fn main() -> ExitCode {
+    let options = match parse_args(std::env::args().skip(1)) {
+        Ok(options) => options,
+        Err(error) => {
+            if !error.is_empty() {
+                eprintln!("{error}");
+            }
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    if options.list {
+        for case in CASES {
+            println!("{:20} {:?}  {}", case.name, case.phase, case.inject);
+        }
+        return ExitCode::SUCCESS;
+    }
+    match live(&options) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(error) => {
+            eprintln!("rekey-e2e: {error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn live(options: &Options) -> Result<bool, String> {
+    win::check_desktop()?;
+    if win::is_elevated() {
+        return Err("run this unelevated: rekey passes keys through in elevated windows".into());
+    }
+    let lang = LangHotkey::parse(
+        win::toggle_value("Language Hotkey").as_deref(),
+        win::toggle_value("Hotkey").as_deref(),
+    );
+    let cases = select(lang, options.case.as_deref())?;
+    if options.build {
+        build_rekey()?;
+    }
+    let exe = std::env::current_exe()
+        .map_err(|error| error.to_string())?
+        .with_file_name("rekey.exe");
+    if !exe.exists() {
+        return Err(format!(
+            "{} doesn't exist; build it with cargo build -p rekey",
+            exe.display()
+        ));
+    }
+    let dir = run::scratch_dir();
+    std::fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    println!(
+        "rekey-e2e: {} cases, language hot key {lang:?}. Hands off the keyboard.",
+        cases.len()
+    );
+    let (outcomes, stop) = run::run(&exe, &dir, &cases, options.trace);
+    let passed = report(&outcomes, stop.as_ref(), cases.len());
+    if passed {
+        let _ = std::fs::remove_dir_all(&dir);
+    } else {
+        println!("rekey's log and config: {}", dir.display());
+    }
+    Ok(passed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Result<Options, String> {
+        parse_args(list.iter().map(|arg| (*arg).to_owned()))
+    }
+
+    #[test]
+    fn arguments() {
+        let options = args(&["--case", "cmd-c", "--no-build"]).unwrap();
+        assert_eq!(options.case.as_deref(), Some("cmd-c"));
+        assert!(!options.build && !options.list);
+        assert!(args(&[]).unwrap().build);
+        assert!(args(&["--case"]).is_err());
+        assert!(args(&["--bogus"]).is_err());
+    }
+
+    #[test]
+    fn selecting_cases() {
+        assert_eq!(select(LangHotkey::None, None).unwrap().len(), CASES.len());
+        assert_eq!(select(LangHotkey::None, Some("cmd-q")).unwrap().len(), 1);
+        assert!(select(LangHotkey::None, Some("nope")).is_err());
+    }
+}

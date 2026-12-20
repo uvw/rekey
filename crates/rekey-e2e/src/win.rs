@@ -1,0 +1,580 @@
+//! Win32 calls: the recording hooks, the test windows, injection, and the checks before a run.
+//!
+//! The harness installs its low-level hooks before it starts rekey. Low-level hooks run newest
+//! first, so rekey sees every event first and the harness sees what rekey let through or sent.
+//! The harness records that and swallows it, so nothing reaches any program.
+
+#![allow(unsafe_code)]
+
+use crate::check::Raw;
+use crate::notation::{Input, Step};
+use rekey_core::keys;
+use std::ffi::OsStr;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::AsRawHandle;
+use std::process::Child;
+use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, mpsc};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, ERROR_SUCCESS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM,
+};
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
+};
+use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+use windows_sys::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
+};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+use windows_sys::Win32::System::StationsAndDesktops::{
+    CloseDesktop, DESKTOP_READOBJECTS, GetUserObjectInformationW, OpenInputDesktop, UOI_NAME,
+};
+use windows_sys::Win32::System::Threading::{
+    AttachThreadInput, GetCurrentProcess, GetCurrentThreadId, OpenProcessToken,
+};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
+    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEINPUT,
+    MapVirtualKeyW, SendInput,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
+    DispatchMessageW, FindWindowExW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
+    HWND_MESSAGE, KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW, PostThreadMessageW, RegisterClassW,
+    SW_SHOWNORMAL, SetForegroundWindow, SetWindowsHookExW, ShowWindow, TranslateMessage,
+    UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
+};
+
+/// Tags the key taps that win the foreground. The harness's hook lets them through unrecorded.
+const FOCUS_TAG: usize = 0xE2E0_0002;
+
+static RECORDS: Mutex<Vec<Raw>> = Mutex::new(Vec::new());
+static STOP: AtomicBool = AtomicBool::new(false);
+
+fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
+    text.as_ref().encode_wide().chain(Some(0)).collect()
+}
+
+fn last_error() -> u32 {
+    // SAFETY: GetLastError only reads the calling thread's error value.
+    unsafe { GetLastError() }
+}
+
+fn record(raw: Raw) {
+    if let Ok(mut records) = RECORDS.lock() {
+        records.push(raw);
+    }
+}
+
+pub fn clear_records() {
+    if let Ok(mut records) = RECORDS.lock() {
+        records.clear();
+    }
+}
+
+pub fn records() -> Vec<Raw> {
+    RECORDS
+        .lock()
+        .map(|records| records.clone())
+        .unwrap_or_default()
+}
+
+pub fn record_count() -> usize {
+    RECORDS.lock().map_or(0, |records| records.len())
+}
+
+/// Whether the person at the keyboard pressed Esc, or the console asked the harness to stop.
+pub fn stop_requested() -> bool {
+    STOP.load(Ordering::Relaxed)
+}
+
+unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code < 0 {
+        // SAFETY: passes the hook's own arguments on unchanged.
+        return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
+    }
+    // SAFETY: for a keyboard hook action, `lparam` points to a KBDLLHOOKSTRUCT.
+    let info = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
+    if info.dwExtraInfo == FOCUS_TAG {
+        // SAFETY: as above.
+        return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
+    }
+    let raw = Raw {
+        input: Input::Key(u16::try_from(info.vkCode).unwrap_or_default()),
+        down: info.flags & LLKHF_UP == 0,
+        scan: info.scanCode,
+        extra: info.dwExtraInfo,
+    };
+    let ours = matches!(
+        raw.extra,
+        crate::check::HARNESS_TAG | crate::check::REKEY_MARKER
+    );
+    if !ours && raw.down && info.vkCode == u32::from(keys::ESCAPE) {
+        STOP.store(true, Ordering::Relaxed);
+    }
+    record(raw);
+    1
+}
+
+unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let message = u32::try_from(wparam).unwrap_or_default();
+    let button = matches!(
+        message,
+        WM_LBUTTONDOWN
+            | WM_LBUTTONUP
+            | WM_LBUTTONDBLCLK
+            | WM_RBUTTONDOWN
+            | WM_RBUTTONUP
+            | WM_MBUTTONDOWN
+            | WM_MBUTTONUP
+            | WM_XBUTTONDOWN
+            | WM_XBUTTONUP
+    );
+    if code < 0 || !button {
+        // SAFETY: passes the hook's own arguments on unchanged.
+        return unsafe { CallNextHookEx(null_mut(), code, wparam, lparam) };
+    }
+    if matches!(message, WM_LBUTTONDOWN | WM_LBUTTONUP) {
+        // SAFETY: for a mouse hook action, `lparam` points to an MSLLHOOKSTRUCT.
+        let info = unsafe {
+            &*(lparam as *const windows_sys::Win32::UI::WindowsAndMessaging::MSLLHOOKSTRUCT)
+        };
+        record(Raw {
+            input: Input::Click,
+            down: message == WM_LBUTTONDOWN,
+            scan: 0,
+            extra: info.dwExtraInfo,
+        });
+    }
+    1
+}
+
+unsafe extern "system" fn window_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    // SAFETY: the default handler takes any window message.
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+}
+
+/// The hook thread with its two test windows. Dropping it removes the hooks.
+#[derive(Debug)]
+pub struct Harness {
+    thread: u32,
+    join: Option<JoinHandle<()>>,
+    /// The window cases run in, and a second one to move focus to and back.
+    windows: [usize; 2],
+}
+
+impl Harness {
+    pub fn start() -> Result<Self, String> {
+        let (sender, receiver) = mpsc::channel();
+        let join = thread::spawn(move || hook_thread(&sender));
+        match receiver.recv() {
+            Ok(Ok((thread, windows))) => Ok(Self {
+                thread,
+                join: Some(join),
+                windows,
+            }),
+            Ok(Err(error)) => {
+                let _ = join.join();
+                Err(error)
+            }
+            Err(_) => Err("the hook thread ended before it started".to_owned()),
+        }
+    }
+
+    pub fn window(&self) -> usize {
+        self.windows[0]
+    }
+
+    pub fn other_window(&self) -> usize {
+        self.windows[1]
+    }
+}
+
+impl Drop for Harness {
+    fn drop(&mut self) {
+        // SAFETY: posting to a thread id has no memory effects; a dead thread just fails.
+        unsafe { PostThreadMessageW(self.thread, WM_QUIT, 0, 0) };
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
+    }
+}
+
+type Started = Result<(u32, [usize; 2]), String>;
+
+fn hook_thread(sender: &mpsc::Sender<Started>) {
+    // SAFETY: a null name asks for this program's own module.
+    let instance = unsafe { GetModuleHandleW(null()) };
+    // SAFETY: the procedures live for the whole program, and `instance` is this module.
+    let keyboard = unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), instance, 0) };
+    // SAFETY: as above.
+    let mouse = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), instance, 0) };
+    let windows = if keyboard.is_null() || mouse.is_null() {
+        Err(format!(
+            "couldn't install the recording hooks (error {})",
+            last_error()
+        ))
+    } else {
+        create_windows(instance)
+    };
+    let started = windows.as_ref().map(|windows| {
+        // SAFETY: GetCurrentThreadId has no preconditions.
+        (
+            unsafe { GetCurrentThreadId() },
+            windows.map(|hwnd| hwnd as usize),
+        )
+    });
+    let ok = started.is_ok();
+    let _ = sender.send(started.map_err(Clone::clone));
+    if ok {
+        let mut msg = MSG::default();
+        // SAFETY: `msg` is a valid MSG for the loop to fill.
+        while unsafe { GetMessageW(&raw mut msg, null_mut(), 0, 0) } > 0 {
+            // SAFETY: `msg` came from GetMessageW.
+            unsafe {
+                TranslateMessage(&raw const msg);
+                DispatchMessageW(&raw const msg);
+            }
+        }
+    }
+    if let Ok(windows) = windows {
+        for hwnd in windows {
+            // SAFETY: the windows belong to this thread.
+            unsafe { DestroyWindow(hwnd) };
+        }
+    }
+    for hook in [keyboard, mouse] {
+        if !hook.is_null() {
+            // SAFETY: the hook was installed by this thread.
+            unsafe { UnhookWindowsHookEx(hook) };
+        }
+    }
+}
+
+fn create_windows(instance: HANDLE) -> Result<[HWND; 2], String> {
+    let class = wide("rekey-e2e");
+    let title = wide("rekey-e2e: hands off the keyboard (Esc stops)");
+    let wndclass = WNDCLASSW {
+        lpfnWndProc: Some(window_proc),
+        hInstance: instance,
+        lpszClassName: class.as_ptr(),
+        ..WNDCLASSW::default()
+    };
+    // SAFETY: `wndclass` and the class name it points to outlive the call.
+    if unsafe { RegisterClassW(&raw const wndclass) } == 0 {
+        return Err(format!(
+            "couldn't register the test window class (error {})",
+            last_error()
+        ));
+    }
+    let mut windows = [null_mut(); 2];
+    for (index, x) in [(0, 40), (1, 480)] {
+        // SAFETY: the class is registered and the strings outlive the call.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WS_EX_TOPMOST,
+                class.as_ptr(),
+                title.as_ptr(),
+                WS_CAPTION | WS_VISIBLE,
+                x,
+                40,
+                420,
+                90,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            )
+        };
+        if hwnd.is_null() {
+            return Err(format!(
+                "couldn't create a test window (error {})",
+                last_error()
+            ));
+        }
+        // SAFETY: `hwnd` is a window this thread just created.
+        unsafe { ShowWindow(hwnd, SW_SHOWNORMAL) };
+        windows[index] = hwnd;
+    }
+    Ok(windows)
+}
+
+pub fn foreground() -> usize {
+    // SAFETY: GetForegroundWindow has no preconditions.
+    unsafe { GetForegroundWindow() as usize }
+}
+
+fn wait_for_foreground(hwnd: usize) -> bool {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(500) {
+        if foreground() == hwnd {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    false
+}
+
+/// Brings a test window to the front. Windows lets a program take the foreground only in some
+/// cases, so this tries the plain call, then joining the input of the window in front, then
+/// sending input first, which makes this program the last one to have done so.
+pub fn bring_to_front(window: usize) -> bool {
+    let hwnd = window as HWND;
+    // SAFETY: SetForegroundWindow fails harmlessly on a bad handle.
+    unsafe { SetForegroundWindow(hwnd) };
+    if wait_for_foreground(window) {
+        return true;
+    }
+    // SAFETY: the calls take any window handle and thread id and fail harmlessly.
+    unsafe {
+        let front = GetWindowThreadProcessId(GetForegroundWindow(), null_mut());
+        let me = GetCurrentThreadId();
+        let attached = front != 0 && front != me && AttachThreadInput(me, front, 1) != 0;
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+        if attached {
+            AttachThreadInput(me, front, 0);
+        }
+    }
+    if wait_for_foreground(window) {
+        return true;
+    }
+    for down in [true, false] {
+        let _ = send(&key_input(keys::DUMMY, down, FOCUS_TAG));
+    }
+    // SAFETY: as above.
+    unsafe { SetForegroundWindow(hwnd) };
+    wait_for_foreground(window)
+}
+
+fn key_input(vk: u16, down: bool, tag: usize) -> INPUT {
+    // SAFETY: MapVirtualKeyW only reads its arguments.
+    let scan = unsafe { MapVirtualKeyW(vk.into(), MAPVK_VK_TO_VSC) };
+    let mut flags = if down { 0 } else { KEYEVENTF_KEYUP };
+    if keys::is_extended(vk) {
+        flags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: u16::try_from(scan).unwrap_or_default(),
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: tag,
+            },
+        },
+    }
+}
+
+fn send(input: &INPUT) -> Result<(), String> {
+    let size = i32::try_from(size_of::<INPUT>()).unwrap_or_default();
+    // SAFETY: one valid INPUT with its size.
+    if unsafe { SendInput(1, input, size) } == 1 {
+        Ok(())
+    } else {
+        Err(format!("SendInput failed (error {})", last_error()))
+    }
+}
+
+/// Injects one step, tagged as the harness's.
+pub fn inject(step: Step) -> Result<(), String> {
+    let tag = crate::check::HARNESS_TAG;
+    let input = match step.input {
+        Input::Key(vk) => key_input(vk, step.down, tag),
+        Input::Click => INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 {
+                mi: MOUSEINPUT {
+                    dx: 0,
+                    dy: 0,
+                    mouseData: 0,
+                    dwFlags: if step.down {
+                        MOUSEEVENTF_LEFTDOWN
+                    } else {
+                        MOUSEEVENTF_LEFTUP
+                    },
+                    time: 0,
+                    dwExtraInfo: tag,
+                },
+            },
+        },
+    };
+    send(&input)
+}
+
+/// Fails unless the default desktop takes input, which it doesn't while the screen is locked
+/// or a UAC prompt is up.
+pub fn check_desktop() -> Result<(), String> {
+    // SAFETY: OpenInputDesktop returns null on failure.
+    let desktop = unsafe { OpenInputDesktop(0, 0, DESKTOP_READOBJECTS) };
+    if desktop.is_null() {
+        return Err("the screen is locked or the desktop isn't interactive".to_owned());
+    }
+    let mut name = [0u16; 64];
+    let mut needed = 0;
+    // SAFETY: the buffer length in bytes matches the buffer, and the handle is closed once.
+    let ok = unsafe {
+        let ok = GetUserObjectInformationW(
+            desktop,
+            UOI_NAME,
+            name.as_mut_ptr().cast(),
+            u32::try_from(size_of_val(&name)).unwrap_or_default(),
+            &raw mut needed,
+        );
+        CloseDesktop(desktop);
+        ok != 0
+    };
+    let len = name
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(name.len());
+    let name = String::from_utf16_lossy(&name[..len]);
+    if ok && name.eq_ignore_ascii_case("Default") {
+        Ok(())
+    } else {
+        Err(format!(
+            "the input desktop is `{name}`: the screen is locked or a UAC prompt is up"
+        ))
+    }
+}
+
+pub fn is_elevated() -> bool {
+    let mut token: HANDLE = null_mut();
+    // SAFETY: the pseudo handle needs no closing, and `token` is closed below.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) } == 0 {
+        return false;
+    }
+    let mut elevation = TOKEN_ELEVATION::default();
+    let mut len = 0;
+    // SAFETY: the buffer is a TOKEN_ELEVATION and its size is passed.
+    let ok = unsafe {
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut elevation).cast(),
+            u32::try_from(size_of::<TOKEN_ELEVATION>()).unwrap_or_default(),
+            &raw mut len,
+        );
+        CloseHandle(token);
+        ok != 0
+    };
+    ok && elevation.TokenIsElevated != 0
+}
+
+/// A string value under `HKCU\Keyboard Layout\Toggle`.
+pub fn toggle_value(name: &str) -> Option<String> {
+    let key = wide(r"Keyboard Layout\Toggle");
+    let name = wide(name);
+    let mut buffer = [0u16; 16];
+    let mut size = u32::try_from(size_of_val(&buffer)).unwrap_or_default();
+    // SAFETY: the strings are null-terminated, and `size` holds the buffer's length in bytes.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_SZ,
+            null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &raw mut size,
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return None;
+    }
+    let units = (size as usize / 2).min(buffer.len());
+    Some(
+        String::from_utf16_lossy(&buffer[..units])
+            .trim_end_matches('\0')
+            .to_owned(),
+    )
+}
+
+/// A job that kills the processes in it when the harness exits, even if it crashes.
+#[derive(Debug)]
+pub struct Job(HANDLE);
+
+impl Job {
+    pub fn new() -> Result<Self, String> {
+        // SAFETY: null arguments ask for an unnamed job with default security.
+        let job = unsafe { CreateJobObjectW(null(), null()) };
+        if job.is_null() {
+            return Err(format!(
+                "couldn't create a job object (error {})",
+                last_error()
+            ));
+        }
+        let job = Self(job);
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        // SAFETY: the buffer is the structure the information class names, with its size.
+        let ok = unsafe {
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                u32::try_from(size_of_val(&limits)).unwrap_or_default(),
+            )
+        };
+        if ok == 0 {
+            return Err(format!(
+                "couldn't set up the job object (error {})",
+                last_error()
+            ));
+        }
+        Ok(job)
+    }
+
+    pub fn assign(&self, child: &Child) -> Result<(), String> {
+        // SAFETY: both handles stay open for the call.
+        if unsafe { AssignProcessToJobObject(self.0, child.as_raw_handle()) } == 0 {
+            return Err(format!(
+                "couldn't put rekey in the job object (error {})",
+                last_error()
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        // SAFETY: the handle is open and closed once. Closing it kills what's left in the job.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Asks a daemon to quit through its message-only window. Returns whether the window exists.
+pub fn close_message_window(class: &str) -> bool {
+    let class = wide(class);
+    // SAFETY: the class name is null-terminated and outlives the call.
+    let hwnd = unsafe { FindWindowExW(HWND_MESSAGE, null_mut(), class.as_ptr(), null()) };
+    // SAFETY: posting to a found window has no memory effects.
+    !hwnd.is_null() && unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) } != 0
+}
+
+unsafe extern "system" fn on_console_ctrl(_kind: u32) -> windows_sys::core::BOOL {
+    STOP.store(true, Ordering::Relaxed);
+    1
+}
+
+/// Turns Ctrl+C and closing the console into a stop request, so cleanup still runs.
+pub fn handle_console_stop() {
+    // SAFETY: the handler lives for the whole program.
+    unsafe { SetConsoleCtrlHandler(Some(on_console_ctrl), 1) };
+}
