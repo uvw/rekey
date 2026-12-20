@@ -207,10 +207,13 @@ fn play(
         .instance()
         .wait_for_line(0, HOOK_INSTALLED, Duration::from_secs(10))
         .map_err(failed)?;
+    if phase == Phase::Paused {
+        session.instance().set_paused(true).map_err(failed)?;
+    }
     refocus(&session)?;
     for case in cases {
         if case.phase != phase {
-            switch_phase(&mut session, dir, case.phase)?;
+            switch_phase(&mut session, dir, phase, case.phase)?;
             phase = case.phase;
         }
         let mut tries = 1;
@@ -233,13 +236,21 @@ fn play(
     Ok(())
 }
 
-fn switch_phase(session: &mut Session, dir: &Path, phase: Phase) -> Result<(), Stop> {
-    let offset = session.instance().log_len();
-    write_config(dir, &phase.config()).map_err(Stop::Failed)?;
-    session
-        .instance()
-        .wait_for_line(offset, CONFIG_RELOADED, Duration::from_secs(6))
-        .map_err(Stop::Failed)?;
+fn switch_phase(session: &mut Session, dir: &Path, from: Phase, to: Phase) -> Result<(), Stop> {
+    if from.config() != to.config() {
+        let offset = session.instance().log_len();
+        write_config(dir, &to.config()).map_err(Stop::Failed)?;
+        session
+            .instance()
+            .wait_for_line(offset, CONFIG_RELOADED, Duration::from_secs(6))
+            .map_err(Stop::Failed)?;
+    }
+    if (from == Phase::Paused) != (to == Phase::Paused) {
+        session
+            .instance()
+            .set_paused(to == Phase::Paused)
+            .map_err(Stop::Failed)?;
+    }
     refocus(session)
 }
 

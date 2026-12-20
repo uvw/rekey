@@ -49,11 +49,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow,
     DispatchMessageW, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
     GetWindowRect, GetWindowThreadProcessId, KBDLLHOOKSTRUCT, LLKHF_UP, MSG, PostMessageW,
-    PostThreadMessageW, RegisterClassW, SW_SHOWNORMAL, SetCursorPos, SetForegroundWindow,
-    SetWindowsHookExW, ShowWindow, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
-    WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW,
-    WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
+    PostThreadMessageW, RegisterClassW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SW_SHOWNORMAL,
+    SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowsHookExW, ShowWindow,
+    TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_CLOSE, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN,
+    WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP, WNDCLASSW, WS_CAPTION, WS_EX_TOPMOST, WS_VISIBLE,
 };
 
 /// Tags the key taps that win the foreground. The harness's hook lets them through unrecorded.
@@ -676,6 +676,27 @@ impl Drop for Job {
     fn drop(&mut self) {
         // SAFETY: the handle is open and closed once. Closing it kills what's left in the job.
         unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// Sends one of rekey's registered messages to the window of `class` and returns the reply.
+pub fn send_registered(class: &str, message: &str, wparam: usize) -> Result<isize, String> {
+    let class = wide(class);
+    let message = wide(message);
+    // SAFETY: the strings are null-terminated and outlive the calls; a missing window or a
+    // hung one fails the send after the timeout.
+    unsafe {
+        let hwnd = FindWindowW(class.as_ptr(), null());
+        if hwnd.is_null() {
+            return Err("rekey's window isn't there".to_owned());
+        }
+        let id = RegisterWindowMessageW(message.as_ptr());
+        let mut reply = 0;
+        let sent = SendMessageTimeoutW(hwnd, id, wparam, 0, SMTO_ABORTIFHUNG, 2000, &raw mut reply);
+        if sent == 0 {
+            return Err(format!("rekey didn't answer (error {})", last_error()));
+        }
+        Ok(isize::try_from(reply).unwrap_or_default())
     }
 }
 

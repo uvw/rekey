@@ -33,7 +33,7 @@ impl LangHotkey {
     pub fn switch(self) -> (&'static str, Option<&'static str>) {
         match self {
             Self::CtrlShift => ("s+LCtrl s+LShift s-LShift s-LCtrl", None),
-            Self::AltShift => ("s+LAlt s+LShift s-LShift s-LAlt", None),
+            Self::AltShift => ("s+LAlt s+LShift s-LShift s+Dummy s-Dummy s-LAlt", None),
             Self::None => ("", Some("SwitchLanguage")),
         }
     }

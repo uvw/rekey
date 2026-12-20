@@ -25,10 +25,10 @@ pub struct Replay {
 pub fn replay(case: &Resolved, lang: LangHotkey) -> Replay {
     let mut engine = Engine::new(case.phase.config().groups, lang.engine());
     let ctx = Context {
-        mode: if case.phase == Phase::Game {
-            Mode::Game
-        } else {
-            Mode::Active
+        mode: match case.phase {
+            Phase::Game => Mode::Game,
+            Phase::Paused => Mode::Off,
+            Phase::Defaults | Phase::GroupsOff => Mode::Active,
         },
         app: App::Other,
     };

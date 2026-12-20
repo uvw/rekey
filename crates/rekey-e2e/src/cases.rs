@@ -15,13 +15,15 @@ pub enum Phase {
     Game,
     /// `apps_windows`, `typography`, and `language_switch` are off.
     GroupsOff,
+    /// The defaults, with rekey paused through its window message.
+    Paused,
 }
 
 impl Phase {
     pub fn config(self) -> Config {
         let mut config = Config::default();
         match self {
-            Self::Defaults => {}
+            Self::Defaults | Self::Paused => {}
             Self::Game => {
                 config.games = Games {
                     programs: vec![crate::PROGRAM.to_owned()],
@@ -129,9 +131,16 @@ pub const CASES: &[Case] = &[
     case("ctrl-cmd-q", "+LCtrl +LWin +Q -Q -LWin -LCtrl", "p+LCtrl p-LCtrl", &["Lock"]),
     case("ctrl-cmd-f", "+LCtrl +LWin +F -F -LWin -LCtrl", "p+LCtrl s-LCtrl s+F11 s-F11 s+LCtrl p-LCtrl", NONE),
     case("ctrl-cmd-f-ctrl-first", "+LCtrl +LWin +F -F -LCtrl -LWin", "p+LCtrl p-LCtrl s+F11 s-F11", NONE),
+    case("ctrl-cmd-f11", "+LCtrl +LWin +F11 -F11 -LWin -LCtrl", "p+LCtrl p-LCtrl", NONE),
+    case("ctrl-cmd-g", "+LCtrl +LWin +G -G -LWin -LCtrl", "p+LCtrl p-LCtrl", NONE),
     case("ctrl-cmd-space", "+LCtrl +LWin +Space -Space -LWin -LCtrl", "p+LCtrl s-LCtrl s+LWin s+Period s-Period s-LWin s+LCtrl p-LCtrl", NONE),
     case("cmd-shift-3", "+LWin +LShift +3 -3 -LWin -LShift", "p+LShift s-LShift s+LWin s+PrtScn s-PrtScn s-LWin s+LShift p-LShift", NONE),
     case("cmd-shift-4", "+LWin +LShift +4 -4 -LWin -LShift", "p+LShift s+LWin s+S s-S s-LWin p-LShift", NONE),
+    case("cmd-esc", "+LWin +Esc -Esc -LWin", "", NONE),
+    case("cmd-shift-esc", "+LWin +LShift +Esc -Esc -LShift -LWin", "p+LShift s+LCtrl s+Esc s-Esc p-LShift s-LCtrl", NONE),
+    case("cmd-tab-then-option", "+LWin +Tab -Tab +LAlt -LWin -LAlt", "s+LAlt s+Tab s-Tab s-LAlt", NONE),
+    case("option-cmd-k", "+LAlt +LWin +K -K -LWin -LAlt", "p+LAlt s+LCtrl s+K s-K s-LCtrl p-LAlt", NONE),
+    case("option-cmd-i", "+LAlt +LWin +I -I -LWin -LAlt", "p+LAlt s+Dummy s-Dummy s-LAlt s+LShift s+LCtrl s+I s-I s-LShift s-LCtrl s+LAlt s+Dummy s-Dummy s-LAlt", NONE),
     case("cmd-option-i", "+LWin +LAlt +I -I -LAlt -LWin", "p+LAlt s+Dummy s-Dummy s-LAlt s+LShift s+LCtrl s+I s-I s-LShift s-LCtrl", NONE),
     case("option-left", "+LAlt +Left -Left -LAlt", "p+LAlt s+Dummy s-Dummy s-LAlt s+LCtrl s+Left s-Left s-LCtrl", NONE),
     case("option-backspace", "+LAlt +Back -Back -LAlt", "p+LAlt s+Dummy s-Dummy s-LAlt s+LCtrl s+Back s-Back s-LCtrl", NONE),
@@ -150,6 +159,9 @@ pub const CASES: &[Case] = &[
     in_phase(Phase::GroupsOff, case("off-cmd-q", "+LWin +Q -Q -LWin", "s+LCtrl s+Q s-Q s-LCtrl", NONE)),
     in_phase(Phase::GroupsOff, case("off-option-e", "+LAlt +E -E -LAlt", "p+LAlt p+E p-E p-LAlt", NONE)),
     in_phase(Phase::GroupsOff, case("off-capslock", "+Caps -Caps", "p+Caps p-Caps", NONE)),
+    in_phase(Phase::Paused, case("paused-cmd-c", "+LWin +C -C -LWin", "p+LWin p+C p-C p-LWin", NONE)),
+    in_phase(Phase::Paused, case("paused-option-tap", "+LAlt -LAlt", "p+LAlt p-LAlt", NONE)),
+    in_phase(Phase::Paused, case("paused-capslock", "+Caps -Caps", "p+Caps p-Caps", NONE)),
 ];
 
 #[cfg(test)]

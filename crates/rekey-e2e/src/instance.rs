@@ -98,6 +98,18 @@ impl Instance {
         }
     }
 
+    /// Pauses or resumes rekey the way its tray menu does, and waits for the log to say so.
+    pub fn set_paused(&mut self, paused: bool) -> Result<(), String> {
+        let offset = self.log_len();
+        crate::win::send_registered(
+            &ipc::daemon_class(INSTANCE),
+            ipc::MSG_PAUSE,
+            usize::from(paused),
+        )?;
+        let line = if paused { "paused" } else { "resumed" };
+        self.wait_for_line(offset, line, Duration::from_secs(3))
+    }
+
     pub fn running(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
     }
