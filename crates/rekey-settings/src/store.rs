@@ -1,31 +1,52 @@
-//! Reading and writing the config file.
+//! Reading and writing the config file. Edits change only the values that moved, so the
+//! user's comments, key order, and keys from a newer Rekey survive.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::Path;
 
 use rekey_core::Config;
+use toml_edit::{DocumentMut, Item};
 
-/// Reads the config. A missing file is the default config, as the daemon treats it.
-pub fn load(path: &Path) -> Result<Config, String> {
+/// The file's text, or `None` when there's no file yet.
+fn read(path: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(path) {
         // Some editors save UTF-8 with a byte order mark, which TOML rejects.
-        Ok(text) => Config::parse(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Config::default()),
+        Ok(text) => Ok(Some(text.trim_start_matches('\u{feff}').to_owned())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(format!("can't read {}: {error}", path.display())),
     }
 }
 
-/// Writes the whole file through a temporary file, so the daemon never reads half of it.
-pub fn save(path: &Path, config: &Config) -> io::Result<()> {
+fn parse(text: Option<&str>) -> Result<Config, String> {
+    text.map_or_else(
+        || Ok(Config::default()),
+        |text| Config::parse(text).map_err(|e| e.to_string()),
+    )
+}
+
+/// Reads the config. A missing file is the default config, as the daemon treats it.
+pub fn load(path: &Path) -> Result<Config, String> {
+    parse(read(path)?.as_deref())
+}
+
+/// Writes through a flushed temporary file, so the daemon never reads half a file and a power
+/// loss can't leave an empty one.
+fn write(path: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let temp = path.with_extension("toml.tmp");
-    fs::write(&temp, config.to_toml())?;
-    fs::rename(&temp, path).inspect_err(|_| {
+    let result = fs::File::create(&temp)
+        .and_then(|mut file| {
+            file.write_all(text.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&temp, path));
+    if result.is_err() {
         let _ = fs::remove_file(&temp);
-    })
+    }
+    result
 }
 
 /// Writes the default config when there's no file yet.
@@ -33,7 +54,7 @@ pub fn create(path: &Path) -> io::Result<()> {
     if path.exists() {
         return Ok(());
     }
-    save(path, &Config::default())
+    write(path, &Config::default().to_toml())
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -44,18 +65,55 @@ pub enum EditError {
     Io(String),
 }
 
-/// Reads the config, applies `change`, and writes it back if anything changed.
+/// Reads the config, applies `change`, and writes back the values that changed.
 pub fn edit(
     path: &Path,
     change: impl FnOnce(&mut Config) -> Result<(), String>,
 ) -> Result<(), EditError> {
-    let old = load(path).map_err(EditError::Invalid)?;
+    let text = read(path).map_err(EditError::Invalid)?;
+    let old = parse(text.as_deref()).map_err(EditError::Invalid)?;
     let mut new = old.clone();
     change(&mut new).map_err(EditError::Rejected)?;
-    if new == old && path.exists() {
+    if new == old && text.is_some() {
         return Ok(());
     }
-    save(path, &new).map_err(|e| EditError::Io(format!("can't save {}: {e}", path.display())))
+    let base = text.unwrap_or_else(|| Config::default().to_toml());
+    let mut document: DocumentMut = base
+        .parse()
+        .map_err(|e| EditError::Invalid(format!("{e}")))?;
+    update(&mut document, &old, &new);
+    write(path, &document.to_string())
+        .map_err(|e| EditError::Io(format!("can't save {}: {e}", path.display())))
+}
+
+/// Sets each `[section] key` whose value differs between `old` and `new`, keeping the
+/// comment that follows the old value on its line.
+fn update(document: &mut DocumentMut, old: &Config, new: &Config) {
+    let (Ok(old), Ok(new)) = (toml::Table::try_from(old), toml::Table::try_from(new)) else {
+        return;
+    };
+    for (section, values) in &new {
+        let Some(values) = values.as_table() else {
+            continue;
+        };
+        if !document.contains_key(section) {
+            document.insert(section, toml_edit::table());
+        }
+        let before = old.get(section).and_then(toml::Value::as_table);
+        for (key, value) in values {
+            if before.and_then(|table| table.get(key)) == Some(value) {
+                continue;
+            }
+            let Ok(mut value) = value.to_string().parse::<toml_edit::Value>() else {
+                continue;
+            };
+            let slot = &mut document[section.as_str()][key.as_str()];
+            if let Some(existing) = slot.as_value() {
+                *value.decor_mut() = existing.decor().clone();
+            }
+            *slot = Item::Value(value);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -113,6 +171,45 @@ mod tests {
         let result = edit(&path, |_| Err("no".to_owned()));
         assert_eq!(result, Err(EditError::Rejected("no".to_owned())));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn edits_keep_comments_order_and_unknown_keys() {
+        let path = scratch("comments");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let text = "# my notes\nfuture = 1\n\n[groups]\n# keep this\nsystem = true # trailing\n\
+                    typography = true\nnew_group = false\n\n[extra]\nx = \"y\"\n";
+        fs::write(&path, text).unwrap();
+        edit(&path, |config| {
+            config.groups.system = false;
+            config.games.programs.push("cs2.exe".into());
+            Ok(())
+        })
+        .unwrap();
+        let saved = fs::read_to_string(&path).unwrap();
+        let expected = text.replace("system = true # trailing", "system = false # trailing");
+        assert!(saved.starts_with(&expected), "{saved}");
+        assert!(
+            saved.ends_with("[games]\nprograms = [\"cs2.exe\"]\n"),
+            "{saved}"
+        );
+        assert!(!load(&path).unwrap().groups.system);
+    }
+
+    #[test]
+    fn unchanged_values_leave_the_file_alone() {
+        let path = scratch("unchanged");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "[groups]\nsystem=true\n").unwrap();
+        edit(&path, |config| {
+            config.groups.system = true;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "[groups]\nsystem=true\n"
+        );
     }
 
     #[test]

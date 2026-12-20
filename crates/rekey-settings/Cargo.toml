@@ -10,6 +10,8 @@ publish.workspace = true
 
 [dependencies]
 rekey-core.workspace = true
+toml.workspace = true
+toml_edit = "0.25"
 windows-webview.workspace = true
 
 [dependencies.windows-sys]
