@@ -4,7 +4,7 @@
 
 use crate::win;
 use rekey_core::engine::Mode;
-use rekey_core::{App, Games, is_game_path};
+use rekey_core::{App, Games, is_paused_app};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, HANDLE, HWND, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromWindow,
@@ -34,8 +34,10 @@ pub struct Focus {
 
 impl Focus {
     pub fn mode(&self, paused: bool) -> Mode {
-        if paused || self.elevated {
+        if paused {
             Mode::Off
+        } else if self.elevated {
+            Mode::Elevated
         } else if self.game {
             Mode::Game
         } else {
@@ -218,7 +220,7 @@ pub fn inspect(hwnd: HWND, games: &Games, rekey_elevated: bool) -> Focus {
     let (path, elevated) = inspect_process(pid, rekey_elevated);
     let class = win::class_name(hwnd);
     let full_screen = !is_shell(&path) && is_full_screen(hwnd, &class);
-    let game = is_game_path(&path, games) || (games.pause_in_full_screen && full_screen);
+    let game = is_paused_app(&path, full_screen, games);
     Focus {
         app: app_for(&path, &class),
         path,
@@ -287,7 +289,8 @@ mod tests {
         focus.game = true;
         assert_eq!(focus.mode(false), Mode::Game);
         focus.elevated = true;
-        assert_eq!(focus.mode(false), Mode::Off);
+        assert_eq!(focus.mode(false), Mode::Elevated);
+        assert_eq!(focus.mode(true), Mode::Off);
     }
 
     #[test]

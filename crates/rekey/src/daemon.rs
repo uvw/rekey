@@ -11,7 +11,7 @@ use crate::watchdog::{self, Watchdog};
 use crate::worker::{FOCUS_ELEVATED, WM_GAME_CHANGED, Worker};
 use crate::{crash, focus, unelevated, win};
 use rekey_core::Config;
-use rekey_core::ipc::{self, DaemonState};
+use rekey_core::ipc::{self, DaemonFlags, DaemonState};
 use rekey_settings::autostart;
 use std::cell::RefCell;
 use std::fs;
@@ -59,6 +59,7 @@ const MENU_QUIT: usize = 5;
 /// The registered messages rekey's processes send each other.
 struct Messages {
     state: u32,
+    flags: u32,
     pause: u32,
     open_settings: u32,
     taskbar_created: u32,
@@ -69,13 +70,13 @@ static MESSAGES: OnceLock<Messages> = OnceLock::new();
 fn messages() -> &'static Messages {
     MESSAGES.get_or_init(|| Messages {
         state: win::register_message(ipc::MSG_STATE),
+        flags: win::register_message(ipc::MSG_FLAGS),
         pause: win::register_message(ipc::MSG_PAUSE),
         open_settings: win::register_message(ipc::MSG_OPEN_SETTINGS),
         taskbar_created: win::register_message("TaskbarCreated"),
     })
 }
 
-#[allow(clippy::struct_excessive_bools)]
 struct Daemon {
     hwnd: HWND,
     hook: Option<HookThread>,
@@ -90,7 +91,7 @@ struct Daemon {
     /// The modified time of the config last loaded, or last reported as broken.
     config_time: Option<SystemTime>,
     lang: Toggle,
-    admin: bool,
+    flags: DaemonFlags,
     settings: Option<Settings>,
 }
 
@@ -240,7 +241,7 @@ impl Daemon {
             Ok(exe) => exe,
             Err(error) => return log::error("finding rekey.exe", &error),
         };
-        if self.admin {
+        if self.flags.elevated {
             match unelevated::spawn(&exe, "settings") {
                 Ok(process) => {
                     self.settings = Some(Settings::Unelevated(process));
@@ -527,6 +528,9 @@ unsafe extern "system" fn window_proc(
         _ if msg == messages.state => {
             return with_daemon(|daemon| daemon.state() as LRESULT).unwrap_or(0);
         }
+        _ if msg == messages.flags => {
+            return with_daemon(|daemon| daemon.flags.to_reply()).unwrap_or(0);
+        }
         _ if msg == messages.pause => return pause_request(wparam),
         _ if msg == messages.open_settings => {
             with_daemon(Daemon::open_settings);
@@ -645,6 +649,7 @@ fn allow_messages(hwnd: HWND) {
         messages.taskbar_created,
         WM_TRAY,
         messages.state,
+        messages.flags,
         messages.pause,
         messages.open_settings,
     ] {
@@ -718,7 +723,10 @@ pub fn run() -> i32 {
         config,
         config_time,
         lang,
-        admin,
+        flags: DaemonFlags {
+            tracing: trace,
+            elevated: admin,
+        },
         settings: None,
     };
     if admin {
