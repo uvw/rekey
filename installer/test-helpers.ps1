@@ -58,6 +58,8 @@ public sealed class RekeyTestServer {
     }
   }
 
+  // An exception that leaves a thread-pool thread ends the whole process, so every request,
+  // however malformed, gets an answer or a closed connection and nothing more.
   void Answer(TcpClient client) {
     using (client)
     using (var stream = client.GetStream()) {
@@ -67,18 +69,29 @@ public sealed class RekeyTestServer {
         string line;
         while (!string.IsNullOrEmpty(line = reader.ReadLine())) { }
         var method = parts[0];
-        var path = parts.Length > 1 ? Uri.UnescapeDataString(parts[1].Split('?')[0]) : "/";
-        lock (Requests) { Requests.Add(method + " " + path); }
-        var file = Path.GetFullPath(Path.Combine(root, path.TrimStart('/').Replace('/', '\\')));
+        string file;
+        try {
+          var path = parts.Length > 1 ? Uri.UnescapeDataString(parts[1].Split('?')[0]) : "/";
+          lock (Requests) { Requests.Add(method + " " + path); }
+          file = Path.GetFullPath(Path.Combine(root, path.TrimStart('/').Replace('/', '\\')));
+        } catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException) {
+          // A path Windows can't name, such as one holding a NUL character.
+          Send(stream, method, "400 Bad Request", Encoding.ASCII.GetBytes("{\"message\":\"Bad Request\"}"));
+          return;
+        }
         var found = file.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase) && File.Exists(file);
         var body = found ? File.ReadAllBytes(file) : Encoding.ASCII.GetBytes("{\"message\":\"Not Found\"}");
-        var head = string.Format("HTTP/1.1 {0}\r\nContent-Type: application/octet-stream\r\nContent-Length: {1}\r\nConnection: close\r\n\r\n",
-          found ? "200 OK" : "404 Not Found", body.Length);
-        var bytes = Encoding.ASCII.GetBytes(head);
-        stream.Write(bytes, 0, bytes.Length);
-        if (method != "HEAD") stream.Write(body, 0, body.Length);
-      } catch (IOException) { }
+        Send(stream, method, found ? "200 OK" : "404 Not Found", body);
+      } catch (Exception) { }
     }
+  }
+
+  static void Send(Stream stream, string method, string status, byte[] body) {
+    var head = string.Format("HTTP/1.1 {0}\r\nContent-Type: application/octet-stream\r\nContent-Length: {1}\r\nConnection: close\r\n\r\n",
+      status, body.Length);
+    var bytes = Encoding.ASCII.GetBytes(head);
+    stream.Write(bytes, 0, bytes.Length);
+    if (method != "HEAD") stream.Write(body, 0, body.Length);
   }
 }
 '@
