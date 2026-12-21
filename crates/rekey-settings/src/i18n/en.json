@@ -216,7 +216,7 @@
   "error.webview2Missing": "Rekey can't open its settings without the Microsoft Edge WebView2 Runtime. Download it from:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "Rekey settings couldn't open: {error}",
   "error.runsElevated": "Rekey runs as a normal app. Start it without Run as administrator.",
-  "warning.runsElevated": "Rekey runs as administrator because User Account Control (UAC) is off. Its keyboard hook and settings window have administrator rights too.",
+  "warning.runsElevated": "Rekey runs as administrator because Windows gave it no standard-user token to switch to, as happens when User Account Control (UAC) is off. Its keyboard hook and settings window have administrator rights too.",
 
   "tray.pause": "Pause",
   "tray.settings": "Settings",

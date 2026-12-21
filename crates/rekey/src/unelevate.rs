@@ -66,9 +66,10 @@ pub enum Elevation {
     Not,
     /// Elevated, with the user's unelevated token linked to it, as with UAC on.
     Split,
-    /// Elevated with no unelevated token to go back to: UAC is off, or it's the built-in
-    /// Administrator account without Admin Approval Mode. Every program the user starts runs
-    /// this way.
+    /// Elevated with no unelevated token to go back to: UAC is off, it's the built-in
+    /// Administrator account without Admin Approval Mode, or an account that signs in
+    /// elevated with UAC on, such as on GitHub's Windows runners. Every program the user
+    /// starts runs this way.
     Only,
     /// Elevated as an account no person signs in with, such as `LocalSystem` or a service's.
     /// Its token has no linked token either, but a person's programs never run this way.

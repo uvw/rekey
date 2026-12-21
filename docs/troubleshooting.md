@@ -92,10 +92,10 @@ administrator." and quits. Start it the usual way instead.
 
 With UAC off, or on the built-in Administrator account, every program runs as
 administrator, so Rekey does too, and admin windows get the Mac shortcuts. The
-first time, it says that it runs as administrator because UAC is off, and that
-its keyboard hook and settings window have administrator rights. To run Rekey as
-a normal app, turn UAC back on in **Change User Account Control settings** and
-restart the PC.
+first time, it says that it runs as administrator because Windows gave it no
+standard-user token to switch to, and that its keyboard hook and settings window
+have administrator rights. To run Rekey as a normal app, turn UAC back on in
+**Change User Account Control settings** and restart the PC.
 
 ## Narrator's Caps Lock commands don't work
 

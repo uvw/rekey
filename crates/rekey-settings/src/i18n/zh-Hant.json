@@ -200,7 +200,7 @@
   "error.webview2Missing": "沒有 Microsoft Edge WebView2 執行階段，無法開啟設定。請從以下位置下載：\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "無法開啟設定：{error}",
   "error.runsElevated": "Rekey 以一般應用程式執行。請不要使用「以系統管理員身分執行」來啟動它。",
-  "warning.runsElevated": "由於使用者帳戶控制 (UAC) 已關閉，Rekey 以系統管理員身分執行。因此，Rekey 的鍵盤攔截程式和設定視窗也具有系統管理員權限。",
+  "warning.runsElevated": "由於 Windows 沒有提供可切換的標準使用者權杖（例如使用者帳戶控制 (UAC) 已關閉時），Rekey 以系統管理員身分執行。因此，Rekey 的鍵盤攔截程式和設定視窗也具有系統管理員權限。",
   "tray.pause": "暫停",
   "tray.settings": "設定",
   "tray.openConfig": "開啟設定檔",

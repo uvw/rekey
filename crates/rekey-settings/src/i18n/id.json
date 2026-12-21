@@ -200,7 +200,7 @@
   "error.webview2Missing": "Pengaturan tidak dapat dibuka tanpa Microsoft Edge WebView2 Runtime. Unduh dari:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "Pengaturan tidak dapat dibuka: {error}",
   "error.runsElevated": "Rekey berjalan sebagai aplikasi biasa. Jalankan tanpa \"Jalankan sebagai administrator\".",
-  "warning.runsElevated": "Rekey berjalan sebagai administrator karena Kontrol Akun Pengguna (UAC) nonaktif. Karena itu, hook keyboard dan jendela pengaturan Rekey juga mendapat hak administrator.",
+  "warning.runsElevated": "Rekey berjalan sebagai administrator karena Windows tidak memberinya token pengguna standar untuk beralih, seperti saat Kontrol Akun Pengguna (UAC) nonaktif. Karena itu, hook keyboard dan jendela pengaturan Rekey juga mendapat hak administrator.",
   "tray.pause": "Jeda",
   "tray.settings": "Pengaturan",
   "tray.openConfig": "Buka file konfigurasi",

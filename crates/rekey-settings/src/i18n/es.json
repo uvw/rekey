@@ -202,7 +202,7 @@
   "error.webview2Missing": "No se puede abrir la configuración sin Microsoft Edge WebView2 Runtime. Descárgalo desde:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "No se pudo abrir la configuración: {error}",
   "error.runsElevated": "Rekey se ejecuta como una app normal. Ábrelo sin «Ejecutar como administrador».",
-  "warning.runsElevated": "Rekey se ejecuta como administrador porque el Control de cuentas de usuario (UAC) está desactivado. Por eso, el enlace de teclado y la ventana de configuración de Rekey también tienen permisos de administrador.",
+  "warning.runsElevated": "Rekey se ejecuta como administrador porque Windows no le dio un token de usuario estándar al que cambiar, como ocurre cuando el Control de cuentas de usuario (UAC) está desactivado. Por eso, el enlace de teclado y la ventana de configuración de Rekey también tienen permisos de administrador.",
   "tray.pause": "Pausar",
   "tray.settings": "Configuración",
   "tray.openConfig": "Abrir el archivo de configuración",

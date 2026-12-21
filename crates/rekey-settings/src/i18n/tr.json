@@ -201,7 +201,7 @@
   "error.webview2Missing": "Microsoft Edge WebView2 Runtime olmadan ayarlar açılamaz. Buradan indirin:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "Ayarlar açılamadı: {error}",
   "error.runsElevated": "Rekey normal bir uygulama olarak çalışır. \"Yönetici olarak çalıştır\" kullanmadan başlatın.",
-  "warning.runsElevated": "Kullanıcı Hesabı Denetimi (UAC) kapalı olduğu için Rekey yönetici olarak çalışıyor. Bu nedenle Rekey'in klavye kancası ve ayarlar penceresi de yönetici haklarına sahip.",
+  "warning.runsElevated": "Windows, Rekey'e geçebileceği bir standart kullanıcı belirteci vermediği için Rekey yönetici olarak çalışıyor; Kullanıcı Hesabı Denetimi (UAC) kapalıyken böyle olur. Bu nedenle Rekey'in klavye kancası ve ayarlar penceresi de yönetici haklarına sahip.",
   "tray.pause": "Duraklat",
   "tray.settings": "Ayarlar",
   "tray.openConfig": "Yapılandırma dosyasını aç",

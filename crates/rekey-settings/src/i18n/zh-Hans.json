@@ -200,7 +200,7 @@
   "error.webview2Missing": "没有 Microsoft Edge WebView2 运行时，无法打开设置。请从以下位置下载：\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "无法打开设置：{error}",
   "error.runsElevated": "Rekey 以普通应用运行。请不要使用“以管理员身份运行”来启动它。",
-  "warning.runsElevated": "由于用户帐户控制 (UAC) 已关闭，Rekey 以管理员身份运行。因此，Rekey 的键盘挂钩和设置窗口也具有管理员权限。",
+  "warning.runsElevated": "由于 Windows 没有提供可切换的标准用户令牌（例如用户帐户控制 (UAC) 已关闭时），Rekey 以管理员身份运行。因此，Rekey 的键盘挂钩和设置窗口也具有管理员权限。",
   "tray.pause": "暂停",
   "tray.settings": "设置",
   "tray.openConfig": "打开配置文件",
