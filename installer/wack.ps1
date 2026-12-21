@@ -48,16 +48,12 @@ $overall = $xml.REPORT.OVERALL_RESULT
 Write-Host "`nWindows App Certification Kit $($xml.REPORT.VERSION) on $($msix.Name)"
 foreach ($requirement in $xml.REPORT.REQUIREMENTS.REQUIREMENT) {
   foreach ($test in $requirement.TEST) {
-    $result = "$($test.RESULT.'#cdata-section')$($test.RESULT.InnerText)".Trim()
-    if (-not $result) { $result = "$($test.RESULT)".Trim() }
+    $result = $test.RESULT.InnerText.Trim()
     $optional = $test.OPTIONAL -eq "TRUE"
     $name = if ($optional) { "$($test.NAME) (optional)" } else { $test.NAME }
     Write-Host ("{0,-14}{1}" -f $result, $name)
-    if ($result -notin @("PASS", "NOT RUN", "NOTRUN", "SKIP")) {
-      foreach ($message in $test.MESSAGES.MESSAGE) {
-        $text = "$($message.TEXT)$($message.InnerText)".Trim()
-        if ($text) { Write-Host "              $text" }
-      }
+    if ($result -ne "PASS") {
+      foreach ($message in $test.MESSAGES.MESSAGE) { Write-Host "              $($message.TEXT)" }
       if ($optional) { Write-Host "::warning::WACK optional test: $($test.NAME): $result" }
     }
   }

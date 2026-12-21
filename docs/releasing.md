@@ -426,17 +426,14 @@ Any workflow on `main` that names the environment can read them, so changes to
 
 4. Build the first package by hand, test it as
    [Testing the Store package](#testing-the-store-package) describes, and submit
-   the unsigned `.msix` in Partner Center. The listing text, the age rating
-   answers, and the notes to the tester are in
-   [Microsoft Store listing](store-listing.md).
+   the unsigned `.msix` in Partner Center.
+   [Microsoft Store submission](store-submission.md) gives the value for every
+   Partner Center field, in the order it asks for them, and the notes for
+   certification.
 
    ```powershell
    pwsh installer/build.ps1 -Msix
    ```
-
-   The `runFullTrust` capability needs a justification, such as: "Rekey is a
-   keyboard remapper. It installs a low-level keyboard hook and sends keys with
-   SendInput, which a sandboxed app can't do."
 
 5. For the workflow, add a Microsoft Entra application with the Manager role,
    under `Account settings, User management, Microsoft Entra applications`. Add
@@ -496,8 +493,11 @@ one would only open its settings.
       `%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache\Roaming\rekey`,
       and an edit there applies within 2 seconds.
    6. The logs appear under `...\LocalCache\Local\rekey`.
-4. Run the Windows App Certification Kit, which comes with the Windows SDK, on
-   the package. Store certification runs similar tests.
+4. Run the Windows App Certification Kit on the package. It needs an
+   administrator, so the `Windows App Certification Kit` job in
+   `.github/workflows/admin.yml` runs it, or run `pwsh installer/wack.ps1` in an
+   admin PowerShell after `cargo build --release --locked -p rekey`. Store
+   certification runs similar tests.
 5. Quit Rekey from its tray menu, then remove the package and the certificate,
    from the PowerShell that made it:
 
@@ -547,14 +547,47 @@ winget takes only versions of a package it already has, so the first one goes in
 by hand. The winget job stays off until the repository variable `WINGET_ENABLED`
 is `true`.
 
-1. After a release, copy the two `InstallerSha256` values in
-   `installer/winget/uvw.Rekey.installer.yaml` from its `checksums.txt`, and
-   check the version and URLs.
-2. Run `winget validate --manifest installer/winget`.
-3. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs), add
-   the three files under `manifests/u/uvw/Rekey/<version>/`, and open a pull
-   request. Its checks scan the installers with several antivirus engines.
-4. Add the `release` environment's secret `WINGET_TOKEN`: a classic token with
+1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) if you
+   haven't.
+2. After the release, write the manifests and push them to your fork. The script
+   takes each `InstallerSha256` from the release's `checksums.txt`, checks that
+   each installer URL serves that file, and runs `winget validate`. Then it puts
+   the three files on your fork's branch `uvw.Rekey-<version>`, as one commit on
+   winget-pkgs' `master`, and writes the pull request body:
+
+   ```powershell
+   pwsh installer/winget.ps1 -Push
+   ```
+
+3. Test the install in Windows Sandbox with winget-pkgs' own script. Windows
+   Sandbox is an optional Windows feature; turning it on needs an admin
+   PowerShell and a restart:
+
+   ```powershell
+   # Once, in an admin PowerShell, then restart:
+   Enable-WindowsOptionalFeature -FeatureName "Containers-DisposableClientVM" -All -Online
+   # Then:
+   Invoke-WebRequest https://raw.githubusercontent.com/microsoft/winget-pkgs/master/Tools/SandboxTest.ps1 -OutFile $env:TEMP\SandboxTest.ps1
+   & $env:TEMP\SandboxTest.ps1 target\winget\manifests\u\uvw\Rekey\<version>
+   ```
+
+   The sandbox installs Rekey with winget, which should start it with its
+   welcome note. Check the tray icon and that Windows+C copies in Notepad inside
+   the sandbox, then close the sandbox, which discards it.
+
+4. Open the pull request, then check the "Tested manifest locally" box in its
+   body. The Microsoft CLA bot asks you to sign the Contributor License
+   Agreement on your first one; check that box once you have.
+
+   ```sh
+   gh pr create -R microsoft/winget-pkgs --base master --head uvw:uvw.Rekey-<version> \
+     --title "New package: uvw.Rekey version <version>" --body-file target/winget/pr-body.md
+   ```
+
+   Its checks scan the installers with several antivirus engines. A flag the
+   vendor can't confirm as false fails it with `Binary-Validation-Error`.
+
+5. Add the `release` environment's secret `WINGET_TOKEN`: a classic token with
    the `public_repo` and `workflow` scopes. A fine-grained token can't open pull
    requests on another owner's repository. The workflow opens each later
    version's pull request from your fork with
@@ -563,7 +596,7 @@ is `true`.
    the fork with microsoft/winget-pkgs first, and GitHub refuses that sync
    without the `workflow` scope whenever winget-pkgs has changed its own
    workflows.
-5. Set the repository variable `WINGET_ENABLED` to `true`. One command does
+6. Set the repository variable `WINGET_ENABLED` to `true`. One command does
    both, and forks microsoft/winget-pkgs first if you haven't:
    `bash tools/release-setup.sh WINGET_TOKEN WINGET_ENABLED=true`.
 
@@ -640,7 +673,20 @@ hash. After one pull request by hand, each release reaches Scoop on its own, and
 Extras turns down pull requests that only bump the version. To submit it:
 
 1. Open a "Package Request" issue on ScoopInstaller/Extras and wait for a
-   maintainer to accept it.
+   maintainer to accept it. Its criteria ask for a project that's "reasonably
+   well-known and widely used", which for a GitHub project means at least 100
+   stars or 50 forks, so wait for that. Its answers:
+
+   | Field                                | Answer                                                                                                                                        |
+   | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Title                                | `[Request]: Rekey`                                                                                                                            |
+   | Criteria                             | Check all five: the install unpacks a versioned ZIP, with short install and uninstall scripts                                                 |
+   | Name                                 | Rekey                                                                                                                                         |
+   | Description                          | Tray app that makes a Mac keyboard behave like macOS on Windows 11: Cmd shortcuts, Option+arrows, and Caps Lock switching the input language. |
+   | Homepage                             | `https://github.com/uvw/rekey`                                                                                                                |
+   | Download Link(s)                     | `https://github.com/uvw/rekey/releases/download/v<version>/Rekey_<version>_x64_portable.zip`                                                  |
+   | Some Indication of Popularity/Repute | The repository's stars and forks, the Microsoft Store listing, the winget package `uvw.Rekey`, and the Chocolatey package `rekey`             |
+
 2. Fill in the version, URL, and hash from the latest release with Scoop's own
    tool:
 
