@@ -36,6 +36,19 @@ updates:
     groups:
       tools:
         patterns: ["*"]
+  # Copilot CLI, which writes the release notes (docs/releasing.md), never
+  # reaches the exe either.
+  - package-ecosystem: npm
+    directory: /.github/release-notes
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      release-notes:
+        patterns: ["*"]
   # The website's packages never reach the exe either. The Pages workflow
   # publishes the site again once an update merges.
   - package-ecosystem: npm

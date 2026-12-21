@@ -13,8 +13,8 @@ ignores:
   # The website's npm packages and build output: vendored and generated.
   - site/node_modules
   - site/dist
-  # release-please writes it, with lines longer than 80 columns: generated.
-  - CHANGELOG.md
+  # Copilot CLI's npm packages, for the release notes: vendored.
+  - .github/release-notes/node_modules
   # Agent worktrees: copies of this checkout.
   - .claude/worktrees
   # Local-only docs, never committed.

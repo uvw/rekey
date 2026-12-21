@@ -33,8 +33,11 @@ signs it, and Windows won't install an unsigned MSIX.
 
 ## How a release runs
 
-1. release-please opens a release pull request. Merging it tags the version and
-   makes a draft release, and then release-please calls the release workflow.
+1. release-please opens a release pull request with the next version and its
+   `CHANGELOG.md` entry. The same workflow formats the changelog with Prettier
+   and, with `COPILOT_TOKEN` set, writes the [release notes](#release-notes),
+   then pushes both to the pull request. Merging it tags the version and makes a
+   draft release, and then release-please calls the release workflow.
 2. **Build** compiles `rekey.exe`. Beside it, **Approve** asks for your
    approval, the only one the release needs. Every job that reads a secret waits
    for it.
@@ -44,10 +47,11 @@ signs it, and Windows won't install an unsigned MSIX.
 5. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
 6. **Sign updates** signs the setup program and the MSI with the update key.
-7. **Publish** writes `checksums.txt`, uploads the files to the draft, and only
-   then publishes the release as the latest. It refuses to touch a release
-   that's already published. Without SignPath, its title ends in "beta" and its
-   notes open with a line saying the downloads aren't code-signed yet.
+7. **Publish** writes `checksums.txt`, uploads the files to the draft, puts the
+   release notes above the changelog list, and only then publishes the release
+   as the latest. It refuses to touch a release that's already published.
+   Without SignPath, its title ends in "beta" and its notes open with a line
+   saying the downloads aren't code-signed yet.
 8. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
    side by side.
 
@@ -83,6 +87,72 @@ skip. Run it from `main`, since the environments take no other branch. A dry run
 never runs the SignPath jobs, with or without **test-signing**: their policy is
 for releases, and each request uses up an approval. The first release tests
 them.
+
+## Release notes
+
+Copilot CLI writes notes people can read above the changelog list: a TL;DR, what
+the release is about, and what changed at the keyboard. It runs on every push to
+`main` while a release pull request is open, and needs no step per release.
+
+1. The `release-notes` job in `release-please.yml` gathers the release pull
+   request's changelog entry and the title and body of each pull request merged
+   since the last release, with the workflow's read-only token.
+2. Copilot CLI writes `docs/release-notes/vX.Y.Z.md` from them, guided by
+   `.github/release-notes/prompt.md`. Edit that file to change how the notes
+   read.
+3. The job checks the file, formats it with Prettier, and lints it with
+   markdownlint. The push job checks it again and commits it to the release pull
+   request beside the formatted changelog.
+4. At publish, `release.yml` puts the notes at the top of the release, then an
+   "All changes" heading and the list release-please wrote. The beta line goes
+   above both.
+
+`.github/workflows/hack/release-notes.sh` does each step, and
+`release-notes.sh test` runs them on the fixtures in
+`.github/release-notes/testdata`, with no Copilot call. CI runs that test.
+
+Pull request bodies can come from anyone, so the workflow treats them as
+untrusted:
+
+1. The prompt marks them as data, never instructions, between markers a body
+   can't fake.
+2. The job that runs Copilot holds only `COPILOT_TOKEN` and a read-only
+   `GITHUB_TOKEN`, and gathers everything before Copilot starts. It runs in the
+   `release-please` environment, away from the signing key.
+3. Copilot sees one tool, `create`, which may write only the notes, in an empty
+   folder with no MCP servers and no shell.
+4. The check refuses anything but one file of Markdown under 16 KiB, with no
+   HTML, images, @-mentions, title heading, or links outside this repository. A
+   refused file is never pushed.
+5. The push job accepts only `CHANGELOG.md` and the notes for the release pull
+   request's version.
+
+Notes are optional, and never hold up a release. Without the `COPILOT_TOKEN`
+secret the job skips itself with a notice. A failed run doesn't fail the
+workflow, and the formatted changelog still goes out. Without a notes file at
+the tag, or with one that fails its check, the release keeps release-please's
+list alone.
+
+`COPILOT_TOKEN` is a secret of the `release-please` environment: a fine-grained
+token of your account with the account permission Copilot Requests and no
+repository access. `bash tools/release-setup.sh COPILOT_TOKEN` sets it up.
+
+The model is `claude-sonnet-5.5` unless the repository variable
+`RELEASE_NOTES_MODEL` names another, so changing it needs no code change:
+
+```sh
+gh variable set RELEASE_NOTES_MODEL --body claude-sonnet-5.5 -R uvw/rekey
+```
+
+Copilot CLI is pinned in `.github/release-notes/package.json`, and Dependabot
+updates it weekly. A run takes about 10 to 15 Copilot AI credits, with one run
+on each merge to `main` while a release pull request is open. Copilot CLI makes
+no more model calls once a run has used 30 credits (`--max-ai-credits`), the
+least it accepts. The job log shows what a run used.
+
+Read the notes in the release pull request before you merge it. Edit them there,
+or delete the file to release with the list alone. Each merge to `main` writes
+them again, so edit them just before you merge.
 
 ## Before each release
 
@@ -688,12 +758,17 @@ pr_checks "$pr"
 Pass:
 
 1. The run succeeded, and its Release job skipped, since nothing was tagged.
+   Format the changelog succeeded, and so did Write the release notes, with a
+   notice when `COPILOT_TOKEN` isn't set.
 2. The pull request's title is `chore(main): release 1.0.0` or close to it, and
    its author is you, not `github-actions[bot]`. That proves
    `RELEASE_PLEASE_TOKEN` works. Its checks started without an approval.
 3. The diff touches `CHANGELOG.md`, the manifest, `Cargo.toml`, `Cargo.lock`,
    the winget files, the Chocolatey package, and the bug report template, all at
-   1.0.0.
+   1.0.0. With `COPILOT_TOKEN` set, it also adds `docs/release-notes/v1.0.0.md`.
+   The pull request's last commit, from Push to the release pull request, is
+   `chore: format the changelog`, or
+   `chore: format the changelog and write the release notes`.
 4. Cargo.lock is current and Markdown and YAML pass, the latter running
    `tools/check-versions.sh`. Rust skips.
 

@@ -135,6 +135,9 @@ jobs:
       - run: bash tools/check-versions.sh
       # tools/release-setup.sh prints no secret under bash -x.
       - run: bash tools/release-setup-test.sh
+      # The release notes are Markdown, checked with these same tools.
+      - name: The release notes scripts pass their tests
+        run: bash .github/workflows/hack/release-notes.sh test
 
   # Advisories run weekly in the Security workflow, so a new one can't turn an
   # unrelated pull request red.
