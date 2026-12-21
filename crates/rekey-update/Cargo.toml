@@ -8,6 +8,12 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+# The installer tests' build: trusts only the key file REKEY_INSTALL_TEST_KEY names at build
+# time, and asks the local server REKEY_INSTALL_TEST_ORIGIN names at run time instead of
+# GitHub. Debug builds only.
+install-test = ["rekey-core/install-test"]
+
 [dependencies]
 rekey-core.workspace = true
 minisign-verify.workspace = true

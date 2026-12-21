@@ -68,6 +68,21 @@ Microsoft Defender may quarantine the unsigned test copies in a folder it scans.
 If it does, run `pwsh installer/test.ps1 -Root target\installtest` with the
 build folder excluded from scanning.
 
+`pwsh installer/test-update.ps1` updates an installed copy end to end, with no
+admin rights. It builds `rekey.exe` 0.0.1 and 0.0.2 with the `install-test`
+feature, signs 0.0.2's installers with a throwaway minisign key, and serves them
+from a fake GitHub on 127.0.0.1. For the setup program and then the MSI, it
+installs 0.0.1, starts it, runs `rekey.exe update install`, and checks that
+0.0.2 replaced it and started again. It works in `target\updatetest`, finds
+NSIS, WiX, and minisign, and downloads minisign 0.12 when it's missing.
+
+The `install-test` feature makes a debug build the `installtest` instance, with
+its data in the folder `REKEY_INSTALL_TEST_DATA_DIR` names at build time, so
+Explorer or an MSI can start it without the test's environment. It trusts only
+the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
+`REKEY_INSTALL_TEST_ORIGIN` names instead of GitHub. A release build with it
+fails to compile, and a test in `rekey-core` checks that no build turns it on.
+
 ### Checking the Chocolatey and Scoop packages
 
 `installer/test-packages.ps1` checks the Chocolatey package and the Scoop

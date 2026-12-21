@@ -2,6 +2,10 @@
 //!
 //! A named instance (`REKEY_INSTANCE`) gets its own window class and mutexes, so a test copy
 //! of rekey never talks to the user's own. `REKEY_DATA_DIR` moves every file rekey writes.
+//!
+//! The installer tests' build, with the `install-test` feature, is the `installtest` instance
+//! and keeps its files in the folder `REKEY_INSTALL_TEST_DATA_DIR` named at build time, even
+//! when Explorer or an MSI starts it without the test's environment.
 
 use std::path::PathBuf;
 
@@ -66,13 +70,28 @@ impl DaemonFlags {
     }
 }
 
+#[cfg(all(feature = "install-test", not(debug_assertions)))]
+compile_error!("the install-test feature is for the installer tests' debug builds only");
+
+/// The instance a copy is when `REKEY_INSTANCE` is unset.
+#[cfg(not(feature = "install-test"))]
+const DEFAULT_INSTANCE: &str = "default";
+#[cfg(feature = "install-test")]
+const DEFAULT_INSTANCE: &str = "installtest";
+
+/// The data folder a copy uses when `REKEY_DATA_DIR` is unset, or `None` for the user's own.
+#[cfg(not(feature = "install-test"))]
+const DEFAULT_DATA_DIR: Option<&str> = None;
+#[cfg(feature = "install-test")]
+const DEFAULT_DATA_DIR: Option<&str> = Some(env!("REKEY_INSTALL_TEST_DATA_DIR"));
+
 /// The instance name: `default`, or the value of `REKEY_INSTANCE`.
 pub fn instance() -> String {
     std::env::var(INSTANCE_VAR)
         .ok()
         .map(|name| name.trim().to_owned())
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "default".to_owned())
+        .unwrap_or_else(|| DEFAULT_INSTANCE.to_owned())
 }
 
 /// The daemon's hidden window class for an instance.
@@ -96,6 +115,9 @@ pub fn settings_mutex(instance: &str) -> String {
 
 fn base(var: &str) -> PathBuf {
     if let Some(dir) = std::env::var_os(DATA_DIR_VAR).filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    if let Some(dir) = DEFAULT_DATA_DIR {
         return PathBuf::from(dir);
     }
     std::env::var_os(var)
