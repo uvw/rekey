@@ -255,7 +255,10 @@ function Build-InstallTestRekey([string]$root, [string[]]$versions, [string]$pub
     [IO.File]::WriteAllText($manifest, $changed)
     Write-Host "Building the $installTestInstance rekey.exe $version"
     $code = Invoke-Hidden -Capture "cargo" @("build", "--quiet", "-p", "rekey", "--features", "install-test",
-      "--manifest-path", $manifest, "--target-dir", $target) @{
+      "--manifest-path", $manifest) @{
+      # Not --target-dir: build.rs finds the target folder from this when build.build-dir
+      # moves the build folder elsewhere.
+      CARGO_TARGET_DIR = $target
       REKEY_INSTALL_TEST_KEY = $publicKey
       REKEY_INSTALL_TEST_DATA_DIR = $dataDir
       REKEY_INSTALL_TEST_INSTANCE = $installTestInstance
