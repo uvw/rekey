@@ -169,10 +169,7 @@ pub fn clear_records() {
 }
 
 pub fn records() -> Vec<Raw> {
-    RECORDS
-        .lock()
-        .map(|records| records.clone())
-        .unwrap_or_default()
+    RECORDS.lock().map_or_default(|records| records.clone())
 }
 
 pub fn record_count() -> usize {
