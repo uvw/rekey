@@ -27,6 +27,7 @@ use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOWNORMAL, SetTimer};
 
 use crate::log::log;
+use crate::unelevate::Apartment;
 use crate::{crash, win};
 
 /// `CREATE_NO_WINDOW`, so the MSI's `cmd.exe` waiter flashes no console.
@@ -623,7 +624,12 @@ pub(crate) fn system_dir() -> PathBuf {
 
 /// Starts a program or opens a page through the shell. The helper exits right after, so an
 /// installer can replace `rekey.exe`.
+///
+/// `ShellExecuteW` may hand the work to shell extensions that need a single-threaded COM
+/// apartment, so the thread enters one first. A thread already in a multithreaded
+/// apartment stays in it.
 fn launch(program: &Path, parameters: &str) -> Result<(), String> {
+    let _apartment = Apartment::enter().ok();
     let open = win::wide("open");
     let file = win::wide(program);
     let parameters = win::wide(parameters);

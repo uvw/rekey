@@ -352,10 +352,10 @@ pub fn shell_execute(
 }
 
 /// COM for this thread, single-threaded as the shell's objects expect.
-struct Apartment;
+pub(crate) struct Apartment;
 
 impl Apartment {
-    fn enter() -> Result<Self, String> {
+    pub(crate) fn enter() -> Result<Self, String> {
         // SAFETY: no reserved pointer; paired with CoUninitialize in Drop on success.
         let hr = unsafe {
             CoInitializeEx(

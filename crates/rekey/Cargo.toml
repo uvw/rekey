@@ -51,7 +51,9 @@ features = [
 e2e = []
 # The installer tests' build: a test run's own instance, which updates from a fake GitHub on
 # 127.0.0.1 and trusts only a throwaway key. installer/test-update.ps1 builds it. Debug builds
-# only; a release build with it fails to compile.
+# only; a release build with it fails to compile. The guard keys on debug assertions, not the
+# profile, so turning them on for release on purpose, such as with
+# CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true, gets past it.
 install-test = ["rekey-core/install-test", "rekey-update/install-test"]
 
 [lints]
