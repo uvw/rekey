@@ -320,10 +320,7 @@ set_signing_key() {
   fi
   if command -v cygpath >/dev/null 2>&1; then key_file=$(cygpath -u "$key_file"); fi
   [[ -f $key_file ]] || die "no update key at $key_file; check the path given with --key-file or REKEY_UPDATE_KEY_FILE"
-  local tool
-  for tool in xxd b2sum; do
-    command -v $tool >/dev/null 2>&1 || die "$tool isn't installed; Git for Windows ships it"
-  done
+  command -v xxd >/dev/null 2>&1 || die "xxd isn't installed; Git for Windows ships it"
   say "   The minisign key in $key_file."
   local pk
   sk=$(key_hex "$key_file")
@@ -331,12 +328,17 @@ set_signing_key() {
   [[ ${#sk} -eq 316 && ${sk:0:4} == 4564 ]] ||
     die "$key_file isn't an Ed25519 minisign secret key; make one as docs/contributing.md describes"
   [[ ${sk:4:4} == 0000 || ${sk:4:4} == 5363 ]] || die "$key_file uses a KDF minisign doesn't know"
-  # The checksum is BLAKE2b-256 of the algorithm, the key ID, and the secret
-  # key. A password encrypts all but the algorithm, so the checksum fails.
-  [[ $(xxd -r -p <<<"${sk:0:4}${sk:108:144}" | b2sum -l 256 | cut -c1-64) == "${sk:252:64}" ]] ||
-    die "$key_file has a password, which the release job can't type; make a key as docs/contributing.md describes"
-  [[ ${#pk} -eq 84 && ${sk:108:16} == "${pk:4:16}" && ${sk:188:64} == "${pk:20:64}" ]] ||
+  # A key that matches the .pub file has no password, since a password
+  # encrypts the key ID and the secret key. The checksum proves nothing: the
+  # Rust crate and minisign before 2.0 leave it zero on a key without a
+  # password, and minisign skips it on one. A key that doesn't match has a
+  # password when it names scrypt and its checksum isn't the Rust crate's zero.
+  if [[ ${#pk} -ne 84 || ${sk:108:16} != "${pk:4:16}" || ${sk:188:64} != "${pk:20:64}" ]]; then
+    if [[ ${sk:4:4} == 5363 && ${sk:252:64} == *[!0]* ]]; then
+      die "$key_file has a password, which the release job can't type; make a key as docs/contributing.md describes"
+    fi
     die "$key_file isn't the key in crates/rekey-update/rekey-update.pub, the key rekey.exe trusts"
+  fi
   say "   It matches crates/rekey-update/rekey-update.pub and has no password."
   if [[ ${sk:4:4} == 5363 ]]; then
     say "   Its header names scrypt though nothing is encrypted, so it's saved marked"
