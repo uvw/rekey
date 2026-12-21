@@ -11,7 +11,7 @@ interface Props {
 const { variant } = Astro.props;
 ---
 
-<footer class:list={["site-footer", variant]}>
+<footer class:list={["site-footer", variant]} lang="en">
   <div class:list={["footer-grid", { wrap: variant === "home" }]}>
     <div>
       <a class="brand" href={BASE}><BrandLockup /></a>

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { MdastPluginEntry } from "satteri";
 import {
   REPO,
-  docPages,
+  markdownPages,
   pageTitle,
   pageUrl,
   renderedFiles,
@@ -83,7 +83,7 @@ export const docsForSite: MdastPluginEntry = ({ fileURL }) => {
         "value" in label &&
         label.value === linkPath
       ) {
-        const target = Object.keys(docPages).find((path) => {
+        const target = Object.keys(markdownPages).find((path) => {
           const page = pageUrl(path);
           return page !== undefined && url.startsWith(page);
         });

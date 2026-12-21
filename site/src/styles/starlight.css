@@ -109,6 +109,18 @@
   padding-inline-start: 1rem;
 }
 
+/* A table without code holds only words, which shouldn't split. Tables with code hold long paths,
+   which must. */
+.sl-markdown-content table:not(:has(code)) :is(th, td):not(:where(.not-content *)) {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 40rem) {
+  .sl-markdown-content table:not(:has(code)) :is(th, td):not(:where(.not-content *)) {
+    padding-inline: 0.6rem;
+  }
+}
+
 .sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
   padding-inline-end: 1rem;
 }

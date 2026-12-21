@@ -57,7 +57,9 @@ Explorer and Windows Terminal, and the groups you can switch off in settings.
 
 While a game is in focus, Rekey pauses its shortcuts and only Caps Lock keeps
 switching the language. It recognizes full-screen games by their Steam, Epic,
-GOG, and Xbox folders. Add any other game to Excluded apps in settings.
+GOG, and Xbox folders. Add any other game to Excluded apps in settings. Rekey is
+designed with online games in mind, with no kernel driver, virtual input device,
+or macros, though each game sets its own rules.
 
 ## Docs
 
