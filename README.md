@@ -21,9 +21,9 @@ Rekey runs on 64-bit Windows 11. Get the latest version from the
 3. Rekey starts and opens its settings with a welcome note. Its icon stays in
    the notification area; select it to open settings again.
 
-The GitHub downloads are a beta while they aren't code-signed, so Windows
-SmartScreen warns on first launch. Select **More info**, then **Run anyway**. A
-Microsoft Store edition is coming.
+The GitHub downloads aren't code-signed yet, so Windows SmartScreen warns on
+first launch. Select **More info**, then **Run anyway**. A Microsoft Store
+edition is coming.
 
 The release also has an MSI package, `Rekey_<version>_x64.msi`, and a portable
 ZIP, `Rekey_<version>_x64_portable.zip`, that runs from any folder.

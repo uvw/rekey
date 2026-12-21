@@ -442,13 +442,6 @@ NOTES
   body "$notes" "$tmp/body.md" | cmp -s - "$tmp/body.md" || die "test: body changed its own output"
   echo "ok   body puts the notes before the changelog, once"
 
-  # The publish job puts the beta line above the notes once they're in, and a
-  # rerun puts the notes in again, which drops the old beta line for the job to
-  # add once more.
-  { printf '**Beta:** a line above the notes.\n\n' && cat "$tmp/body.md"; } >"$tmp/published.md"
-  body "$notes" "$tmp/published.md" | cmp -s - "$tmp/body.md" || die "test: body kept a line above the notes"
-  echo "ok   body drops what an earlier run put above the notes"
-
   cat >"$tmp/wrapped.md" <<'NOTES'
 ## TL;DR
 

@@ -22,10 +22,10 @@ Get the files from the
 | `Rekey_<version>_x64.msi`          | Your tools expect an MSI. It installs the same way. |
 | `Rekey_<version>_x64_portable.zip` | You'd rather not install. It runs from any folder.  |
 
-The GitHub downloads are a beta while they aren't code-signed, so SmartScreen
-may show "Windows protected your PC" on first launch: select **More info**, then
-**Run anyway**. The [security policy](security.md#checking-a-download) shows how
-to check a download against the release's `checksums.txt`.
+The GitHub downloads aren't code-signed yet, so SmartScreen may show "Windows
+protected your PC" on first launch: select **More info**, then **Run anyway**.
+The [security policy](security.md#checking-a-download) shows how to check a
+download against the release's `checksums.txt`.
 
 ### The setup program
 

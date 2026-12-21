@@ -8,9 +8,10 @@ The launch order chosen on 2026-12-20:
 
 1. **Microsoft Store first.** A Microsoft Store edition, which the Store signs,
    so users see no SmartScreen warning.
-2. **A public repository at the same time.** GitHub downloads are labeled beta.
-   Each beta gets a local Defender scan, and goes to Microsoft or another vendor
-   only when something flags it.
+2. **A public repository at the same time.** The GitHub downloads ship unsigned
+   from 1.0.0, and SmartScreen warns on first launch until SignPath signs them.
+   Each release gets a local Defender scan, and goes to Microsoft or another
+   vendor only when something flags it.
 3. **SignPath Foundation once Rekey has users.** Apply then, sign the GitHub
    downloads, and add Rekey to winget.
 
