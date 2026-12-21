@@ -358,7 +358,21 @@ jobs:
         with:
           name: ${{ needs.sign-installers.result == 'success' && 'installers-signed' || 'installers' }}
           path: dist
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+      # Ubuntu's minisign lags upstream, so this fetches the pinned release and
+      # checks its SHA-256. Given the Ed25519 key, it makes the hashed Ed25519
+      # signature Rekey verifies.
+      - name: Install minisign
+        env:
+          MINISIGN_VERSION: 2.0.1
+          MINISIGN_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
+        run: |
+          archive="minisign-${MINISIGN_VERSION}-linux.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/jedisct1/minisign/releases/download/${MINISIGN_VERSION}/$archive"
+          echo "${MINISIGN_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" minisign-linux/x86_64/minisign
+          sudo install "$RUNNER_TEMP/minisign-linux/x86_64/minisign" /usr/local/bin/minisign
+          minisign -v
       # The trusted comment is the file name, which carries the version. Rekey
       # checks it, so an older signed installer can't pass as a newer one.
       - name: Sign the installers

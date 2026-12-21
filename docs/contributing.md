@@ -327,9 +327,9 @@ The private key never goes in the repository. Create a key pair without a
 password, since the job can't type one, in a folder outside the repository, with
 the [minisign](https://github.com/jedisct1/minisign/releases) command-line tool.
 `.gitignore` skips `*.key` files as a backstop. Rekey verifies only Ed25519
-keys, and the release job's minisign 0.11 signs only with them. minisign 2.0 and
-later make an SLH-DSA key unless you add `-E`; 0.12 and earlier make Ed25519
-keys without it:
+keys, and the release job's minisign 2.0.1 signs with the Ed25519 key it's
+given. minisign 2.0 and later make an SLH-DSA key unless you add `-E`; 0.12 and
+earlier make Ed25519 keys without it:
 
 ```powershell
 minisign -G -E -W -p rekey-update.pub -s rekey-update.key  # minisign 2.0 or later
@@ -384,8 +384,8 @@ holds the DLL's BSD-3-Clause license and the license of every crate in
 license to `tools/about/about.hbs`.
 
 After a dependency change, regenerate the notices with
-[cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.8.4
-(`cargo install --locked cargo-about@0.8.4`) and commit the result:
+[cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.9.3
+(`cargo install --locked cargo-about@0.9.3`) and commit the result:
 
 ```powershell
 cargo about generate --locked -c tools/about/about.toml -m crates/rekey/Cargo.toml -o docs/third-party-notices.md tools/about/about.hbs

@@ -34,6 +34,7 @@ pins=(
   "PSScriptAnalyzer PowerShell/PSScriptAnalyzer PSSCRIPTANALYZER_VERSION - -"
   "WiX nuget:wix WIX_VERSION - -"
   "NSIS sourceforge:nsis/NSIS%203 NSIS_VERSION - NSIS_SHA256"
+  "minisign jedisct1/minisign MINISIGN_VERSION - MINISIGN_SHA256"
 )
 
 # Prints FILE:LINE:VERSION for each place KEY is set, in a step that uses
