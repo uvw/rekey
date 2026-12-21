@@ -8,9 +8,11 @@
 #                      changelog entry, and the title and body of each pull
 #                      request merged since the last release, into OUT, with
 #                      the prompt for Copilot in OUT/prompt.md. Needs GH_TOKEN
-#                      (read-only) and GITHUB_REPOSITORY. It gathers nothing
-#                      when the branch has notes a person wrote: notes whose
-#                      last commit isn't release-pr-push.sh's.
+#                      (read-only) and GITHUB_REPOSITORY. When main has the
+#                      version's notes, it leaves main's copy in OUT/work for
+#                      check, if the branch's differs, and sets copied=true. It
+#                      gathers nothing when the branch has notes a person
+#                      wrote: notes whose last commit isn't release-pr-push.sh's.
 #   gather --fixtures DIR OUT
 #                      the same from DIR/version, DIR/changelog.txt, and
 #                      DIR/pulls.json, with no git or gh.
@@ -125,8 +127,21 @@ gather() {
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the release pull request's version is '$version'"
     echo "$version" >"$out/in/version"
     # Notes a person wrote, on main or on the branch, stay until they delete
-    # them. publish checks them with verify like any other.
+    # them. publish checks them with verify like any other. Only a person puts
+    # notes on main, and the branch takes main's copy, so merging the release
+    # pull request can't conflict over them.
     notes=docs/release-notes/v$version.md
+    if [[ -f $root/$notes ]]; then
+      echo "::notice::main has $notes from a person, so Copilot leaves it as it is"
+      if git -C "$root" show "FETCH_HEAD:$notes" 2>/dev/null | cmp -s - "$root/$notes"; then
+        echo "$branch already has main's $notes"
+        return 0
+      fi
+      cp "$root/$notes" "$out/work/notes.md"
+      echo "$branch takes main's $notes"
+      printf 'found=true\ncopied=true\n' >>"${GITHUB_OUTPUT:-/dev/null}"
+      return 0
+    fi
     if git -C "$root" cat-file -e "FETCH_HEAD:$notes" 2>/dev/null; then
       commit=$(gh api "repos/$repo/commits?sha=$head&path=$notes&per_page=1" \
         --jq '.[0].commit | "\(.author.email) \(.message | split("\n")[0])"')

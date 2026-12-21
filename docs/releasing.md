@@ -151,14 +151,14 @@ model calls once a run has used 30 credits (`--max-ai-credits`), the least it
 accepts. The job log shows what a run used.
 
 Read the notes in the release pull request before you merge it. To write them
-yourself, commit `docs/release-notes/vX.Y.Z.md` in a pull request to `main`. The
-job writes over only a file whose last commit is its own, so your file stays in
-every release pull request until you delete it, and Publish checks it like
-Copilot's: no HTML, images, @-mentions, title heading, or links outside this
-repository, or the release keeps the list alone. You can also edit the file in
-the release pull request, but release-please rebuilds that branch from `main`
-when the changelog entry changes, which drops the edit. To release with the list
-alone, delete the file just before you merge.
+yourself, commit `docs/release-notes/vX.Y.Z.md` in a pull request to `main`.
+Copilot then leaves them, and the job copies your file into the release pull
+request, so merging it can't conflict. Your file stays until you delete it, and
+Publish checks it like Copilot's: no HTML, images, @-mentions, title heading, or
+links outside this repository, or the release keeps the list alone. You can also
+edit the file in the release pull request, but release-please rebuilds that
+branch from `main` when the changelog entry changes, which drops the edit. To
+release with the list alone, delete the file just before you merge.
 
 ## Before each release
 

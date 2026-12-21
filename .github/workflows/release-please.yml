@@ -88,7 +88,8 @@ jobs:
   # job holds only the Copilot token and a read-only token, Copilot can create
   # only the one file, and the file is checked here and again before the push.
   # It leaves notes a person wrote, on main or in the pull request, and publish
-  # checks those as it checks Copilot's. Without a COPILOT_TOKEN secret it does
+  # checks those as it checks Copilot's. Notes on main replace the pull
+  # request's copy, so merging it can't conflict. Without a COPILOT_TOKEN secret it does
   # nothing, and a failure here never fails the run: the release keeps the
   # changelog list alone.
   release-notes:
@@ -140,7 +141,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/workflows/hack/release-notes.sh gather "$RUNNER_TEMP/notes"
       - name: Write the notes with Copilot
-        if: steps.gather.outputs.found == 'true'
+        if: steps.gather.outputs.found == 'true' && steps.gather.outputs.copied != 'true'
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_TOKEN }}
           MODEL: ${{ vars.RELEASE_NOTES_MODEL || 'claude-sonnet-5.5' }}
