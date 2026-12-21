@@ -434,6 +434,10 @@ Any workflow on `main` that names the environment can read them, so changes to
 
 ### Testing the Store package
 
+`installer/test-elevated.ps1` sideloads a test build as "Rekey Install Test" and
+checks how it starts as administrator. The steps below check the real package by
+hand.
+
 Windows installs an MSIX only when a certificate it trusts signed it, and the
 Store signs the real one. To run a build as a packaged app first, sign a copy
 with a test certificate whose subject matches the package's publisher. Quit your
@@ -584,6 +588,8 @@ The release workflow's Chocolatey job writes the ZIP's SHA-256 into
    `choco upgrade rekey --source . -y --force`, and `choco uninstall rekey -y`.
    Rekey should start unelevated after the install and again after the upgrade,
    which Task Manager's Details tab shows under **Elevated**.
+   `installer/test-elevated.ps1` checks the same with a local package and a test
+   build, so this step checks the published ZIP.
 3. Store the key and turn the job on:
 
    ```sh

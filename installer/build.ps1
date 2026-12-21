@@ -14,7 +14,7 @@
 
   -Msix also writes Rekey_<version>_x64.msix, the Microsoft Store package. Its identity
   defaults to the one Partner Center gave the app. It needs makeappx.exe from the Windows
-  SDK.
+  SDK. -MsixOnly writes only the MSIX, and needs neither NSIS nor WiX.
 
 .EXAMPLE
   cargo build --release --locked -p rekey
@@ -28,6 +28,7 @@ param(
   [switch]$Test,
   [string]$DataDir = (Join-Path $env:TEMP "rekey-installtest\data"),
   [switch]$Msix,
+  [switch]$MsixOnly,
   [string]$MsixIdentity = "MaxKostovetski.RekeyforMacKeyboards",
   [string]$MsixDisplayName = "Rekey for Mac Keyboards",
   [string]$MsixPublisher = "CN=D088CE40-2C5C-41C3-85D3-5AE181366F34",
@@ -49,17 +50,20 @@ if (-not $Version) {
 # MSI and Windows file versions take only numbers.
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "$Version isn't a MAJOR.MINOR.PATCH version" }
 
-if (-not $Makensis) {
-  $found = Get-Command makensis -ErrorAction SilentlyContinue
-  $Makensis = if ($found) { $found.Source } else { "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+if ($MsixOnly) { $Msix = $true }
+if (-not $MsixOnly) {
+  if (-not $Makensis) {
+    $found = Get-Command makensis -ErrorAction SilentlyContinue
+    $Makensis = if ($found) { $found.Source } else { "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+  }
+  if (-not (Test-Path $Makensis)) { throw "No makensis; install NSIS 3 or pass -Makensis." }
+  if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
+    throw "No wix; run: dotnet tool install --global wix --version 6.0.2"
+  }
+  $wixVersion = (wix --version) -replace '\+.*', ''
+  wix extension add -g "WixToolset.Util.wixext/$wixVersion" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "wix couldn't add WixToolset.Util.wixext/$wixVersion" }
 }
-if (-not (Test-Path $Makensis)) { throw "No makensis; install NSIS 3 or pass -Makensis." }
-if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
-  throw "No wix; run: dotnet tool install --global wix --version 6.0.2"
-}
-$wixVersion = (wix --version) -replace '\+.*', ''
-wix extension add -g "WixToolset.Util.wixext/$wixVersion" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "wix couldn't add WixToolset.Util.wixext/$wixVersion" }
 
 $OutDir = In-Repo $OutDir
 $stage = Join-Path $OutDir "stage"
@@ -106,24 +110,26 @@ if ($Test) {
   $wixNames = @()
 }
 
-$setup = Join-Path $OutDir "${file}_${Version}_x64-setup.exe"
-& $Makensis /V2 /WX "/DVERSION=$Version" "/DSTAGE=$stage" "/DICON=$icon" "/DWIZARD=$wizard" `
-  "/DOUTFILE=$setup" "/DUPGRADE_CODE=$upgradeCode" @nsisNames (In-Repo "installer/rekey.nsi")
-if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+if (-not $MsixOnly) {
+  $setup = Join-Path $OutDir "${file}_${Version}_x64-setup.exe"
+  & $Makensis /V2 /WX "/DVERSION=$Version" "/DSTAGE=$stage" "/DICON=$icon" "/DWIZARD=$wizard" `
+    "/DOUTFILE=$setup" "/DUPGRADE_CODE=$upgradeCode" @nsisNames (In-Repo "installer/rekey.nsi")
+  if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 
-$msi = Join-Path $OutDir "${file}_${Version}_x64.msi"
-wix build (In-Repo "installer/rekey.wxs") -arch x64 -ext WixToolset.Util.wixext -pdbtype none `
-  -d "Version=$Version" -d "Stage=$stage" -d "Icon=$icon" -d "UpgradeCode=$upgradeCode" `
-  -d "AppComponentGuid=$componentGuid" `
-  @wixNames -o $msi
-if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
-# ICE91 warns that a per-user folder won't follow a per-machine install, which this
-# package never does.
-wix msi validate -sice ICE91 $msi
-if ($LASTEXITCODE -ne 0) { throw "wix msi validate failed" }
+  $msi = Join-Path $OutDir "${file}_${Version}_x64.msi"
+  wix build (In-Repo "installer/rekey.wxs") -arch x64 -ext WixToolset.Util.wixext -pdbtype none `
+    -d "Version=$Version" -d "Stage=$stage" -d "Icon=$icon" -d "UpgradeCode=$upgradeCode" `
+    -d "AppComponentGuid=$componentGuid" `
+    @wixNames -o $msi
+  if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
+  # ICE91 warns that a per-user folder won't follow a per-machine install, which this
+  # package never does.
+  wix msi validate -sice ICE91 $msi
+  if ($LASTEXITCODE -ne 0) { throw "wix msi validate failed" }
 
-Write-Host "Built $setup"
-Write-Host "Built $msi"
+  Write-Host "Built $setup"
+  Write-Host "Built $msi"
+}
 
 if ($Msix) {
   $makeAppx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
