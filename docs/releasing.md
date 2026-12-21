@@ -767,6 +767,25 @@ Pass: Dependency advisories and Workflow audit, online succeed. A failed
 advisories job names a crate advisory, which is a finding to fix, not a workflow
 fault.
 
+### Tool pins
+
+Dependabot can't see the tools the workflows download or pass to an action:
+gitleaks, cargo-about, zizmor, komac, the Microsoft Store CLI, PSScriptAnalyzer,
+WiX, and NSIS. `tool-pins.yml` checks each against its latest stable release
+every week. It keeps one issue labeled `tool-pins` open, listing each pin that's
+behind with every doc and script that names the same version, and closes it once
+none are. A pull request that changes `.github/` gets a dry run instead, which
+fails when a pin moved where the check can't find it.
+
+```sh
+gh workflow run tool-pins.yml
+run=$(last_run tool-pins.yml); gh run watch "$run" --exit-status; run_jobs "$run"
+gh issue list --label tool-pins
+```
+
+Pass: Tool pins against their latest releases succeeds. The issue lists exactly
+the pins that are behind, or no issue is open when none are.
+
 ### Pages
 
 ```sh

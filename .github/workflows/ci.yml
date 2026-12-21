@@ -262,8 +262,10 @@ jobs:
           persist-credentials: false
       - name: Check the packages
         shell: pwsh
+        env:
+          PSSCRIPTANALYZER_VERSION: 1.25.0
         run: |
-          Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
+          Install-PSResource PSScriptAnalyzer -Version $env:PSSCRIPTANALYZER_VERSION -Repository PSGallery -TrustRepository
           ./installer/test-packages.ps1
 
   zizmor:

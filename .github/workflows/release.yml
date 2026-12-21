@@ -248,8 +248,10 @@ jobs:
       # the Chocolatey job or the Scoop bucket after the release is out.
       - name: Check the Chocolatey and Scoop packages
         shell: pwsh
+        env:
+          PSSCRIPTANALYZER_VERSION: 1.25.0
         run: |
-          Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
+          Install-PSResource PSScriptAnalyzer -Version $env:PSSCRIPTANALYZER_VERSION -Repository PSGallery -TrustRepository
           ./installer/test-packages.ps1
       # The runner image has no NSIS, so this fetches the pinned release and
       # checks it against the SHA-256 SourceForge lists for it. curl, since
@@ -257,17 +259,22 @@ jobs:
       # download page instead of the file.
       - name: Install NSIS and WiX
         shell: pwsh
+        env:
+          NSIS_VERSION: "3.13"
+          NSIS_SHA256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
+          WIX_VERSION: 6.0.2
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP "nsis-3.13.zip"
-          curl.exe -fsSL --retry 3 -o $zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip"
-          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download nsis-3.13.zip"; exit 1 }
-          $expected = "BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8"
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) {
-            Write-Error "nsis-3.13.zip doesn't match its SHA-256"; exit 1
+          $name = "nsis-$env:NSIS_VERSION"
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          curl.exe -fsSL --retry 3 -o $zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/$env:NSIS_VERSION/$name.zip"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download $name.zip"; exit 1 }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:NSIS_SHA256) {
+            Write-Error "$name.zip doesn't match its SHA-256"; exit 1
           }
           Expand-Archive $zip $env:RUNNER_TEMP
-          Join-Path $env:RUNNER_TEMP "nsis-3.13" | Out-File -Append $env:GITHUB_PATH
-          dotnet tool install --global wix --version 6.0.2
+          Join-Path $env:RUNNER_TEMP $name | Out-File -Append $env:GITHUB_PATH
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't install WiX $env:WIX_VERSION"; exit 1 }
           Join-Path $env:USERPROFILE ".dotnet\tools" | Out-File -Append $env:GITHUB_PATH
       # The Store identity defaults to the one Partner Center gave the app;
       # repository variables override it.
