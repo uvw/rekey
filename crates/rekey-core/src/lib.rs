@@ -1,4 +1,4 @@
-//! rekey's key engine and config. Pure Rust with no Windows calls, so it tests anywhere.
+//! Rekey's key engine and config. Pure Rust with no Windows calls, so it tests anywhere.
 
 pub mod config;
 pub mod engine;

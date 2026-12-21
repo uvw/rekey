@@ -39,7 +39,7 @@ pub enum Target {
     Command(Command),
     /// Swallow the key.
     Nothing,
-    /// The key with the modifiers physically held, as if rekey weren't running.
+    /// The key with the modifiers physically held, as if Rekey weren't running.
     AsIs,
 }
 

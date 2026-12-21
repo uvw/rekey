@@ -1,4 +1,4 @@
-//! Windows virtual-key codes rekey works with. The values match `VK_*` in the Windows SDK.
+//! Windows virtual-key codes Rekey works with. The values match `VK_*` in the Windows SDK.
 
 pub const BACK: u16 = 0x08;
 pub const TAB: u16 = 0x09;

@@ -7,7 +7,7 @@ use crate::mods::{ModKeys, Mods};
 use crate::rules::{self, App, Chord, Command, Held, Target};
 use std::collections::HashMap;
 
-/// The value rekey puts in `dwExtraInfo` of every event it sends, so the hook skips it.
+/// The value Rekey puts in `dwExtraInfo` of every event it sends, so the hook skips it.
 pub const MARKER: usize = 0x5245_4B59;
 
 /// Who an event came from, as far as the low-level hook can tell.
@@ -58,14 +58,14 @@ pub enum Mode {
     #[default]
     Active,
     /// An excluded app, such as a game, is in focus: Cmd and Option reach Windows as the
-    /// Windows key and Alt, and `CapsLock` still switches the language.
+    /// Windows key and Alt, and Caps Lock still switches the language.
     Excluded,
-    /// The user paused rekey.
+    /// The user paused Rekey.
     Off,
-    /// An elevated window is in focus. Windows calls the hook for none of the keys typed there
-    /// and drops the keys Rekey sends there, so this mode sees only keys caught in the focus
-    /// change. Cmd does nothing and every other key passes through unchanged. When focus
-    /// leaves, [`Engine::resync`] catches up.
+    /// An elevated window is in focus. Windows doesn't call the hook for keys typed there and
+    /// drops the keys Rekey sends there, so this mode sees only keys caught in the focus change.
+    /// Cmd does nothing and every other key passes through unchanged. When focus leaves,
+    /// [`Engine::resync`] catches up.
     Elevated,
 }
 
@@ -110,7 +110,7 @@ pub enum Decision {
 enum Pressed {
     Passed,
     Swallowed,
-    /// rekey sent this key down in its place.
+    /// Rekey sent this key down in its place.
     Mapped(u16),
 }
 
@@ -147,7 +147,7 @@ pub struct Engine {
     mouse_hook: bool,
     /// A bare F11 waiting for Cmd to come up.
     pending_f11: bool,
-    /// Windows saw the physical left Option go down, rather than holding an Alt of rekey's.
+    /// Windows saw the physical left Option go down, rather than holding an Alt of Rekey's.
     option_passed: bool,
     /// Nothing but Ctrl went down, and no button, since the Cmd layer began.
     cmd_alone: bool,
@@ -249,8 +249,8 @@ impl Engine {
         Decision::Swallow(adopted)
     }
 
-    /// Turns Windows keys held since an excluded app, a pause, or an elevated window into Cmd, so that
-    /// Cmd+L in the app now in focus doesn't lock the PC.
+    /// Turns Windows keys held since an excluded app, a pause, or an elevated window into Cmd,
+    /// so Cmd+L in the app in focus doesn't lock the PC.
     fn adopt_held_cmd(&mut self, vk: u16, down: bool, out: &mut Vec<Output>) {
         let raw = std::mem::replace(&mut self.raw_win, ModKeys::NONE);
         let dead = std::mem::replace(&mut self.dead_cmd, ModKeys::NONE);
@@ -275,10 +275,9 @@ impl Engine {
     }
 
     /// Notes a key another program sent, which passes through unchanged. The engine never
-    /// counts it as held, so a Windows key from another program never becomes Cmd. When the
-    /// program releases a modifier Windows held for Rekey or the user, Windows lets go of it,
-    /// so the next shortcut presses it again. When the program presses that modifier back,
-    /// Windows holds it again, and the user's release lets go of it.
+    /// counts it as held, so another program's Windows key never becomes Cmd. A program that
+    /// releases a modifier Windows held for Rekey or the user takes it from Windows, so the next
+    /// shortcut presses it again. Once the program presses it back, the user's release lets go.
     pub fn on_other_program_key(&mut self, event: KeyEvent) {
         if let Some(key) = ModKeys::from_vk(event.vk) {
             if event.down {
@@ -379,8 +378,8 @@ impl Engine {
         let mut windows = collect(ModKeys::ANY.iter().filter(|k| held(k.vk())));
         // On an AltGr layout, Windows wraps AltGr in a left Ctrl of its own. Raw input reports
         // only what the keyboard sends, so that Ctrl is AltGr's, and its release comes with
-        // AltGr's. When Rekey pressed a left Ctrl itself, Windows may still hold that one
-        // instead, as on a layout where right Alt is plain Alt, so Rekey lets go of it.
+        // AltGr's. If Rekey pressed a left Ctrl itself, Windows may hold that one instead, as
+        // on a layout where right Alt is plain Alt. Rekey lets go of it.
         let rekeys = self.os.without(self.phys) | self.dropped;
         if windows.contains(ModKeys::RALT | ModKeys::LCTRL)
             && physical.contains(ModKeys::RALT)
@@ -463,7 +462,7 @@ impl Engine {
         out
     }
 
-    /// Releases everything rekey sent and forgets every held key. In `Mode::Elevated` Windows
+    /// Releases everything Rekey sent and forgets every held key. In `Mode::Elevated` Windows
     /// may drop these releases, so the next [`Engine::resync`] still counts the modifiers as
     /// possibly Rekey's.
     pub fn reset(&mut self, mode: Mode) -> Vec<Output> {
@@ -566,7 +565,7 @@ impl Engine {
                 self.os.remove(ModKeys::LWIN);
                 self.touched = true;
             }
-            // An Alt that is rekey's goes with Cmd, so Cmd+Tab commits even with Option held.
+            // An Alt that is Rekey's goes with Cmd, so Cmd+Tab commits even with Option held.
             let rekeys_alt = self.phys.contains(ModKeys::LALT) && !self.option_passed;
             let want = self.natural();
             self.restore_to(
@@ -621,7 +620,7 @@ impl Engine {
 
     fn on_ctrl_shift(&mut self, mod_key: ModKeys, down: bool) -> Decision {
         if down {
-            // A repeat while Windows doesn't see the key means rekey released it for a target.
+            // A repeat while Windows doesn't see the key means Rekey released it for a target.
             let repeat = self.phys.contains(mod_key);
             self.phys.insert(mod_key);
             if repeat || self.os.contains(mod_key) {
@@ -633,7 +632,7 @@ impl Engine {
             }
             return Decision::Pass;
         }
-        // A key the engine never saw go down was down before rekey started, so Windows has it.
+        // A key the engine never saw go down was down before Rekey started, so Windows has it.
         let seen = self.phys.contains(mod_key);
         self.phys.remove(mod_key);
         if self.os.contains(mod_key) || !seen {
