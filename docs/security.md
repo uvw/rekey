@@ -71,3 +71,7 @@ Check one with the [GitHub CLI](https://cli.github.com):
 ```powershell
 gh attestation verify <file> --repo uvw/rekey
 ```
+
+Each release also has an SBOM, `Rekey_<version>_x64.spdx.json`: SPDX 2.3 JSON
+that lists `rekey.exe`, the crates and the Rust standard library linked into it,
+and `WebView2Loader.dll`. It names both files by SHA-256.

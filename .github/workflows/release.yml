@@ -1,9 +1,10 @@
 name: Release
 
 # Builds rekey.exe, packages it as the portable ZIP, the setup program, the MSI,
-# and the Store MSIX, signs what it can, and publishes the release. Then it
-# updates the website, the Microsoft Store, winget, and Chocolatey. First it
-# checks that the tag is a version on main, and runs all of CI on its commit.
+# and the Store MSIX, installs them on a fresh runner, signs what it can, and
+# publishes the release. Then it updates the website, the Microsoft Store,
+# winget, and Chocolatey. First it checks that the tag is a version on main, and
+# runs all of CI on its commit.
 # release-please calls it once its release pull request merges and the draft
 # release exists. It also runs by hand for an existing tag, or as a dry run that
 # builds and packages but publishes nothing. A dry run with test-signing checked
@@ -235,6 +236,16 @@ jobs:
             Write-Error "rekey.exe --version printed '$printed', not 'rekey $env:VERSION'"; exit 1
           }
           $printed
+      # One SBOM covers every package, since each installs this rekey.exe and
+      # this WebView2Loader.dll. It names both by SHA-256, so it's made from the
+      # signed exe once SignPath signs it. cargo tree needs no pinned toolchain.
+      - name: Write the SBOM
+        shell: bash
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          mkdir sbom
+          bash .github/workflows/hack/sbom.sh make "$VERSION" target/release "sbom/Rekey_${VERSION}_x64.spdx.json"
       # The DLL's license must travel with it.
       - name: Make the portable ZIP
         shell: pwsh
@@ -333,6 +344,11 @@ jobs:
           name: portable
           path: release-files/*
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom/*
+          if-no-files-found: error
       # A dry run that signs leaves validly signed installers that aren't a
       # release, so its installers and signatures expire after a day.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -377,13 +393,48 @@ jobs:
           path: signed/*
           if-no-files-found: error
 
+  # Installs the final files, signed or not, on a runner that built none of them:
+  # the setup program and the MSI, each checked, then uninstalled, and the ZIP's
+  # rekey.exe. It holds no secret. Nothing is signed with the update key,
+  # attested, or published until it passes.
+  install-test:
+    name: Install test
+    needs: [eligibility, build, package, sign-installers]
+    if: always() && needs.package.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-installers.result)
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.eligibility.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portable
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign-installers.result == 'success' && 'installers-signed' || 'installers' }}
+          path: dist
+      - name: Install, check, and uninstall each release file
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: ./installer/test-release.ps1 -Dist dist -Version $env:VERSION
+
   # Signs each installer with the update key. An installed Rekey refuses an
   # update whose signature fails. The key reaches only this job, which builds
   # nothing and can't write to the repository.
   sign:
     name: Sign updates
-    needs: [eligibility, build, package, sign-installers, approve]
-    if: always() && needs.package.result == 'success' && needs.approve.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-installers.result)
+    needs: [eligibility, build, sign-installers, install-test, approve]
+    if: always() && needs.install-test.result == 'success' && needs.approve.result == 'success'
     environment: release
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -463,6 +514,10 @@ jobs:
           path: dist
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: sbom
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
           name: ${{ needs.sign-installers.result == 'success' && 'installers-signed' || 'installers' }}
           path: dist
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -483,8 +538,8 @@ jobs:
 
   publish:
     name: Publish
-    needs: [eligibility, package, sign-installers, sign, attest]
-    if: always() && needs.attest.result == 'success' && !inputs.dry-run
+    needs: [eligibility, sign-installers, install-test, sign, attest]
+    if: always() && needs.attest.result == 'success' && needs.install-test.result == 'success' && !inputs.dry-run
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -498,6 +553,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: portable
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
           path: dist
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

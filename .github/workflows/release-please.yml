@@ -49,7 +49,7 @@ jobs:
           TAG: ${{ steps.release.outputs.tag_name }}
         run: |
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
-            echo "::error::release-please made the draft release, but $TAG doesn't exist. Create the tag as an admin, then run release.yml with it (docs/releasing.md, What only a release can check)."
+            echo "::error::release-please made the draft release, but $TAG doesn't exist. Create the tag as an admin, then run release.yml with it (docs/releasing.md, When it fails)."
             exit 1
           fi
 
