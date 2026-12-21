@@ -2,8 +2,8 @@ name: Admin
 
 # Starts test copies of Rekey as administrator on a hosted runner, whose jobs
 # run elevated: rekey.exe itself, a sideloaded MSIX, and a Chocolatey install,
-# upgrade, and uninstall. installer/test-elevated.ps1 does the work and checks
-# the runner's UAC setting and token first.
+# upgrade, and uninstall. installer/test-elevated.ps1 does the work and reports
+# the runner's UAC settings and token first.
 
 on:
   pull_request:
@@ -42,9 +42,11 @@ jobs:
           persist-credentials: false
       # Installs the toolchain rust-toolchain.toml pins.
       - run: rustup toolchain install
+      # The job's token is elevated with no linked token, though EnableLUA is 1,
+      # so Rekey takes the path it takes with UAC off: it runs as it is.
       - name: Run the elevated checks
         shell: pwsh
-        run: ./installer/test-elevated.ps1
+        run: ./installer/test-elevated.ps1 -Expect Only
       - name: Keep the report and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

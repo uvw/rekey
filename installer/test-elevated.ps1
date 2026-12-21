@@ -335,6 +335,10 @@ function Test-Choco($plan, [string]$elevation) {
   $runValue = (Get-ItemProperty $runKey -Name rekey -ErrorAction SilentlyContinue).rekey
   $setRun = -not $runValue -and -not (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\Rekey"))
   if ($setRun) {
+    if (-not (Test-Path $runKey)) {
+      New-Item -Force $runKey | Out-Null
+      $script:runKeyMade = $true
+    }
     Set-ItemProperty $runKey -Name rekey -Value "`"$exe`""
     $script:runValueSet = $true
   }
@@ -416,6 +420,7 @@ function Invoke-ElevatedTests($plan) {
     Stop-TestCopies
     if ($script:chocoInstalled) { Choco @("uninstall", "rekey", "--force") | Out-Null }
     if ($script:runValueSet) { Remove-ItemProperty $runKey -Name rekey -ErrorAction SilentlyContinue }
+    if ($script:runKeyMade) { Remove-Item $runKey -ErrorAction SilentlyContinue }
     if ($script:msixAdded) { Get-AppxPackage $msixName | Remove-AppxPackage -ErrorAction SilentlyContinue }
     if ($script:certTrusted) {
       Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -EQ $plan.Thumbprint | Remove-Item
@@ -455,7 +460,11 @@ try {
     Say "`nDry run: everything is ready. The elevated run would be:"
     Say "      $self $($arguments -join ' ')"
   } elseif ([RekeyToken]::Elevation($PID) -ne "Not") {
-    Invoke-ElevatedTests $plan
+    try {
+      Invoke-ElevatedTests $plan
+    } catch {
+      Check "the elevated run finishes: $($_.Exception.Message)" $false
+    }
   } else {
     Write-Host "`nAsking for administrator rights once, for the elevated part"
     Remove-Item $reportFile -ErrorAction SilentlyContinue
