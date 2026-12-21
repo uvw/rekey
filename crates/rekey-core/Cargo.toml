@@ -15,8 +15,8 @@ toml.workspace = true
 thiserror.workspace = true
 
 [features]
-# The installer tests' build: the `installtest` instance, with its data in the folder
-# REKEY_INSTALL_TEST_DATA_DIR names at build time. Debug builds only.
+# The installer tests' build: the instance REKEY_INSTALL_TEST_INSTANCE names at build time,
+# with its data in the folder REKEY_INSTALL_TEST_DATA_DIR names. Debug builds only.
 install-test = []
 
 [dev-dependencies]

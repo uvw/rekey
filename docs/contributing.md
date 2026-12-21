@@ -62,7 +62,7 @@ installs, updates, and uninstalls them in a scratch folder,
 `%TEMP%\rekey-installtest` unless `-Root` names another. They use their own Run
 value, window class, and data folder, so your own Rekey keeps running untouched,
 and the script checks that at the end. `build.ps1 -Test` takes the data folder
-as `-DataDir`.
+as `-DataDir` and the instance as `-Instance`.
 
 Microsoft Defender may quarantine the unsigned test copies in a folder it scans.
 If it does, run `pwsh installer/test.ps1 -Root target\installtest` with the
@@ -76,23 +76,25 @@ installs 0.0.1, starts it, runs `rekey.exe update install`, and checks that
 0.0.2 replaced it and started again. It works in `target\updatetest`, finds
 NSIS, WiX, and minisign, and downloads minisign 2.0.1 when it's missing.
 
-The `install-test` feature makes a debug build the `installtest` instance, with
-its data in the folder `REKEY_INSTALL_TEST_DATA_DIR` names at build time, so
-Explorer or an MSI can start it without the test's environment. It trusts only
-the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
+The `install-test` feature makes a debug build the instance
+`REKEY_INSTALL_TEST_INSTANCE` names at build time, with its data in the folder
+`REKEY_INSTALL_TEST_DATA_DIR` names, so Explorer or an MSI can start it without
+the test's environment. Each test run names its own instance, such as
+`installtest-update-<pid>`, so two runs at once never find each other's copies.
+It trusts only the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
 `REKEY_INSTALL_TEST_ORIGIN` names instead of GitHub. A release build with it
 fails to compile, and a test in `rekey-core` checks that no build turns it on.
 
-`pwsh installer/test-elevated.ps1` starts `installtest` copies as administrator,
-behind one UAC prompt: `rekey.exe` itself, the MSIX signed with a throwaway
-certificate and sideloaded, and, when Chocolatey is installed, a local package
-that it installs, upgrades twice, and uninstalls, with the portable ZIP served
-from 127.0.0.1. With UAC on, each copy must start itself again through Explorer
-with `--relaunched` at medium integrity. With an elevated token that has no
-linked token, as with UAC off, it must run as it is and warn once. The script
-removes everything it made and writes `target\elevatedtest\report.txt`.
-`-DryRun` builds and prepares everything without elevating. The Admin workflow
-runs it on a hosted runner, whose job token is elevated with no linked token.
+`pwsh installer/test-elevated.ps1` starts test copies as administrator, behind
+one UAC prompt: `rekey.exe` itself, the MSIX signed with a throwaway certificate
+and sideloaded, and, when Chocolatey is installed, a local package that it
+installs, upgrades twice, and uninstalls, with the portable ZIP served from
+127.0.0.1. With UAC on, each copy must start itself again through Explorer with
+`--relaunched` at medium integrity. With an elevated token that has no linked
+token, as with UAC off, it must run as it is and warn once. The script removes
+everything it made and writes `target\elevatedtest\report.txt`. `-DryRun` builds
+and prepares everything without elevating. The Admin workflow runs it on a
+hosted runner, whose job token is elevated with no linked token.
 
 ### Checking the Chocolatey and Scoop packages
 

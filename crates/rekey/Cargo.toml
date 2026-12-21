@@ -49,7 +49,7 @@ features = [
 # Lets REKEY_E2E_TYPED_TAG count the live check's injected keys as typed in a release
 # build. Debug builds always honor it.
 e2e = []
-# The installer tests' build: the `installtest` instance, which updates from a fake GitHub on
+# The installer tests' build: a test run's own instance, which updates from a fake GitHub on
 # 127.0.0.1 and trusts only a throwaway key. installer/test-update.ps1 builds it. Debug builds
 # only; a release build with it fails to compile.
 install-test = ["rekey-core/install-test", "rekey-update/install-test"]

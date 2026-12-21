@@ -3,9 +3,10 @@
 //! A named instance (`REKEY_INSTANCE`) gets its own window class and mutexes, so a test copy
 //! of rekey never talks to the user's own. `REKEY_DATA_DIR` moves every file rekey writes.
 //!
-//! The installer tests' build, with the `install-test` feature, is the `installtest` instance
-//! and keeps its files in the folder `REKEY_INSTALL_TEST_DATA_DIR` named at build time, even
-//! when Explorer or an MSI starts it without the test's environment.
+//! The installer tests' build, with the `install-test` feature, is the instance
+//! `REKEY_INSTALL_TEST_INSTANCE` names at build time, one per test run, and keeps its files in
+//! the folder `REKEY_INSTALL_TEST_DATA_DIR` names, even when Explorer or an MSI starts it
+//! without the test's environment.
 
 use std::path::PathBuf;
 
@@ -77,7 +78,7 @@ compile_error!("the install-test feature is for the installer tests' debug build
 #[cfg(not(feature = "install-test"))]
 const DEFAULT_INSTANCE: &str = "default";
 #[cfg(feature = "install-test")]
-const DEFAULT_INSTANCE: &str = "installtest";
+const DEFAULT_INSTANCE: &str = env!("REKEY_INSTALL_TEST_INSTANCE");
 
 /// The data folder a copy uses when `REKEY_DATA_DIR` is unset, or `None` for the user's own.
 #[cfg(not(feature = "install-test"))]

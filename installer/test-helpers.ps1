@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Shared pieces of the installer tests that start Rekey: finding the build tools, building
-  the "installtest" copies, a fake GitHub on 127.0.0.1, and the user's own Rekey's state.
+  the test copies, a fake GitHub on 127.0.0.1, and the user's own Rekey's state.
 
 .DESCRIPTION
   Dot-source it: . (Join-Path $PSScriptRoot "test-helpers.ps1"). Every process it starts
@@ -11,7 +11,8 @@
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $installTestName = "Rekey Install Test"
-$installTestDaemon = "rekey.daemon.installtest"
+$installTestInstance = $null
+$installTestDaemon = $null
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 
 Add-Type -Namespace RekeyTest -Name Win -MemberDefinition @'
@@ -81,6 +82,14 @@ public sealed class RekeyTestServer {
   }
 }
 '@
+
+# Names this run's instance, such as installtest-update-<pid>. Each run's copies get their own
+# window class, mutexes, Run value, and WebView2 profile, so two test runs at once never find
+# each other's copies.
+function Use-TestInstance([string]$name) {
+  $script:installTestInstance = $name
+  $script:installTestDaemon = "rekey.daemon.$name"
+}
 
 function Wait-Until([scriptblock]$condition, [int]$seconds = 30) {
   $deadline = (Get-Date).AddSeconds($seconds)
@@ -226,9 +235,11 @@ function Get-MinisignKeyArgs([string]$minisign) {
 
 # Builds rekey.exe with the install-test feature as each of $versions, from a copy of the
 # workspace whose version is changed, and returns a folder per version holding rekey.exe and
-# WebView2Loader.dll. The copies trust $publicKey and keep their files in $dataDir. Debug
-# builds, which the feature requires; they share one target folder.
+# WebView2Loader.dll. The copies are the instance Use-TestInstance named, trust $publicKey,
+# and keep their files in $dataDir. Debug builds, which the feature requires; they share one
+# target folder.
 function Build-InstallTestRekey([string]$root, [string[]]$versions, [string]$publicKey, [string]$dataDir) {
+  if (-not $installTestInstance) { throw "Call Use-TestInstance before Build-InstallTestRekey" }
   $target = Join-Path $root "cargo-target"
   $bins = @{}
   foreach ($version in $versions) {
@@ -242,11 +253,12 @@ function Build-InstallTestRekey([string]$root, [string[]]$versions, [string]$pub
     $changed = $text -replace '(?m)^version = "[^"]+"', "version = `"$version`""
     if ($changed -eq $text) { throw "Cargo.toml has no workspace version line" }
     [IO.File]::WriteAllText($manifest, $changed)
-    Write-Host "Building the installtest rekey.exe $version"
+    Write-Host "Building the $installTestInstance rekey.exe $version"
     $code = Invoke-Hidden -Capture "cargo" @("build", "--quiet", "-p", "rekey", "--features", "install-test",
       "--manifest-path", $manifest, "--target-dir", $target) @{
       REKEY_INSTALL_TEST_KEY = $publicKey
       REKEY_INSTALL_TEST_DATA_DIR = $dataDir
+      REKEY_INSTALL_TEST_INSTANCE = $installTestInstance
     }
     if ($code -ne 0) { throw "cargo build of $version failed" }
     $bin = Join-Path $root "bin-$version"

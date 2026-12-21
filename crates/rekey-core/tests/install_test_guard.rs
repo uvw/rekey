@@ -13,7 +13,8 @@ fn cargo() -> Command {
     command
         .current_dir(workspace())
         .env_remove("REKEY_INSTALL_TEST_KEY")
-        .env_remove("REKEY_INSTALL_TEST_DATA_DIR");
+        .env_remove("REKEY_INSTALL_TEST_DATA_DIR")
+        .env_remove("REKEY_INSTALL_TEST_INSTANCE");
     command
 }
 
@@ -57,6 +58,7 @@ fn a_release_build_refuses_install_test() {
         .arg(&target)
         .env("REKEY_INSTALL_TEST_KEY", "unused.pub")
         .env("REKEY_INSTALL_TEST_DATA_DIR", "unused")
+        .env("REKEY_INSTALL_TEST_INSTANCE", "unused")
         .output()
         .expect("cargo runs");
     let errors = String::from_utf8_lossy(&output.stderr);
