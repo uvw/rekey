@@ -4,7 +4,7 @@
     "homepage": "https://uvw.github.io/rekey/",
     "license": "MIT",
     "notes": [
-        "Start Rekey from the Start menu, under Scoop Apps. Its settings turn on Start with Windows.",
+        "Start Rekey from the Start menu, under Scoop Apps. Turn on Start with Windows in its settings.",
         "Quit Rekey from its tray menu before you run 'scoop update rekey': Scoop doesn't update an app that's running. Then start Rekey again from the Start menu."
     ],
     "architecture": {
