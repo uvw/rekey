@@ -4,7 +4,7 @@
 #
 #   release-approval  You as the required reviewer, no secrets. main and v*.
 #   release           The signing and publishing secrets. main and v*.
-#   release-please    RELEASE_PLEASE_TOKEN alone. main only.
+#   release-please    RELEASE_PLEASE_TOKEN and COPILOT_TOKEN. main only.
 #
 # With no names, it creates or corrects the three environments, then sets each
 # required secret that isn't set yet: RELEASE_PLEASE_TOKEN and
@@ -15,7 +15,7 @@
 #   Secrets:   RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY WINGET_TOKEN
 #              PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID
 #              PARTNER_CENTER_CLIENT_ID PARTNER_CENTER_CLIENT_SECRET
-#              SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY
+#              SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY COPILOT_TOKEN
 #   Variables: WINGET_ENABLED STORE_PRODUCT_ID SIGNPATH_ORGANIZATION_ID
 #              CHOCOLATEY_ENABLED
 #              MSIX_IDENTITY_NAME MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY_NAME
@@ -45,7 +45,7 @@ pub_file=$root/crates/rekey-update/rekey-update.pub
 
 secrets=(RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY WINGET_TOKEN
   PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID PARTNER_CENTER_CLIENT_ID
-  PARTNER_CENTER_CLIENT_SECRET SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY)
+  PARTNER_CENTER_CLIENT_SECRET SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY COPILOT_TOKEN)
 required=(RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY)
 variables=(WINGET_ENABLED STORE_PRODUCT_ID SIGNPATH_ORGANIZATION_ID CHOCOLATEY_ENABLED
   MSIX_IDENTITY_NAME MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY_NAME MSIX_DISPLAY_NAME)
@@ -62,10 +62,14 @@ is_one_of() {
   [[ " $* " == *" $word "* ]]
 }
 
-# The environment that holds a secret. release-please runs on every push to
-# main, so its token lives apart from the signing secrets.
+# The environment that holds a secret. The release-please and release notes
+# jobs run on every push to main, so their tokens live apart from the signing
+# secrets.
 secret_env() {
-  if [[ $1 == RELEASE_PLEASE_TOKEN ]]; then echo release-please; else echo release; fi
+  case $1 in
+  RELEASE_PLEASE_TOKEN | COPILOT_TOKEN) echo release-please ;;
+  *) echo release ;;
+  esac
 }
 
 dry_run=false
@@ -386,6 +390,28 @@ set_winget_token() {
   save_secret WINGET_TOKEN
 }
 
+set_copilot_token() {
+  say "   A fine-grained token of your account with the account permission Copilot"
+  say "   Requests and no repository access. The release notes job runs Copilot CLI"
+  say "   with it, and each run spends Copilot AI credits from your account"
+  say "   (docs/releasing.md). The page opens with the name, owner, expiry, and the"
+  say "   permission filled in; Generate token and copy it."
+  local url="https://github.com/settings/personal-access-tokens/new?name=rekey+release+notes+$today&description=Copilot+CLI+writes+the+Rekey+release+notes&target_name=$login&expires_in=366&copilot_requests=write"
+  if $dry_run; then
+    say "   would open $url"
+    say "   and save the pasted token in the release-please environment"
+    return
+  fi
+  open_url "$url"
+  read_secret "Copilot token"
+  # Checking the Copilot Requests permission itself would spend a request.
+  local who
+  who=$(GH_TOKEN=$value gh api user -q .login 2>/dev/null) || who=
+  [[ -n $who ]] || die "GitHub doesn't accept that token"
+  say "   GitHub accepts it as $who's token."
+  save_secret COPILOT_TOKEN
+}
+
 # For the secrets that come from Partner Center or SignPath rather than from a
 # GitHub token page.
 set_pasted() {
@@ -414,6 +440,7 @@ set_secret() {
   RELEASE_PLEASE_TOKEN) set_release_please_token ;;
   REKEY_UPDATE_SIGNING_KEY) set_signing_key ;;
   WINGET_TOKEN) set_winget_token ;;
+  COPILOT_TOKEN) set_copilot_token ;;
   PARTNER_CENTER_TENANT_ID) set_pasted "$1" "The tenant ID of the Microsoft Entra application in Partner Center." ;;
   PARTNER_CENTER_SELLER_ID) set_pasted "$1" "Your seller ID, under Partner Center's Account settings." ;;
   PARTNER_CENTER_CLIENT_ID) set_pasted "$1" "The client ID of the Microsoft Entra application in Partner Center." ;;
@@ -494,9 +521,9 @@ fi
 
 say ""
 if $dry_run; then
-  say "Every secret and variable the release workflow reads, after a real run:"
+  say "Every secret and variable the release workflows read, after a real run:"
 else
-  say "Every secret and variable the release workflow reads:"
+  say "Every secret and variable the release workflows read:"
 fi
 for name in "${secrets[@]}"; do
   state="not set"

@@ -237,6 +237,7 @@ a variable as `NAME=value`, or `NAME=` to delete it:
 
 ```sh
 bash tools/release-setup.sh RELEASE_PLEASE_TOKEN   # renew an expired token
+bash tools/release-setup.sh COPILOT_TOKEN          # the release notes token
 bash tools/release-setup.sh WINGET_TOKEN WINGET_ENABLED=true
 ```
 
@@ -281,8 +282,9 @@ environment, which every job that reads a secret waits for. The
    and tags. Under **Required reviewers**, add yourself and leave self-review
    allowed. It holds no secrets.
 5. Add a third environment, `release-please`, with no reviewers and the branch
-   `main` only, for the `RELEASE_PLEASE_TOKEN` secret, so the job that runs on
-   every push to `main` stays apart from the signing secrets.
+   `main` only, for the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets, so
+   the jobs that run on every push to `main` stay apart from the signing
+   secrets.
 
 The `release` environment's secrets rely on its branch rule, not on a review.
 Any workflow on `main` that names the environment can read them, so changes to
