@@ -45,23 +45,29 @@ jobs:
       - id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Before the first release there's nothing to link, and the site links the
-      # releases page instead.
+      # releases page instead. Any other error fails the run, so a blip can't
+      # publish a site without its download links.
       - name: Find the latest published release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2> /dev/null || true)
-          if [[ -z "$tag" ]]; then
-            echo "No published release yet."
-            exit 0
+          # On an error, gh api prints the response body to stdout and the
+          # status to stderr.
+          if ! tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2> "$RUNNER_TEMP/gh-error"); then
+            if grep -q 'HTTP 404' "$RUNNER_TEMP/gh-error"; then
+              echo "No published release yet."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/gh-error" >&2
+            exit 1
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
             { echo "::error::The latest release's tag isn't a version: $tag"; exit 1; }
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       # No npm cache: the publish job pushes what this job builds.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: tools/.nvmrc
       - run: npm ci --prefix site
@@ -117,7 +123,11 @@ jobs:
           # Pages would run Jekyll otherwise, which drops Astro's _astro folder.
           touch .nojekyll
           git add -A
-          if git diff --cached --quiet; then
+          # Pagefind's index, its entry file, and its metadata differ between
+          # builds of the same pages. Its fragments hold each page's indexed
+          # text, so the search changes only when they or the pages do. A
+          # changed site commits the new index with the rest.
+          if git diff --cached --quiet -- . ':!pagefind/index/' ':!pagefind/pagefind-entry.json' ':!pagefind/*.pf_meta'; then
             echo "The site hasn't changed."
             exit 0
           fi

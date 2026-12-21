@@ -226,7 +226,9 @@ out only when a commit spans several areas. Keep the body to one or two
 sentences on what changed and why.
 
 release-please makes a release for `feat` and `fix` commits and lists them in
-`CHANGELOG.md`.
+`CHANGELOG.md`. The bodies of their pull requests feed the
+[release notes](releasing.md#release-notes), so say there what the change means
+for someone at the keyboard.
 
 No AI attribution. Commit messages, tags, release notes, and pull request bodies
 carry no AI attribution, such as a `Co-Authored-By` trailer for an AI tool, and

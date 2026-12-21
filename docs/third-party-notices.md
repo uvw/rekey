@@ -866,19 +866,22 @@ SOFTWARE.
 
 ```
 
-### MIT License: minisign-verify 0.3.2, windows-core 0.100.0, windows-link 0.100.0, windows-link 0.2.1, windows-result 0.100.0, windows-strings 0.100.0, windows-sys 0.61.2, windows-webview 0.100.0, windows-window 0.100.0
+### MIT License: minisign-verify 0.3.2, windows-core 0.101.0, windows-implement 0.101.0, windows-interface 0.101.0, windows-link 0.101.0, windows-link 0.2.1, windows-result 0.101.0, windows-strings 0.101.0, windows-sys 0.101.0, windows-sys 0.61.2, windows-webview 0.101.0, windows-window 0.101.0
 
 Used by:
 
 - [minisign-verify 0.3.2](https://crates.io/crates/minisign-verify/0.3.2)
-- [windows-core 0.100.0](https://crates.io/crates/windows-core/0.100.0)
-- [windows-link 0.100.0](https://crates.io/crates/windows-link/0.100.0)
+- [windows-core 0.101.0](https://crates.io/crates/windows-core/0.101.0)
+- [windows-implement 0.101.0](https://crates.io/crates/windows-implement/0.101.0)
+- [windows-interface 0.101.0](https://crates.io/crates/windows-interface/0.101.0)
+- [windows-link 0.101.0](https://crates.io/crates/windows-link/0.101.0)
 - [windows-link 0.2.1](https://crates.io/crates/windows-link/0.2.1)
-- [windows-result 0.100.0](https://crates.io/crates/windows-result/0.100.0)
-- [windows-strings 0.100.0](https://crates.io/crates/windows-strings/0.100.0)
+- [windows-result 0.101.0](https://crates.io/crates/windows-result/0.101.0)
+- [windows-strings 0.101.0](https://crates.io/crates/windows-strings/0.101.0)
+- [windows-sys 0.101.0](https://crates.io/crates/windows-sys/0.101.0)
 - [windows-sys 0.61.2](https://crates.io/crates/windows-sys/0.61.2)
-- [windows-webview 0.100.0](https://crates.io/crates/windows-webview/0.100.0)
-- [windows-window 0.100.0](https://crates.io/crates/windows-window/0.100.0)
+- [windows-webview 0.101.0](https://crates.io/crates/windows-webview/0.101.0)
+- [windows-window 0.101.0](https://crates.io/crates/windows-window/0.101.0)
 
 ```text
 MIT License
@@ -902,7 +905,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ```
 
-### MIT License: itoa 1.0.19, proc-macro2 1.0.107, quote 1.0.47, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, syn 3.0.10, thiserror-impl 2.0.21, thiserror 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1, zmij 1.0.23
+### MIT License: itoa 1.0.19, proc-macro2 1.0.107, quote 1.0.47, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, syn 2.0.119, syn 3.0.10, thiserror-impl 2.0.21, thiserror 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1, zmij 1.0.23
 
 Used by:
 
@@ -913,6 +916,7 @@ Used by:
 - [serde_core 1.0.230](https://crates.io/crates/serde_core/1.0.230)
 - [serde_derive 1.0.230](https://crates.io/crates/serde_derive/1.0.230)
 - [serde_json 1.0.157](https://crates.io/crates/serde_json/1.0.157)
+- [syn 2.0.119](https://crates.io/crates/syn/2.0.119)
 - [syn 3.0.10](https://crates.io/crates/syn/3.0.10)
 - [thiserror-impl 2.0.21](https://crates.io/crates/thiserror-impl/2.0.21)
 - [thiserror 2.0.21](https://crates.io/crates/thiserror/2.0.21)

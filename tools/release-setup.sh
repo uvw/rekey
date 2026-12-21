@@ -4,7 +4,7 @@
 #
 #   release-approval  You as the required reviewer, no secrets. main and v*.
 #   release           The signing and publishing secrets. main and v*.
-#   release-please    RELEASE_PLEASE_TOKEN alone. main only.
+#   release-please    RELEASE_PLEASE_TOKEN and COPILOT_TOKEN. main only.
 #
 # With no names, it creates or corrects the three environments, then sets each
 # required secret that isn't set yet: RELEASE_PLEASE_TOKEN and
@@ -15,7 +15,7 @@
 #   Secrets:   RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY WINGET_TOKEN
 #              PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID
 #              PARTNER_CENTER_CLIENT_ID PARTNER_CENTER_CLIENT_SECRET
-#              SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY
+#              SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY COPILOT_TOKEN
 #   Variables: WINGET_ENABLED STORE_PRODUCT_ID SIGNPATH_ORGANIZATION_ID
 #              CHOCOLATEY_ENABLED
 #              MSIX_IDENTITY_NAME MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY_NAME
@@ -45,7 +45,7 @@ pub_file=$root/crates/rekey-update/rekey-update.pub
 
 secrets=(RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY WINGET_TOKEN
   PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID PARTNER_CENTER_CLIENT_ID
-  PARTNER_CENTER_CLIENT_SECRET SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY)
+  PARTNER_CENTER_CLIENT_SECRET SIGNPATH_API_TOKEN CHOCOLATEY_API_KEY COPILOT_TOKEN)
 required=(RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY)
 variables=(WINGET_ENABLED STORE_PRODUCT_ID SIGNPATH_ORGANIZATION_ID CHOCOLATEY_ENABLED
   MSIX_IDENTITY_NAME MSIX_PUBLISHER MSIX_PUBLISHER_DISPLAY_NAME MSIX_DISPLAY_NAME)
@@ -62,10 +62,14 @@ is_one_of() {
   [[ " $* " == *" $word "* ]]
 }
 
-# The environment that holds a secret. release-please runs on every push to
-# main, so its token lives apart from the signing secrets.
+# The environment that holds a secret. The release-please and release notes
+# jobs run on every push to main, so their tokens live apart from the signing
+# secrets.
 secret_env() {
-  if [[ $1 == RELEASE_PLEASE_TOKEN ]]; then echo release-please; else echo release; fi
+  case $1 in
+  RELEASE_PLEASE_TOKEN | COPILOT_TOKEN) echo release-please ;;
+  *) echo release ;;
+  esac
 }
 
 dry_run=false
@@ -320,10 +324,7 @@ set_signing_key() {
   fi
   if command -v cygpath >/dev/null 2>&1; then key_file=$(cygpath -u "$key_file"); fi
   [[ -f $key_file ]] || die "no update key at $key_file; check the path given with --key-file or REKEY_UPDATE_KEY_FILE"
-  local tool
-  for tool in xxd b2sum; do
-    command -v $tool >/dev/null 2>&1 || die "$tool isn't installed; Git for Windows ships it"
-  done
+  command -v xxd >/dev/null 2>&1 || die "xxd isn't installed; Git for Windows ships it"
   say "   The minisign key in $key_file."
   local pk
   sk=$(key_hex "$key_file")
@@ -331,12 +332,17 @@ set_signing_key() {
   [[ ${#sk} -eq 316 && ${sk:0:4} == 4564 ]] ||
     die "$key_file isn't an Ed25519 minisign secret key; make one as docs/contributing.md describes"
   [[ ${sk:4:4} == 0000 || ${sk:4:4} == 5363 ]] || die "$key_file uses a KDF minisign doesn't know"
-  # The checksum is BLAKE2b-256 of the algorithm, the key ID, and the secret
-  # key. A password encrypts all but the algorithm, so the checksum fails.
-  [[ $(xxd -r -p <<<"${sk:0:4}${sk:108:144}" | b2sum -l 256 | cut -c1-64) == "${sk:252:64}" ]] ||
-    die "$key_file has a password, which the release job can't type; make a key as docs/contributing.md describes"
-  [[ ${#pk} -eq 84 && ${sk:108:16} == "${pk:4:16}" && ${sk:188:64} == "${pk:20:64}" ]] ||
+  # A key that matches the .pub file has no password, since a password
+  # encrypts the key ID and the secret key. The checksum proves nothing: the
+  # Rust crate and minisign before 2.0 leave it zero on a key without a
+  # password, and minisign skips it on one. A key that doesn't match has a
+  # password when it names scrypt and its checksum isn't the Rust crate's zero.
+  if [[ ${#pk} -ne 84 || ${sk:108:16} != "${pk:4:16}" || ${sk:188:64} != "${pk:20:64}" ]]; then
+    if [[ ${sk:4:4} == 5363 && ${sk:252:64} == *[!0]* ]]; then
+      die "$key_file has a password, which the release job can't type; make a key as docs/contributing.md describes"
+    fi
     die "$key_file isn't the key in crates/rekey-update/rekey-update.pub, the key rekey.exe trusts"
+  fi
   say "   It matches crates/rekey-update/rekey-update.pub and has no password."
   if [[ ${sk:4:4} == 5363 ]]; then
     say "   Its header names scrypt though nothing is encrypted, so it's saved marked"
@@ -384,6 +390,28 @@ set_winget_token() {
   save_secret WINGET_TOKEN
 }
 
+set_copilot_token() {
+  say "   A fine-grained token of your account with the account permission Copilot"
+  say "   Requests and no repository access. The release notes job runs Copilot CLI"
+  say "   with it, and each run spends Copilot AI credits from your account"
+  say "   (docs/releasing.md). The page opens with the name, owner, expiry, and the"
+  say "   permission filled in; Generate token and copy it."
+  local url="https://github.com/settings/personal-access-tokens/new?name=rekey+release+notes+$today&description=Copilot+CLI+writes+the+Rekey+release+notes&target_name=$login&expires_in=366&copilot_requests=write"
+  if $dry_run; then
+    say "   would open $url"
+    say "   and save the pasted token in the release-please environment"
+    return
+  fi
+  open_url "$url"
+  read_secret "Copilot token"
+  # Checking the Copilot Requests permission itself would spend a request.
+  local who
+  who=$(GH_TOKEN=$value gh api user -q .login 2>/dev/null) || who=
+  [[ -n $who ]] || die "GitHub doesn't accept that token"
+  say "   GitHub accepts it as $who's token."
+  save_secret COPILOT_TOKEN
+}
+
 # For the secrets that come from Partner Center or SignPath rather than from a
 # GitHub token page.
 set_pasted() {
@@ -412,6 +440,7 @@ set_secret() {
   RELEASE_PLEASE_TOKEN) set_release_please_token ;;
   REKEY_UPDATE_SIGNING_KEY) set_signing_key ;;
   WINGET_TOKEN) set_winget_token ;;
+  COPILOT_TOKEN) set_copilot_token ;;
   PARTNER_CENTER_TENANT_ID) set_pasted "$1" "The tenant ID of the Microsoft Entra application in Partner Center." ;;
   PARTNER_CENTER_SELLER_ID) set_pasted "$1" "Your seller ID, under Partner Center's Account settings." ;;
   PARTNER_CENTER_CLIENT_ID) set_pasted "$1" "The client ID of the Microsoft Entra application in Partner Center." ;;
@@ -492,9 +521,9 @@ fi
 
 say ""
 if $dry_run; then
-  say "Every secret and variable the release workflow reads, after a real run:"
+  say "Every secret and variable the release workflows read, after a real run:"
 else
-  say "Every secret and variable the release workflow reads:"
+  say "Every secret and variable the release workflows read:"
 fi
 for name in "${secrets[@]}"; do
   state="not set"
