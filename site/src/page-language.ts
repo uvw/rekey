@@ -1,5 +1,5 @@
 import { defineRouteMiddleware } from "@astrojs/starlight/route-data";
-import { BASE, SITE, guidePages } from "./pages.ts";
+import { BASE, SITE, guideAt, guidePages } from "./pages.ts";
 
 /**
  * Starlight's own strings on a page in another language. Starlight has these
@@ -19,9 +19,7 @@ const strings: Record<string, Record<string, string>> = {
 
 /** Sets a guide's language, and links it with its translation for search engines. */
 export const onRequest = defineRouteMiddleware(({ locals, url }) => {
-  const guide = Object.values(guidePages).find(
-    ({ slug }) => url.pathname === `${BASE}${slug}/`,
-  );
+  const guide = guideAt(url.pathname);
   if (!guide) return;
   const route = locals.starlightRoute;
 

@@ -6,8 +6,6 @@ instead of copying. Windows has no setting that turns Cmd into Ctrl. You need a
 remapping tool: PowerToys or SharpKeys for a key or two, or Rekey for the whole
 set of Mac shortcuts.
 
-This guide is also [in Russian](ru/mac-keyboard-on-windows.md).
-
 ## What the Mac keys do on Windows
 
 Windows reads [Cmd as the Windows key and Option as Alt][apple-keys]. Your Cmd

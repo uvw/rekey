@@ -1,0 +1,51 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+import { BASE, guideAt, guidePages } from "../pages.ts";
+
+const names = { en: "English", ru: "Русский" };
+
+const translation = guideAt(Astro.url.pathname)?.translation;
+const page = translation ? guidePages[translation] : undefined;
+const lang = page?.lang ?? "en";
+---
+
+{
+  page && (
+    <a href={`${BASE}${page.slug}/`} lang={lang} hreflang={lang} aria-label={names[lang]}>
+      <Icon name="translate" />
+      <span class="name">{names[lang]}</span>
+      <span class="code">{lang.toUpperCase()}</span>
+    </a>
+  )
+}
+
+<style>
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--dim);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  a:hover {
+    color: var(--text);
+  }
+
+  .code {
+    display: none;
+  }
+
+  /* A phone's bar has no room for the name beside the search and menu buttons. */
+  @media (max-width: 49.99rem) {
+    .name {
+      display: none;
+    }
+
+    .code {
+      display: inline;
+    }
+  }
+</style>
