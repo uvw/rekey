@@ -74,7 +74,7 @@ feature, signs 0.0.2's installers with a throwaway minisign key, and serves them
 from a fake GitHub on 127.0.0.1. For the setup program and then the MSI, it
 installs 0.0.1, starts it, runs `rekey.exe update install`, and checks that
 0.0.2 replaced it and started again. It works in `target\updatetest`, finds
-NSIS, WiX, and minisign, and downloads minisign 0.12 when it's missing.
+NSIS, WiX, and minisign, and downloads minisign 2.0.1 when it's missing.
 
 The `install-test` feature makes a debug build the `installtest` instance, with
 its data in the folder `REKEY_INSTALL_TEST_DATA_DIR` names at build time, so
