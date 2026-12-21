@@ -176,10 +176,20 @@ struct AsyncOperationVtbl {
     results: unsafe extern "system" fn(*mut c_void, *mut c_void) -> i32,
 }
 
-/// An owned interface pointer, released when dropped.
+/// An owned interface pointer, never null, released when dropped.
 struct Object(*mut c_void);
 
 impl Object {
+    /// Takes the reference a successful call handed back. Success doesn't promise an object:
+    /// the Windows Runtime lets an operation's result be null.
+    fn new(raw: *mut c_void, doing: &str) -> io::Result<Self> {
+        if raw.is_null() {
+            Err(io::Error::other(format!("{doing}: no object")))
+        } else {
+            Ok(Self(raw))
+        }
+    }
+
     /// The vtable, read as `V`.
     ///
     /// # Safety
@@ -193,10 +203,8 @@ impl Object {
 
 impl Drop for Object {
     fn drop(&mut self) {
-        if !self.0.is_null() {
-            // SAFETY: every Object holds one reference, given up here.
-            unsafe { (self.vtable::<InspectableVtbl>().release)(self.0) };
-        }
+        // SAFETY: every Object holds one reference, given up here.
+        unsafe { (self.vtable::<InspectableVtbl>().release)(self.0) };
     }
 }
 
@@ -253,7 +261,7 @@ unsafe fn wait(operation: &Object, out: *mut c_void) -> io::Result<()> {
         )
     };
     check(hresult, "reading the operation's progress")?;
-    let info = Object(info);
+    let info = Object::new(info, "reading the operation's progress")?;
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         let mut status = 0;
@@ -296,18 +304,18 @@ fn startup_task() -> io::Result<Object> {
         )
     };
     check(hresult, "loading StartupTask")?;
-    let statics = Object(statics);
+    let statics = Object::new(statics, "loading StartupTask")?;
     let id = HString::new(TASK_ID)?;
     let mut operation = std::ptr::null_mut();
     // SAFETY: `statics` is an IStartupTaskStatics.
     let hresult =
         unsafe { (statics.vtable::<StaticsVtbl>().get_async)(statics.0, id.0, &raw mut operation) };
     check(hresult, "finding the startup task")?;
-    let operation = Object(operation);
+    let operation = Object::new(operation, "finding the startup task")?;
     let mut task = std::ptr::null_mut::<c_void>();
     // SAFETY: the operation's result is a StartupTask, an interface pointer.
     unsafe { wait(&operation, (&raw mut task).cast())? };
-    Ok(Object(task))
+    Object::new(task, "finding the startup task")
 }
 
 fn state_of(task: &Object) -> io::Result<TaskState> {
@@ -371,7 +379,7 @@ pub fn set_task(on: bool) -> io::Result<TaskState> {
             unsafe { (task.vtable::<TaskVtbl>().request_enable_async)(task.0, &raw mut operation) },
             "turning on the startup task",
         )?;
-        let operation = Object(operation);
+        let operation = Object::new(operation, "turning on the startup task")?;
         let mut raw = 0i32;
         // SAFETY: the operation's result is a StartupTaskState, an i32.
         unsafe { wait(&operation, (&raw mut raw).cast())? };
@@ -422,6 +430,14 @@ mod tests {
             redirected(Path::new(r"D:\scratch\config.toml"), family, roaming, local),
             None
         );
+    }
+
+    #[test]
+    fn a_call_that_returns_no_object_fails() {
+        let error = Object::new(std::ptr::null_mut(), "finding the startup task")
+            .err()
+            .expect("a null object is refused");
+        assert_eq!(error.to_string(), "finding the startup task: no object");
     }
 
     #[test]
