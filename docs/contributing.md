@@ -220,10 +220,10 @@ covers them.
 
 Use Conventional Commits with a scope: `type(scope): subject`, in lowercase
 imperative, such as `fix(core): release Ctrl when Cmd comes up`. Types are
-`feat`, `fix`, `docs`, `test`, `refactor`, `ci`, and `chore`. Scopes are `core`,
-`app`, `settings`, `e2e`, `site`, `release`, `docs`, and `deps`. Leave the scope
-out only when a commit spans several areas. Keep the body to one or two
-sentences on what changed and why.
+`feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `ci`, and `chore`. Scopes are
+`core`, `app`, `settings`, `e2e`, `site`, `release`, `docs`, and `deps`. Leave
+the scope out only when a commit spans several areas. Keep the body to one or
+two sentences on what changed and why.
 
 release-please makes a release for `feat` and `fix` commits and lists them in
 `CHANGELOG.md`. The bodies of their pull requests feed the
