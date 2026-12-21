@@ -45,17 +45,23 @@ jobs:
       - id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Before the first release there's nothing to link, and the site links the
-      # releases page instead.
+      # releases page instead. Any other error fails the run, so a blip can't
+      # publish a site without its download links.
       - name: Find the latest published release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2> /dev/null || true)
-          if [[ -z "$tag" ]]; then
-            echo "No published release yet."
-            exit 0
+          # On an error, gh api prints the response body to stdout and the
+          # status to stderr.
+          if ! tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2> "$RUNNER_TEMP/gh-error"); then
+            if grep -q 'HTTP 404' "$RUNNER_TEMP/gh-error"; then
+              echo "No published release yet."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/gh-error" >&2
+            exit 1
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
             { echo "::error::The latest release's tag isn't a version: $tag"; exit 1; }
