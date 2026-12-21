@@ -406,6 +406,10 @@ it links.</p>
 <td><a href="https://learn.microsoft.com/en-us/windows/powertoys/install#system-requirements">PowerToys</a>, <a href="https://github.com/randyrants/sharpkeys#original-mission">SharpKeys</a>, or <a href="https://www.autohotkey.com/docs/v2/Program.htm">AutoHotkey</a></td>
 </tr>
 <tr>
+<td>Keep your remaps on a PC you play online games on</td>
+<td>Rekey, which pauses itself in games, or SharpKeys, which leaves nothing running</td>
+</tr>
+<tr>
 <td>Use a Mac’s shortcuts on Windows 11 without building them</td>
 <td>Rekey</td>
 </tr>
@@ -449,6 +453,11 @@ again</a>, so you can’t switch a remap off for a moment.</li>
 and mouse buttons</a>, send text, run programs, and act differently in
 each window. It can do most of what Rekey does, if you write it.</p>
 <ul>
+<li><strong>Anti-cheat software doesn’t like it.</strong> A script can automate play, so some
+games refuse to run beside it. AutoHotkey’s docs say there’s <a href="https://www.autohotkey.com/docs/v2/FAQ.htm#games">a high chance it
+won’t work</a> with a game that has cheat prevention. Battlefield 6
+<a href="https://www.ea.com/games/battlefield/battlefield-6/news/battlefield-6-anticheat-update-season-4">shows a warning at startup</a> that AutoHotkey can’t be used at the same
+time as the game. Close your scripts before you play.</li>
 <li><strong>You write and maintain the script.</strong> Remapping one key takes one line. A
 full Mac set, with app switching and text navigation, takes many.</li>
 <li><strong>Administrator windows need an extra step.</strong> Run the script <a href="https://www.autohotkey.com/docs/v2/FAQ.htm#uac">with UI
@@ -464,6 +473,10 @@ the input language. In File Explorer and Windows Terminal, a few shortcuts
 follow Finder and the Mac’s Terminal. <a href="/rekey/shortcuts/">Shortcuts</a> lists them
 all.</p>
 <ul>
+<li><strong>It steps aside in games.</strong> In a full-screen game from Steam, Epic, GOG, or
+Xbox, it pauses its shortcuts by itself. It has no scripts or macros, so it
+can’t automate play. <a href="#games-and-anti-cheat">Games and anti-cheat</a> has the
+details and the limits.</li>
 <li><strong>No remaps of your own.</strong> You can switch groups of shortcuts off, and that’s
 all.</li>
 <li><strong>Windows 11 on x64 only.</strong></li>
@@ -478,12 +491,10 @@ Manager</a> do.</li>
 <p>Online games set their own rules for software that sends key presses, and some
 refuse to run beside it.</p>
 <ul>
-<li><strong>AutoHotkey</strong> can automate input. Its docs say there’s <a href="https://www.autohotkey.com/docs/v2/FAQ.htm#games">a high chance it
-won’t work</a> with a game that uses an anti-cheat such as GameGuard.
-EA’s <a href="https://www.ea.com/games/battlefield/battlefield-6/news/battlefield-6-anticheat-update-season-4">August 2026 post about Battlefield 6</a> shows a startup warning
-that AutoHotkey can’t be used at the same time as the game. The post also
-lists kinds of remapping software that game prohibits, such as software that
-emulates input devices to get around anti-cheat checks.</li>
+<li><strong>AutoHotkey</strong> can automate play, and some games don’t allow it, as
+<a href="#autohotkey">its section</a> says. EA’s <a href="https://www.ea.com/games/battlefield/battlefield-6/news/battlefield-6-anticheat-update-season-4">August 2026 post about Battlefield
+6</a> also lists kinds of remapping software that game prohibits, such as
+software that emulates input devices to get around anti-cheat checks.</li>
 <li><strong>SharpKeys</strong> leaves nothing running while you play.</li>
 <li><strong>Rekey</strong> was designed with online games in mind. It has no kernel driver,
 virtual input device, scripts, or macros, and needs no admin rights. In a
