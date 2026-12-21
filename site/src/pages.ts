@@ -135,6 +135,13 @@ export const guidePages: Record<string, GuidePage> = {
   },
 };
 
+/** The guide at a site path, or undefined for any other page. */
+export function guideAt(pathname: string): GuidePage | undefined {
+  return Object.values(guidePages).find(
+    ({ slug }) => pathname === `${BASE}${slug}/`,
+  );
+}
+
 /** Every Markdown file the site renders as a page. */
 export const markdownPages: Record<string, DocPage> = {
   ...docPages,

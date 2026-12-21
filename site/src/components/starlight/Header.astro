@@ -1,12 +1,16 @@
 ---
 import Search from "@astrojs/starlight/components/Search.astro";
 import ThemeSelect from "@astrojs/starlight/components/ThemeSelect.astro";
+import LanguageLink from "../LanguageLink.astro";
 import SiteHeader from "../SiteHeader.astro";
 ---
 
 <SiteHeader variant="docs" current={Astro.url.pathname}>
   <div slot="search" class="site-search"><Search /></div>
-  <div slot="end" class="site-theme"><ThemeSelect /></div>
+  <div slot="end" class="site-options">
+    <LanguageLink />
+    <div class="site-theme"><ThemeSelect /></div>
+  </div>
 </SiteHeader>
 
 <style>
@@ -15,6 +19,12 @@ import SiteHeader from "../SiteHeader.astro";
     display: flex;
     justify-content: center;
     min-width: 0;
+  }
+
+  .site-options {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
   }
 
   /* Starlight's mobile menu has its own theme picker. */
