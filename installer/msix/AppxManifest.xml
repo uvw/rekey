@@ -25,8 +25,29 @@
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0"
                         MaxVersionTested="10.0.26100.0" />
   </Dependencies>
+  <!--
+    The languages of rekey.exe's own strings, crates/rekey-settings/src/i18n, for the Store's
+    language list. The package has no localized resources. The first is the default.
+  -->
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="ar" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fa" />
+    <Resource Language="fr" />
+    <Resource Language="he" />
+    <Resource Language="id" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="pl" />
+    <Resource Language="pt-BR" />
+    <Resource Language="ru" />
+    <Resource Language="tr" />
+    <Resource Language="uk" />
+    <Resource Language="zh-Hans" />
+    <Resource Language="zh-Hant" />
   </Resources>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
