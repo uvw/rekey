@@ -272,7 +272,16 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    EOF
    ```
 
-6. **Website.** Run the Pages workflow once from the Actions tab, so it pushes
+6. **Immutable releases.** Once published, a release's files and its tag can't
+   change, so a download always matches its `checksums.txt` and its signatures.
+   Publish changes only the draft and publishes it last, and release-please's
+   `force-tag-creation` makes the tag a draft release doesn't make on its own.
+
+   ```sh
+   gh api -X PUT repos/uvw/rekey/immutable-releases
+   ```
+
+7. **Website.** Run the Pages workflow once from the Actions tab, so it pushes
    the `gh-pages` branch, then serve Pages from it. Check that
    <https://uvw.github.io/rekey/privacy/> loads, since the Store listing links
    it.
@@ -281,7 +290,7 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    gh api -X POST repos/uvw/rekey/pages -f build_type=legacy -f 'source[branch]=gh-pages' -f 'source[path]=/'
    ```
 
-7. **Check the security policy.** The Security tab should show
+8. **Check the security policy.** The Security tab should show
    `docs/security.md`:
 
    ```sh
