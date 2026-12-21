@@ -18,6 +18,9 @@ site/dist
 site/.astro
 site/.preview
 
+# Google Search Console's proof of ownership. It has to stay as Google wrote it.
+site/public/google*.html
+
 # cargo-about's Markdown template; Prettier's Handlebars parser mangles it
 tools/about/about.hbs
 
