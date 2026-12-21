@@ -17,9 +17,10 @@ pub struct Client {
 }
 
 impl Client {
-    /// A client for GitHub, which refuses plain HTTP, redirects included.
+    /// A client for GitHub, which refuses plain HTTP, redirects included. The installer
+    /// tests' build speaks plain HTTP to its fake GitHub on 127.0.0.1.
     pub fn new(version: &str) -> Self {
-        Self::build(version, true)
+        Self::build(version, !cfg!(feature = "install-test"))
     }
 
     /// A client that also speaks plain HTTP, for tests against a local server.

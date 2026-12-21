@@ -39,7 +39,11 @@ const FIRST_TICK_MS: u32 = 2 * 60 * 1000;
 /// How often the daemon asks whether the daily check is due.
 const TICK_MS: u32 = 60 * 60 * 1000;
 /// Where both installers record how they installed Rekey: `InstallKind` and `InstallDir`.
+#[cfg(not(feature = "install-test"))]
 const INSTALL_KEY: &str = r"Software\Rekey";
+/// The installer tests' builds install as "Rekey Install Test".
+#[cfg(feature = "install-test")]
+const INSTALL_KEY: &str = r"Software\Rekey Install Test";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -198,7 +202,7 @@ fn check(config: &Result<Option<Config>, String>, auto: bool, install: Install) 
     }
     record.install = Some(install.name().to_owned());
     let client = Client::new(env!("CARGO_PKG_VERSION"));
-    match rekey_update::check(&client, &Source::github(), running()) {
+    match rekey_update::check(&client, &Source::release(), running()) {
         Ok(outcome) => {
             record.last_check = Some(now);
             record.error = None;
@@ -261,7 +265,7 @@ fn offer(client: &Client, install: Install, release: &Release) -> Option<Availab
     let page = if version == release.version {
         release.page.clone()
     } else {
-        format!("{}tag/v{version}", Source::github().page_prefix)
+        format!("{}tag/v{version}", Source::release().page_prefix)
     };
     Some(Available {
         version: version.to_string(),
@@ -283,8 +287,8 @@ fn open_release_page() -> i32 {
     let page = record
         .available
         .map(|available| available.page)
-        .filter(|page| rekey_update::is_release_page(page, &Source::github()))
-        .unwrap_or_else(|| format!("{}latest", Source::github().page_prefix));
+        .filter(|page| rekey_update::is_release_page(page, &Source::release()))
+        .unwrap_or_else(|| format!("{}latest", Source::release().page_prefix));
     match launch(Path::new(&page), "") {
         Ok(()) => 0,
         Err(error) => {
@@ -306,10 +310,10 @@ struct Origin<'a> {
 }
 
 impl Origin<'static> {
-    fn github() -> Self {
+    fn release() -> Self {
         Self {
             client: Client::new(env!("CARGO_PKG_VERSION")),
-            source: Source::github(),
+            source: Source::release(),
             keys: rekey_update::RELEASE_KEYS,
             state: state::path(),
             downloads: download_dir(),
@@ -325,7 +329,7 @@ type Start<'a> =
 /// Checks again, so the download comes from the release GitHub calls latest now, then
 /// downloads, verifies, and starts its installer.
 fn install_latest(install: Install) -> Result<(), Error> {
-    install_from(&Origin::github(), install, &start_installer)
+    install_from(&Origin::release(), install, &start_installer)
 }
 
 fn install_from(origin: &Origin, install: Install, start: Start) -> Result<(), Error> {
@@ -355,8 +359,16 @@ fn withdraw_offer(path: &Path) {
 }
 
 /// Where verified installers wait for their install, in the user's temp folder.
+#[cfg(not(feature = "install-test"))]
 fn download_dir() -> PathBuf {
     std::env::temp_dir().join("rekey-update")
+}
+
+/// The installer tests' builds keep their downloads in their data folder, clear of the user's
+/// own Rekey, which empties `%TEMP%\rekey-update` after an update.
+#[cfg(feature = "install-test")]
+fn download_dir() -> PathBuf {
+    ipc::local_dir().join("rekey-update")
 }
 
 fn download_and_run(

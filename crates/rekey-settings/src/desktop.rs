@@ -310,8 +310,7 @@ impl System for Desktop {
 
     fn daemon_flags(&self) -> DaemonFlags {
         self.send(ipc::MSG_FLAGS, 0)
-            .map(DaemonFlags::from_reply)
-            .unwrap_or_default()
+            .map_or_default(DaemonFlags::from_reply)
     }
 
     fn set_paused(&self, paused: bool) -> Result<(), Text> {

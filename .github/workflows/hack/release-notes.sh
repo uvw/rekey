@@ -8,7 +8,11 @@
 #                      changelog entry, and the title and body of each pull
 #                      request merged since the last release, into OUT, with
 #                      the prompt for Copilot in OUT/prompt.md. Needs GH_TOKEN
-#                      (read-only) and GITHUB_REPOSITORY.
+#                      (read-only) and GITHUB_REPOSITORY. When main has the
+#                      version's notes, it leaves main's copy in OUT/work for
+#                      check, if the branch's differs, and sets copied=true. It
+#                      gathers nothing when the branch has notes a person
+#                      wrote: notes whose last commit isn't release-pr-push.sh's.
 #   gather --fixtures DIR OUT
 #                      the same from DIR/version, DIR/changelog.txt, and
 #                      DIR/pulls.json, with no git or gh.
@@ -47,6 +51,13 @@ max_credits=30
 die() {
   echo "::error::$*" >&2
   exit 1
+}
+
+# bot_commit EMAIL SUBJECT succeeds for a commit release-pr-push.sh made with
+# the notes in it.
+bot_commit() {
+  [[ $1 == "41898282+github-actions[bot]@users.noreply.github.com" ]] &&
+    [[ $2 == "chore: write the release notes" || $2 == "chore: format the changelog and write the release notes" ]]
 }
 
 # release_branch prints the open release pull request's branch, or nothing.
@@ -103,7 +114,7 @@ gather() {
     echo fixtures >"$out/sha"
   else
     : "${GH_TOKEN:?}"
-    local branch version head last messages numbers n
+    local branch version head last messages numbers n notes commit
     branch=$(release_branch)
     if [[ -z $branch ]]; then
       echo "No open release pull request"
@@ -115,6 +126,30 @@ gather() {
     version=$(git -C "$root" show FETCH_HEAD:.github/release-please-manifest.json | jq -r '."."')
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the release pull request's version is '$version'"
     echo "$version" >"$out/in/version"
+    # Notes a person wrote, on main or on the branch, stay until they delete
+    # them. publish checks them with verify like any other. Only a person puts
+    # notes on main, and the branch takes main's copy, so merging the release
+    # pull request can't conflict over them.
+    notes=docs/release-notes/v$version.md
+    if [[ -f $root/$notes ]]; then
+      echo "::notice::main has $notes from a person, so Copilot leaves it as it is"
+      if git -C "$root" show "FETCH_HEAD:$notes" 2>/dev/null | cmp -s - "$root/$notes"; then
+        echo "$branch already has main's $notes"
+        return 0
+      fi
+      cp "$root/$notes" "$out/work/notes.md"
+      echo "$branch takes main's $notes"
+      printf 'found=true\ncopied=true\n' >>"${GITHUB_OUTPUT:-/dev/null}"
+      return 0
+    fi
+    if git -C "$root" cat-file -e "FETCH_HEAD:$notes" 2>/dev/null; then
+      commit=$(gh api "repos/$repo/commits?sha=$head&path=$notes&per_page=1" \
+        --jq '.[0].commit | "\(.author.email) \(.message | split("\n")[0])"')
+      if ! bot_commit "${commit%% *}" "${commit#* }"; then
+        echo "::notice::$branch has $notes from a person, so Copilot leaves it as it is"
+        return 0
+      fi
+    fi
     # The release pull request's entry is the first one in the changelog.
     git -C "$root" show FETCH_HEAD:CHANGELOG.md |
       awk '/^## / { n++ } n == 1' >"$out/in/changelog.txt"
@@ -322,6 +357,19 @@ selftest() {
 
   [[ $(write --dry-run "$out") == *--available-tools=create* ]] || die "test: write --dry-run"
   echo "ok   write --dry-run prints the command"
+
+  # release-pr-push.sh's own commits, which gather writes over, and a person's,
+  # which it leaves.
+  local bot="41898282+github-actions[bot]@users.noreply.github.com" message
+  for message in "chore: write the release notes" "chore: format the changelog and write the release notes"; do
+    bot_commit "$bot" "$message" || die "test: bot_commit refused \"$message\""
+    grep -qF "\"$message\"" "$root/.github/workflows/hack/release-pr-push.sh" ||
+      die "test: release-pr-push.sh no longer commits \"$message\""
+  done
+  ! bot_commit "$bot" "chore: format the changelog" || die "test: bot_commit took a commit without the notes"
+  ! bot_commit "someone@example.com" "chore: write the release notes" || die "test: bot_commit took a person's commit"
+  ! bot_commit "$bot" "docs: write the 1.0.0 release notes by hand" || die "test: bot_commit took another message"
+  echo "ok   gather writes over only the notes it wrote"
 
   cp "$notes" "$out/work/notes.md"
   check "$out" >/dev/null

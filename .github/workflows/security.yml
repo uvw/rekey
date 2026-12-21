@@ -18,7 +18,7 @@ concurrency:
 jobs:
   advisories:
     name: Dependency advisories
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -33,7 +33,7 @@ jobs:
 
   zizmor:
     name: Workflow audit, online (zizmor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
       - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
-          version: 1.32.0
+          version: 1.33.1
           # Plain output; the SARIF mode needs code scanning.
           advanced-security: false
           # Checks the pinned actions against GitHub's advisories.

@@ -21,7 +21,7 @@ jobs:
     # this job, which runs on every push to main, never reaches the signing
     # secrets in release.
     environment: release-please
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write # to push the release branch and tag the release
@@ -49,7 +49,7 @@ jobs:
     name: Format the changelog
     needs: release-please
     if: needs.release-please.outputs.created != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: tools/.nvmrc
           package-manager-cache: false
@@ -87,8 +87,11 @@ jobs:
   # list (docs/releasing.md). Pull request bodies can come from anyone, so this
   # job holds only the Copilot token and a read-only token, Copilot can create
   # only the one file, and the file is checked here and again before the push.
-  # Without a COPILOT_TOKEN secret it does nothing, and a failure here never
-  # fails the run: the release keeps the changelog list alone.
+  # It leaves notes a person wrote, on main or in the pull request, and publish
+  # checks those as it checks Copilot's. Notes on main replace the pull
+  # request's copy, so merging it can't conflict. Without a COPILOT_TOKEN secret it does
+  # nothing, and a failure here never fails the run: the release keeps the
+  # changelog list alone.
   release-notes:
     name: Write the release notes
     needs: release-please
@@ -98,7 +101,7 @@ jobs:
     # reaches the signing secrets in release.
     environment: release-please
     continue-on-error: true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -122,7 +125,7 @@ jobs:
         with:
           persist-credentials: false
       - if: steps.token.outputs.set == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: tools/.nvmrc
           package-manager-cache: false
@@ -138,7 +141,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/workflows/hack/release-notes.sh gather "$RUNNER_TEMP/notes"
       - name: Write the notes with Copilot
-        if: steps.gather.outputs.found == 'true'
+        if: steps.gather.outputs.found == 'true' && steps.gather.outputs.copied != 'true'
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_TOKEN }}
           MODEL: ${{ vars.RELEASE_NOTES_MODEL || 'claude-sonnet-5.5' }}
@@ -164,7 +167,7 @@ jobs:
       needs.release-notes.outputs.written == 'true')
     # RELEASE_PLEASE_TOKEN is a secret of this environment.
     environment: release-please
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: write # to push to the release branch when there's no RELEASE_PLEASE_TOKEN
@@ -212,4 +215,6 @@ jobs:
     # A called job can only narrow these.
     permissions:
       actions: read # the SignPath jobs read artifacts
+      attestations: write # Attest provenance stores the attestation
       contents: write # Publish uploads the files, and Website pushes gh-pages
+      id-token: write # Attest provenance signs the attestation

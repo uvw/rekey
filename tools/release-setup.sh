@@ -361,11 +361,13 @@ set_signing_key() {
 }
 
 set_winget_token() {
-  say "   A classic token with the public_repo scope. The winget job opens pull"
-  say "   requests on microsoft/winget-pkgs from your fork, which a fine-grained"
-  say "   token can't do. The page opens with the scope ticked; set an expiry,"
-  say "   then Generate token and copy it."
-  local url="https://github.com/settings/tokens/new?scopes=public_repo&description=rekey+winget+releases+$today"
+  say "   A classic token with the public_repo and workflow scopes. The winget job"
+  say "   opens pull requests on microsoft/winget-pkgs from your fork, which a"
+  say "   fine-grained token can't do. komac first syncs the fork, and GitHub"
+  say "   refuses that without the workflow scope when winget-pkgs changed its own"
+  say "   workflows. The page opens with both scopes ticked; set an expiry, then"
+  say "   Generate token and copy it."
+  local url="https://github.com/settings/tokens/new?scopes=public_repo,workflow&description=rekey+winget+releases+$today"
   local fork_exists=true
   gh repo view "$login/winget-pkgs" >/dev/null 2>&1 || fork_exists=false
   if $dry_run; then
@@ -386,7 +388,10 @@ set_winget_token() {
   read_secret "winget token"
   local scopes
   scopes=$(GH_TOKEN=$value gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: //p') || scopes=
-  [[ ",${scopes// /}," == *,public_repo,* ]] || die "that token lacks the public_repo scope (it has: ${scopes:-none})"
+  local scope
+  for scope in public_repo workflow; do
+    [[ ",${scopes// /}," == *,$scope,* ]] || die "that token lacks the $scope scope (it has: ${scopes:-none})"
+  done
   save_secret WINGET_TOKEN
 }
 

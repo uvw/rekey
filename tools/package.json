@@ -3,10 +3,10 @@
   "private": true,
   "description": "The Markdown and YAML formatter and the Markdown linter the checks run, pinned for Dependabot",
   "devDependencies": {
-    "markdownlint-cli2": "0.24.2",
+    "markdownlint-cli2": "0.25.0",
     "prettier": "3.10.3"
   },
   "overrides": {
-    "katex": "0.18.4"
+    "katex": "0.19.1"
   }
 }

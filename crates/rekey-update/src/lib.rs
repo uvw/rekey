@@ -5,6 +5,9 @@
 //! Everything here blocks. rekey runs it in a short-lived `rekey.exe update` process, never
 //! in the daemon.
 
+#[cfg(all(feature = "install-test", not(debug_assertions)))]
+compile_error!("the install-test feature is for the installer tests' debug builds only");
+
 mod feed;
 mod http;
 mod release;
@@ -22,6 +25,8 @@ pub use feed::{
     parse_scoop,
 };
 pub use http::Client;
+#[cfg(feature = "install-test")]
+pub use release::TEST_ORIGIN_VAR;
 pub use release::{
     Asset, CHECKSUMS, Install, MANAGED_MARKER, Manager, Release, SIGNATURE_SUFFIX, Source, parse,
 };

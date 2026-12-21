@@ -24,6 +24,11 @@ SignPath signs the releases.
 | `*.minisig`                        | The update key's signature on the setup program and the MSI, for the updater |
 | `checksums.txt`                    | Every file's SHA-256                                                         |
 
+Each file in `checksums.txt` has a build provenance attestation. Anyone can
+check that this repository's release workflow built a download with
+`gh attestation verify <file> --repo uvw/rekey`, as
+[Checking a download](security.md#checking-a-download) describes.
+
 The Store package, `Rekey_<version>_x64.msix`, goes only to the Store. The Store
 signs it, and Windows won't install an unsigned MSIX.
 
@@ -38,22 +43,33 @@ signs it, and Windows won't install an unsigned MSIX.
    and, with `COPILOT_TOKEN` set, writes the [release notes](#release-notes),
    then pushes both to the pull request. Merging it tags the version and makes a
    draft release, and then release-please calls the release workflow.
-2. **Build** compiles `rekey.exe`. Beside it, **Approve** asks for your
-   approval, the only one the release needs. Every job that reads a secret waits
-   for it.
-3. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
+2. **Release eligibility** checks that the tag is a `vX.Y.Z` version on `main`,
+   and resolves the commit it names. Every later job checks out that commit, not
+   the tag.
+3. **CI** runs every job of `ci.yml` on that commit, with none skipped for the
+   files a change touched. Beside it, **Approve** asks for your approval, the
+   only one the release needs. Every job that reads a secret waits for it.
+4. **Build** compiles `rekey.exe` once CI passes.
+5. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
    package is signed. It skips until SignPath is set up.
-4. **Package** makes the ZIP, the setup program, the MSI, and the MSIX.
-5. **Sign the installers** sends the setup program and the MSI to SignPath. It
+6. **Package** runs `rekey.exe --version` and checks that it prints the
+   release's version, then makes the ZIP, the setup program, the MSI, and the
+   MSIX.
+7. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
-6. **Sign updates** signs the setup program and the MSI with the update key.
-7. **Publish** writes `checksums.txt`, uploads the files to the draft, puts the
-   release notes above the changelog list, and only then publishes the release
-   as the latest. It refuses to touch a release that's already published.
-   Without SignPath, its title ends in "beta" and its notes open with a line
-   saying the downloads aren't code-signed yet.
-8. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
-   side by side.
+8. **Sign updates** signs the setup program and the MSI with the update key.
+9. **Attest provenance** writes `checksums.txt` and, with
+   `actions/attest-build-provenance`, attests that this workflow built every
+   file in it from the tagged commit. A dry run skips it, since an attestation
+   is public and permanent.
+10. **Publish** checks the files against the attested `checksums.txt`, uploads
+    them to the draft, puts the release notes above the changelog list, and only
+    then publishes the release as the latest. It refuses to touch a release
+    that's already published, and to publish when the tag no longer names the
+    commit the jobs built. Without SignPath, its title ends in "beta" and its
+    notes open with a line saying the downloads aren't code-signed yet.
+11. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
+    side by side.
 
 Approve runs in the `release-approval` environment, which has you as its
 reviewer. Each job that reads a secret runs in the `release` environment, which
@@ -145,14 +161,20 @@ gh variable set RELEASE_NOTES_MODEL --body claude-sonnet-5.5 -R uvw/rekey
 ```
 
 Copilot CLI is pinned in `.github/release-notes/package.json`, and Dependabot
-updates it weekly. A run takes about 10 to 15 Copilot AI credits, with one run
-on each merge to `main` while a release pull request is open. Copilot CLI makes
-no more model calls once a run has used 30 credits (`--max-ai-credits`), the
-least it accepts. The job log shows what a run used.
+updates it weekly. A run takes about 3 Copilot AI credits, with one run on each
+merge to `main` while a release pull request is open. Copilot CLI makes no more
+model calls once a run has used 30 credits (`--max-ai-credits`), the least it
+accepts. The job log shows what a run used.
 
-Read the notes in the release pull request before you merge it. Edit them there,
-or delete the file to release with the list alone. Each merge to `main` writes
-them again, so edit them just before you merge.
+Read the notes in the release pull request before you merge it. To write them
+yourself, commit `docs/release-notes/vX.Y.Z.md` in a pull request to `main`.
+Copilot then leaves them, and the job copies your file into the release pull
+request, so merging it can't conflict. Your file stays until you delete it, and
+Publish checks it like Copilot's: no HTML, images, @-mentions, title heading, or
+links outside this repository, or the release keeps the list alone. You can also
+edit the file in the release pull request, but release-please rebuilds that
+branch from `main` when the changelog entry changes, which drops the edit. To
+release with the list alone, delete the file just before you merge.
 
 ## Before each release
 
@@ -229,10 +251,12 @@ The rest needs a public repository. Do these in order, from a Bash shell with
 
 4. **A ruleset for `main`.** It requires a pull request that squash-merges, code
    owner review, and the checks `CI (all green)` and `Pull request title`, and
-   blocks force pushes and deletion. GitHub doesn't let you approve your own
-   pull request, so admins may bypass it, but only by merging a pull request.
-   Your own change to `.github/`, `AGENTS.md`, or `CLAUDE.md` can then merge,
-   and anyone else's waits for your review.
+   blocks force pushes and deletion. It also blocks a pull request that brings
+   in a CodeQL security alert of high severity or worse. Code scanning's default
+   setup, from step 1, must have run once first. GitHub doesn't let you approve
+   your own pull request, so admins may bypass it, but only by merging a pull
+   request. Your own change to `.github/`, `AGENTS.md`, or `CLAUDE.md` can then
+   merge, and anyone else's waits for your review.
 
    ```sh
    gh api -X POST repos/uvw/rekey/rulesets --input - <<'EOF'
@@ -247,13 +271,17 @@ The rest needs a public repository. Do these in order, from a Bash shell with
        "dismiss_stale_reviews_on_push":false,"require_last_push_approval":false,
        "required_review_thread_resolution":false}},
      {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-       "required_status_checks":[{"context":"CI (all green)"},{"context":"Pull request title"}]}}
+       "required_status_checks":[{"context":"CI (all green)"},{"context":"Pull request title"}]}},
+     {"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL",
+       "security_alerts_threshold":"high_or_higher","alerts_threshold":"none"}]}}
     ]}
    EOF
    ```
 
-   Once code scanning has run, a `code_scanning` rule can also block a merge on
-   high-severity alerts.
+   To change an existing ruleset, look up its ID with
+   `gh api repos/uvw/rekey/rulesets`, and send the whole JSON with
+   `gh api -X PUT repos/uvw/rekey/rulesets/<id>`. A PUT replaces the rule list,
+   so it keeps only the rules it names.
 
 5. **A ruleset for release tags.** Only an admin can create a `v*` tag, and
    nobody can move or delete one unless an admin overrides it. The `release`
@@ -272,7 +300,16 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    EOF
    ```
 
-6. **Website.** Run the Pages workflow once from the Actions tab, so it pushes
+6. **Immutable releases.** Once published, a release's files and its tag can't
+   change, so a download always matches its `checksums.txt` and its signatures.
+   Publish changes only the draft and publishes it last, and release-please's
+   `force-tag-creation` makes the tag a draft release doesn't make on its own.
+
+   ```sh
+   gh api -X PUT repos/uvw/rekey/immutable-releases
+   ```
+
+7. **Website.** Run the Pages workflow once from the Actions tab, so it pushes
    the `gh-pages` branch, then serve Pages from it. Check that
    <https://uvw.github.io/rekey/privacy/> loads, since the Store listing links
    it.
@@ -281,11 +318,13 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    gh api -X POST repos/uvw/rekey/pages -f build_type=legacy -f 'source[branch]=gh-pages' -f 'source[path]=/'
    ```
 
-7. **Check the security policy.** The Security tab should show
-   `docs/security.md`:
+8. **Check the security policy.** The Security tab should show
+   `docs/security.md`. The first command prints `true`, and the second prints a
+   number above zero:
 
    ```sh
-   gh api repos/uvw/rekey/community/profile --jq '.files.security'
+   gh api graphql -f query='{repository(owner:"uvw",name:"rekey"){isSecurityPolicyEnabled}}' --jq '.data.repository.isSecurityPolicyEnabled'
+   curl -fsS https://github.com/uvw/rekey/security/policy | grep -c 'docs/security.md'
    ```
 
 ### The setup script
@@ -354,7 +393,9 @@ environment, which every job that reads a secret waits for. The
 5. Add a third environment, `release-please`, with no reviewers and the branch
    `main` only, for the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets, so
    the jobs that run on every push to `main` stay apart from the signing
-   secrets.
+   secrets. The Dependabot notices workflow also commits with
+   `RELEASE_PLEASE_TOKEN`, since a commit made with `GITHUB_TOKEN` would start
+   no CI run.
 
 The `release` environment's secrets rely on its branch rule, not on a review.
 Any workflow on `main` that names the environment can read them, so changes to
@@ -411,6 +452,10 @@ Any workflow on `main` that names the environment can read them, so changes to
    ```
 
 ### Testing the Store package
+
+`installer/test-elevated.ps1` sideloads a test build as "Rekey Install Test" and
+checks how it starts as administrator. The steps below check the real package by
+hand.
 
 Windows installs an MSIX only when a certificate it trusts signed it, and the
 Store signs the real one. To run a build as a packaged app first, sign a copy
@@ -512,9 +557,14 @@ is `true`.
    the three files under `manifests/u/uvw/Rekey/<version>/`, and open a pull
    request. Its checks scan the installers with several antivirus engines.
 4. Add the `release` environment's secret `WINGET_TOKEN`: a classic token with
-   the `public_repo` scope. A fine-grained token can't open pull requests on
-   another owner's repository. The workflow opens each later version's pull
-   request from your fork.
+   the `public_repo` and `workflow` scopes. A fine-grained token can't open pull
+   requests on another owner's repository. The workflow opens each later
+   version's pull request from your fork with
+   [komac](https://github.com/russellbanks/Komac), which
+   `.github/workflows/hack/winget.sh` pins by version and SHA-256. komac syncs
+   the fork with microsoft/winget-pkgs first, and GitHub refuses that sync
+   without the `workflow` scope whenever winget-pkgs has changed its own
+   workflows.
 5. Set the repository variable `WINGET_ENABLED` to `true`. One command does
    both, and forks microsoft/winget-pkgs first if you haven't:
    `bash tools/release-setup.sh WINGET_TOKEN WINGET_ENABLED=true`.
@@ -562,6 +612,8 @@ The release workflow's Chocolatey job writes the ZIP's SHA-256 into
    `choco upgrade rekey --source . -y --force`, and `choco uninstall rekey -y`.
    Rekey should start unelevated after the install and again after the upgrade,
    which Task Manager's Details tab shows under **Elevated**.
+   `installer/test-elevated.ps1` checks the same with a local package and a test
+   build, so this step checks the published ZIP.
 3. Store the key and turn the job on:
 
    ```sh
@@ -630,21 +682,22 @@ Run these before you push a change to `.github/workflows` or
 at the version CI pins:
 
 ```sh
-uvx --from 'actionlint-py==1.7.12.*' --with 'shellcheck-py==0.11.*' actionlint
-uvx zizmor@1.32.0 --offline .github
-uvx zizmor@1.32.0 --offline --persona=pedantic .github
-GH_TOKEN=$(gh auth token) uvx zizmor@1.32.0 .github
-uvx check-jsonschema@0.33.0 --builtin-schema vendor.dependabot .github/dependabot.yml
-uvx check-jsonschema@0.33.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
+uvx --from 'actionlint-py==1.7.12.*' --with 'shellcheck-py==0.12.*' actionlint
+uvx zizmor@1.33.1 --offline .github
+uvx zizmor@1.33.1 --offline --persona=pedantic .github
+GH_TOKEN=$(gh auth token) uvx zizmor@1.33.1 .github
+uvx check-jsonschema@0.40.0 --builtin-schema vendor.dependabot .github/dependabot.yml
+uvx check-jsonschema@0.40.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
 bash tools/release-setup.sh --dry-run
 ```
 
 Pass:
 
 1. actionlint prints nothing. It runs shellcheck on every `run:` script.
-2. Each zizmor run says "No findings to report". Three findings stay ignored by
-   inline comments: both `self-repository` uses and `secrets-inherit` in
-   `release-please.yml`.
+2. Each zizmor run says "No findings to report". Five findings stay ignored by
+   inline comments: the three `self-repository` uses, `secrets-inherit` in
+   `release-please.yml`, and `dangerous-triggers` on the `workflow_run` trigger
+   in `notices.yml`.
 3. check-jsonschema prints `ok` for both.
 4. The setup script's dry run has no "would" line.
 
@@ -729,6 +782,29 @@ Pass: Dependency advisories and Workflow audit, online succeed. A failed
 advisories job names a crate advisory, which is a finding to fix, not a workflow
 fault.
 
+### Tool pins
+
+Dependabot can't see the tools the workflows download or pass to an action:
+gitleaks, cargo-about, zizmor, komac, the Microsoft Store CLI, PSScriptAnalyzer,
+WiX, NSIS, and minisign. `tool-pins.yml` checks each against its latest stable
+release every week. It keeps one issue labeled `tool-pins` open, listing each
+pin that's behind with every doc and script that names the same version, and
+closes it once none are. A pull request that changes `.github/` gets a dry run
+instead, which fails when a pin moved where the check can't find it.
+
+WiX stays on 6, and the check compares it only with WiX 6 releases. WiX 7's
+builds require accepting the Open Source Maintenance Fee EULA, and the
+maintainer chose not to.
+
+```sh
+gh workflow run tool-pins.yml
+run=$(last_run tool-pins.yml); gh run watch "$run" --exit-status; run_jobs "$run"
+gh issue list --label tool-pins
+```
+
+Pass: Tool pins against their latest releases succeeds. The issue lists exactly
+the pins that are behind, or no issue is open when none are.
+
 ### Pages
 
 ```sh
@@ -765,11 +841,13 @@ Pass:
 2. The pull request's title is `chore(main): release 1.0.0` or close to it, and
    its author is you, not `github-actions[bot]`. That proves
    `RELEASE_PLEASE_TOKEN` works. Its checks started without an approval.
-3. The diff touches `CHANGELOG.md`, the manifest, `Cargo.toml`, `Cargo.lock`,
-   the winget files, the Chocolatey package, and the bug report template, all at
-   1.0.0. With `COPILOT_TOKEN` set, it also adds `docs/release-notes/v1.0.0.md`.
-   The pull request's last commit, from Push to the release pull request, is
-   `chore: format the changelog`, or
+3. The diff touches `CHANGELOG.md`, the manifest, `Cargo.toml`, and
+   `Cargo.lock`, all at 1.0.0. The winget files, the Chocolatey package, and the
+   bug report template already say 1.0.0, so they first change in the next
+   release's pull request. With `COPILOT_TOKEN` set, the diff also adds
+   `docs/release-notes/v1.0.0.md`. The pull request's last commit, from Push to
+   the release pull request, is `chore: format the changelog`,
+   `chore: write the release notes`, or
    `chore: format the changelog and write the release notes`.
 4. Cargo.lock is current and Markdown and YAML pass, the latter running
    `tools/check-versions.sh`. Rust skips.
@@ -790,9 +868,11 @@ Each run below starts from `main`. None tags or publishes anything.
    gh run download "$run" -D "$TEMP/rekey-dry-run"
    ```
 
-   Pass: Build and Package succeed. Approve, both SignPath jobs, Sign updates,
-   Publish, Website, Microsoft Store, winget, and Chocolatey skip, so no job
-   reached an environment or a secret, and GitHub asked for no approval. The
+   Pass: Release eligibility, Build, and Package succeed. Each job under CI,
+   listed as `CI / <job>`, passes, and only `CI / Cargo.lock is current` skips.
+   Approve, both SignPath jobs, Sign updates, Attest provenance, Publish,
+   Website, Microsoft Store, winget, and Chocolatey skip, so no job reached an
+   environment or a secret, made an attestation, or asked for an approval. The
    download holds `exe`, `webview2-loader`, `portable`, `installers`, and
    `msix`. Install the setup program and the MSI from it, and test the MSIX as
    [Testing the Store package](#testing-the-store-package) describes.
@@ -816,14 +896,17 @@ Each run below starts from `main`. None tags or publishes anything.
    ```
 
    Pass: the only pending environment is `release-approval`. After you approve,
-   Sign updates succeeds and both signatures verify. Publish and every job after
-   it skip, and `gh release list` stays empty.
+   Sign updates succeeds and both signatures verify. Attest provenance, Publish,
+   and every job after them skip, and `gh release list` stays empty.
 
 3. **A rejected approval:** start another run as in 2, and answer it with
    `-f state=rejected -f comment='Reject test'` in place of the approval. Pass:
    Approve fails as rejected, the signing jobs and Publish skip, and the run
    ends in failure. Build and Package still succeed.
-4. **The branch rule:**
+4. **A tag that doesn't exist:**
+   `gh workflow run release.yml --ref main -f dry-run=true -f tag=v0.0.0`. Pass:
+   Release eligibility fails, and every other job skips.
+5. **The branch rule:**
 
    ```sh
    gh workflow run release.yml --ref test/ci-rust -f dry-run=true -f test-signing=true
@@ -850,23 +933,37 @@ Dependabot pull requests arrive, check their titles, such as
 `chore(deps): Bump ...`, pass the Pull request title check, and that a Cargo
 group runs the Rust job. Merge or close them as usual.
 
+On the first Cargo pull request whose crates change the notices, Third-party
+notices fails, and the Dependabot notices run after it commits
+`chore(deps): regenerate the third-party notices` to the pull request:
+
+```sh
+gh run list --workflow notices.yml -L 3
+```
+
+Pass: that run succeeds, and the commit's CI run passes Third-party notices and
+CI (all green). A Cargo pull request whose notices don't change, or whose CI
+fails for another reason, gets no commit.
+
 ### What only a release can check
 
 The tag path itself waits for the first release: release-please calling the
-Release workflow with the new tag, Publish, the Website job after it, and the
-beta title and notes. It's also the first check that the release tags ruleset
-lets `RELEASE_PLEASE_TOKEN` create the tag. If it doesn't, the release-please
-job fails before any draft release, and nothing is signed. The Microsoft Store,
-SignPath, winget, and Chocolatey jobs stay skipped until each is set up, so
-check each one's first run when it is.
+Release workflow with the new tag, Attest provenance, Publish, the Website job
+after it, and the beta title and notes. After it, check one download with
+`gh attestation verify <file> --repo uvw/rekey`. It's also the first check that
+the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag. If it
+doesn't, the release-please job fails before any draft release, and nothing is
+signed. The Microsoft Store, SignPath, winget, and Chocolatey jobs stay skipped
+until each is set up, so check each one's first run when it is.
 
-Self-update has its own tests in `crates/rekey/src/update.rs`: they run Install
-from the check to the installer's quiet command against a local release signed
-by a test key. They can't run the real installers through `rekey.exe`, or a
-release-signed one. So for the first release after 1.0.0, before you announce
-it, install 1.0.0 with the setup program, select **Install** in settings, and
-check that Rekey comes back on the new version with no error in settings. Then
-uninstall it and do the same with the MSI.
+Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
+the installer's quiet command, and `installer/test-update.ps1` runs the real
+setup program and MSI through `rekey.exe update install` against a fake release
+signed by a throwaway key. Neither checks the release key or GitHub's download
+redirects. So for the first release after 1.0.0, before you announce it, install
+1.0.0 with the setup program, select **Install** in settings, and check that
+Rekey comes back on the new version with no error in settings. Then uninstall it
+and do the same with the MSI.
 
 ## The first release
 

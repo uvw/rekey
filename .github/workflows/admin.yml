@@ -1,0 +1,59 @@
+name: Admin
+
+# Starts test copies of Rekey as administrator on a hosted runner, whose jobs
+# run elevated: rekey.exe itself, a sideloaded MSIX, and a Chocolatey install,
+# upgrade, and uninstall. installer/test-elevated.ps1 does the work and reports
+# the runner's UAC settings and token first.
+
+on:
+  pull_request:
+    paths:
+      - crates/rekey/src/main.rs
+      - crates/rekey/src/daemon.rs
+      - crates/rekey/src/unelevate.rs
+      - crates/rekey/src/update.rs
+      - crates/rekey-core/src/ipc.rs
+      - crates/rekey-settings/src/autostart/**
+      - installer/build.ps1
+      - installer/chocolatey/**
+      - installer/msix/**
+      - installer/test-elevated.ps1
+      - installer/test-helpers.ps1
+      - .github/workflows/admin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  elevated:
+    name: Elevated start, Chocolatey, and MSIX
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Installs the toolchain rust-toolchain.toml pins.
+      - run: rustup toolchain install
+      # The job's token is elevated with no linked token, though EnableLUA is 1,
+      # so Rekey takes the path it takes with UAC off: it runs as it is.
+      - name: Run the elevated checks
+        shell: pwsh
+        run: ./installer/test-elevated.ps1 -Expect Only
+      - name: Keep the report and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: elevated-test
+          path: |
+            target/elevatedtest/report.txt
+            target/elevatedtest/data/*.log
+          if-no-files-found: ignore
+          retention-days: 14

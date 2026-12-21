@@ -68,6 +68,32 @@ Microsoft Defender may quarantine the unsigned test copies in a folder it scans.
 If it does, run `pwsh installer/test.ps1 -Root target\installtest` with the
 build folder excluded from scanning.
 
+`pwsh installer/test-update.ps1` updates an installed copy end to end, with no
+admin rights. It builds `rekey.exe` 0.0.1 and 0.0.2 with the `install-test`
+feature, signs 0.0.2's installers with a throwaway minisign key, and serves them
+from a fake GitHub on 127.0.0.1. For the setup program and then the MSI, it
+installs 0.0.1, starts it, runs `rekey.exe update install`, and checks that
+0.0.2 replaced it and started again. It works in `target\updatetest`, finds
+NSIS, WiX, and minisign, and downloads minisign 2.0.1 when it's missing.
+
+The `install-test` feature makes a debug build the `installtest` instance, with
+its data in the folder `REKEY_INSTALL_TEST_DATA_DIR` names at build time, so
+Explorer or an MSI can start it without the test's environment. It trusts only
+the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
+`REKEY_INSTALL_TEST_ORIGIN` names instead of GitHub. A release build with it
+fails to compile, and a test in `rekey-core` checks that no build turns it on.
+
+`pwsh installer/test-elevated.ps1` starts `installtest` copies as administrator,
+behind one UAC prompt: `rekey.exe` itself, the MSIX signed with a throwaway
+certificate and sideloaded, and, when Chocolatey is installed, a local package
+that it installs, upgrades twice, and uninstalls, with the portable ZIP served
+from 127.0.0.1. With UAC on, each copy must start itself again through Explorer
+with `--relaunched` at medium integrity. With an elevated token that has no
+linked token, as with UAC off, it must run as it is and warn once. The script
+removes everything it made and writes `target\elevatedtest\report.txt`.
+`-DryRun` builds and prepares everything without elevating. The Admin workflow
+runs it on a hosted runner, whose job token is elevated with no linked token.
+
 ### Checking the Chocolatey and Scoop packages
 
 `installer/test-packages.ps1` checks the Chocolatey package and the Scoop
@@ -220,10 +246,10 @@ covers them.
 
 Use Conventional Commits with a scope: `type(scope): subject`, in lowercase
 imperative, such as `fix(core): release Ctrl when Cmd comes up`. Types are
-`feat`, `fix`, `docs`, `test`, `refactor`, `ci`, and `chore`. Scopes are `core`,
-`app`, `settings`, `e2e`, `site`, `release`, `docs`, and `deps`. Leave the scope
-out only when a commit spans several areas. Keep the body to one or two
-sentences on what changed and why.
+`feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `ci`, and `chore`. Scopes are
+`core`, `app`, `settings`, `e2e`, `site`, `release`, `docs`, and `deps`. Leave
+the scope out only when a commit spans several areas. Keep the body to one or
+two sentences on what changed and why.
 
 release-please makes a release for `feat` and `fix` commits and lists them in
 `CHANGELOG.md`. The bodies of their pull requests feed the
@@ -301,9 +327,9 @@ The private key never goes in the repository. Create a key pair without a
 password, since the job can't type one, in a folder outside the repository, with
 the [minisign](https://github.com/jedisct1/minisign/releases) command-line tool.
 `.gitignore` skips `*.key` files as a backstop. Rekey verifies only Ed25519
-keys, and the release job's minisign 0.11 signs only with them. minisign 2.0 and
-later make an SLH-DSA key unless you add `-E`; 0.12 and earlier make Ed25519
-keys without it:
+keys, and the release job's minisign 2.0.1 signs with the Ed25519 key it's
+given. minisign 2.0 and later make an SLH-DSA key unless you add `-E`; 0.12 and
+earlier make Ed25519 keys without it:
 
 ```powershell
 minisign -G -E -W -p rekey-update.pub -s rekey-update.key  # minisign 2.0 or later
@@ -358,9 +384,16 @@ holds the DLL's BSD-3-Clause license and the license of every crate in
 license to `tools/about/about.hbs`.
 
 After a dependency change, regenerate the notices with
-[cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.8.4
-(`cargo install --locked cargo-about@0.8.4`) and commit the result:
+[cargo-about](https://github.com/EmbarkStudios/cargo-about) 0.9.3
+(`cargo install --locked cargo-about@0.9.3`) and commit the result:
 
 ```powershell
 cargo about generate --locked -c tools/about/about.toml -m crates/rekey/Cargo.toml -o docs/third-party-notices.md tools/about/about.hbs
 ```
+
+Dependabot can't run cargo-about, so its Cargo pull requests fail CI's
+Third-party notices check at first. That job then uploads the file it generated,
+and the Dependabot notices workflow, `.github/workflows/notices.yml`, commits it
+to the pull request, which runs CI again. Dependabot stops rebasing a pull
+request once it holds another author's commit, so comment `@dependabot recreate`
+when it needs one, and the workflow commits the notices again.
