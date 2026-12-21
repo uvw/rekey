@@ -1,0 +1,1282 @@
+/* Segoe UI Variable lacks the arrows, and the fallback for them is the color emoji font. */
+@font-face {
+  font-family: "Key Symbols";
+  src: local("Segoe UI Symbol");
+  unicode-range: U+2190-2193;
+}
+
+/* Colors follow the Windows 11 (Fluent) theme resources. */
+:root {
+  /* 1, or -1 in a right-to-left language, for a move toward the end of a line. */
+  --inline-sign: 1;
+  color-scheme: light dark;
+  --accent: var(--system-accent-light, #005fb8);
+  --on-accent: #ffffff;
+  --bg: #f3f3f3;
+  --card: #fbfbfb;
+  --card-hover: #f6f6f6;
+  --stroke: #e5e5e5;
+  --divider: #ebebeb;
+  --text: #1b1b1b;
+  --text-2: #5d5d5d;
+  --control: #fdfdfd;
+  --control-hover: #f8f8f8;
+  --control-stroke: #e5e5e5;
+  --control-stroke-bottom: #cccccc;
+  --switch-off: #5d5d5d;
+  --key: #f0f0f0;
+  --nav-hover: #ececec;
+  --nav-selected: #e9e9e9;
+  --key-stroke: #d6d6d6;
+  --focus: #1b1b1b;
+  --ok: #0f7b0f;
+  --caution: #9d5d00;
+  --error: #c42b1c;
+  --error-bg: #fde7e9;
+  --caution-bg: #fff4ce;
+  --caution-icon: #9d5d00;
+  --neutral: #8a8a8a;
+
+  --font:
+    "Key Symbols", "Segoe UI Variable Text", "Segoe UI Variable", var(--script-font, "Segoe UI"),
+    "Segoe UI", system-ui, sans-serif;
+  --font-display:
+    "Segoe UI Variable Display", "Segoe UI Variable", var(--script-font, "Segoe UI"), "Segoe UI",
+    system-ui, sans-serif;
+  --radius: 4px;
+  --radius-lg: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+}
+
+/* Windows' own UI font for each script that Segoe UI lacks. */
+:lang(ja) {
+  --script-font: "Yu Gothic UI";
+}
+
+:lang(ko) {
+  --script-font: "Malgun Gothic";
+}
+
+:lang(zh-Hans) {
+  --script-font: "Microsoft YaHei UI";
+}
+
+:lang(zh-Hant) {
+  --script-font: "Microsoft JhengHei UI";
+}
+
+:root[dir="rtl"] {
+  --inline-sign: -1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: var(--system-accent-dark, #60cdff);
+    --on-accent: #000000;
+    --bg: #202020;
+    --card: #2b2b2b;
+    --card-hover: #323232;
+    --stroke: #1d1d1d;
+    --divider: #3a3a3a;
+    --text: #ffffff;
+    --text-2: #cfcfcf;
+    --control: #373737;
+    --control-hover: #3d3d3d;
+    --control-stroke: #424242;
+    --control-stroke-bottom: #474747;
+    --switch-off: #a0a0a0;
+    --key: #3a3a3a;
+    --nav-hover: #2a2a2a;
+    --nav-selected: #2d2d2d;
+    --key-stroke: #4a4a4a;
+    --focus: #ffffff;
+    --ok: #6ccb5f;
+    --caution: #fce100;
+    --error: #ff99a4;
+    --error-bg: #442726;
+    --caution-bg: #433519;
+    --caution-icon: #fce100;
+    --neutral: #9d9d9d;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/20px var(--font);
+  -webkit-font-smoothing: antialiased;
+  /* Arrows and Mac key symbols stay in text presentation even when the first paint comes
+     before the Key Symbols face, which would otherwise draw them from the color emoji
+     font. */
+  font-variant-emoji: text;
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Windows 11 Settings layout: a pane with Rekey's state and the sections on the left, the
+   chosen section on the right. Each side scrolls on its own. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  overflow: hidden;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "side content"
+    "nav content"
+    "foot content";
+  height: 100%;
+}
+
+/* The state arrives a few milliseconds after the page. Showing the page's defaults first
+   would flash wrong switches. */
+.page[aria-busy="true"] {
+  visibility: hidden;
+}
+
+.side {
+  grid-area: side;
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-6) var(--space-4);
+  padding-inline: var(--space-4) var(--space-3);
+}
+
+.identity {
+  display: grid;
+  align-items: center;
+  row-gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+/* The hover box spans the same width as the Pause button below it. The negative block margin
+   keeps the box's padding out of the gap to the status line. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: calc(-1 * var(--space-1));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand:hover {
+  background: var(--control-hover);
+}
+
+/* The ring sits on the hover box, clear of the status line below. */
+.brand:focus-visible {
+  outline-offset: 0;
+}
+
+.app-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.app-name {
+  font: 600 20px/28px var(--font-display);
+}
+
+.identity-text {
+  padding-inline-start: calc(var(--space-2) + 48px + var(--space-3));
+}
+
+.identity .button {
+  margin-top: var(--space-2);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--neutral);
+}
+
+[data-daemon="running"] .dot {
+  background: var(--ok);
+}
+
+[data-daemon="paused"] .dot,
+[data-daemon="excluded"] .dot {
+  background: var(--caution);
+}
+
+.nav {
+  grid-area: nav;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-1) var(--space-4);
+  padding-inline: var(--space-4) var(--space-3);
+  overflow-y: auto;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: start;
+}
+
+.nav-item:hover {
+  background: var(--nav-hover);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--nav-selected);
+}
+
+/* The accent pill marks the chosen section, as in Windows Settings. */
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateY(-50%);
+}
+
+.nav-icon {
+  font:
+    16px/1 "Segoe Fluent Icons",
+    "Segoe MDL2 Assets";
+}
+
+.foot {
+  grid-area: foot;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-5);
+  padding-inline: var(--space-4) var(--space-3);
+}
+
+.version {
+  margin-block: -2px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.version:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.content {
+  grid-area: content;
+  min-width: 0;
+  overflow-y: auto;
+  /* Opening a shortcut list can add the scroll bar; its space is kept so the page doesn't
+     shift sideways. */
+  scrollbar-gutter: stable;
+  padding-block: var(--space-6) var(--space-8);
+  padding-inline: var(--space-6) var(--space-8);
+}
+
+.content-title {
+  margin: var(--space-2) 0 var(--space-5);
+  font: 600 28px/36px var(--font-display);
+}
+
+.content-title:focus {
+  outline: none;
+}
+
+.content > .notice {
+  max-width: 1000px;
+  margin: 0 0 var(--space-4);
+}
+
+#section-general,
+#section-apps {
+  max-width: 1000px;
+}
+
+.intro {
+  margin-block: 0 var(--space-4);
+  margin-inline: 2px 0;
+  color: var(--text-2);
+}
+
+.legend kbd {
+  margin-inline: 2px;
+  vertical-align: middle;
+  color: var(--text);
+}
+
+/* Shortcut cards in GROUPS order, left to right and then down: two columns when two 340 px
+   cards fit, one otherwise. Each card spans two rows, its header and its list, on a subgrid,
+   so the headers and lists of side-by-side cards line up. The gap between cards is the
+   card's margin, since a row gap would also open between a header and its list. */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(340px, calc((100% - var(--space-2)) / 2)), 1fr)
+  );
+  column-gap: var(--space-2);
+}
+
+.groups > .group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  margin-block-end: var(--space-2);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.secondary {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Rows: a setting's name and description on the left, its control on the right */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 68px;
+  padding-block: var(--space-3) var(--space-3);
+  padding-inline: var(--space-5) var(--space-4);
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-text > span {
+  display: block;
+}
+
+label.card,
+.group-head > label.row {
+  cursor: default;
+}
+
+label.card:hover,
+.group-head:hover {
+  background: var(--card-hover);
+}
+
+/* A shortcut group's header: the switch row, then the button that shows its shortcuts.
+   Closed, the summary keeps to one line; the full text shows when the list is open, and
+   screen readers always get all of it. */
+.group-head {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+.group.open .group-head {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.group-head > label.row {
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  padding-inline-end: var(--space-3);
+}
+
+.group:not(.open) .row-text > .secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group .switch-label {
+  display: none;
+}
+
+.link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* A tight ring for a link inside a sentence, so it doesn't cover the words beside it. */
+.link:focus-visible {
+  outline-offset: 0;
+  border-radius: 2px;
+}
+
+.expander {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-end: var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.expander::before {
+  content: "\E70D";
+  font:
+    12px/1 "Segoe Fluent Icons",
+    "Segoe MDL2 Assets";
+  transition: transform 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.group.open .expander::before {
+  transform: rotate(180deg);
+}
+
+.expander:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.row-icon {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  font:
+    16px/1 "Segoe Fluent Icons",
+    "Segoe MDL2 Assets";
+  color: var(--text);
+}
+
+/* Update status */
+
+.update-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.update-actions .button:disabled {
+  opacity: 0.5;
+}
+
+.row-text > .update-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.update-command code {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  background: var(--control-hover);
+  font:
+    13px/1.5 "Cascadia Mono",
+    Consolas,
+    monospace;
+  user-select: all;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Toggle switch */
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+}
+
+.switch-label {
+  min-width: 22px;
+  text-align: end;
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--switch-off);
+  border-radius: 10px;
+  background: transparent;
+  transition: background-color 83ms linear;
+}
+
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--switch-off);
+  transition:
+    transform 167ms cubic-bezier(0, 0, 0, 1),
+    width 83ms linear,
+    height 83ms linear,
+    top 83ms linear;
+}
+
+.switch input:hover::before {
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+}
+
+.switch input:active::before {
+  width: 17px;
+}
+
+.switch input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch input:checked::before {
+  background: var(--on-accent);
+  transform: translateX(calc(20px * var(--inline-sign)));
+}
+
+.switch input:checked:hover::before {
+  transform: translateX(calc(19px * var(--inline-sign)));
+}
+
+.switch input:checked:active::before {
+  transform: translateX(calc(16px * var(--inline-sign)));
+}
+
+.switch input:disabled {
+  opacity: 0.4;
+}
+
+/* Buttons */
+
+.button {
+  min-height: 32px;
+  min-width: 96px;
+  padding: 5px 12px 6px;
+  border: 1px solid var(--control-stroke);
+  border-bottom-color: var(--control-stroke-bottom);
+  border-radius: var(--radius);
+  background: var(--control);
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--control-hover);
+}
+
+.button:active {
+  color: var(--text-2);
+}
+
+.button.accent {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button.accent:hover {
+  background: color-mix(in srgb, var(--accent) 90%, var(--bg));
+}
+
+.button.subtle {
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  padding-inline: var(--space-2);
+}
+
+.button.subtle:hover {
+  background: var(--control-hover);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.icon-button:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+
+.icon-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+.switch input:focus-visible {
+  border-radius: 10px;
+}
+
+/* Shortcut groups */
+
+.group.off .keys {
+  opacity: 0.5;
+}
+
+/* Each shortcut is a row on its card's grid: the Mac keys right-aligned, the arrow, then
+   what Windows gets. The Mac column has the same width on every card, sized for the widest
+   combination, so the arrows line up across cards too. */
+.keys {
+  --mac-column: 96px;
+  display: grid;
+  grid-template-columns: var(--mac-column) auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 6px var(--space-2);
+  margin: 0;
+  padding-block: var(--space-3) var(--space-4);
+  padding-inline: var(--space-5) var(--space-4);
+  border-top: 1px solid var(--divider);
+  list-style: none;
+  transition: opacity 167ms linear;
+}
+
+.keys li {
+  display: grid;
+  grid-column: span 3;
+  grid-template-columns: subgrid;
+  align-items: center;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* The Cmd+Space setting, under its shortcut and lined up with the arrow. */
+.keys .launcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  grid-column: 2 / -1;
+  gap: var(--space-2);
+  margin-block: 2px var(--space-1);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.launcher .select {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+
+.launcher .select select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The key box and its plus sign wrap to the next line together when the card is narrow. */
+.launcher-custom,
+.modifiers,
+.launcher-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.launcher-custom {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.modifier,
+#launcher-key {
+  height: 32px;
+  border: 1px solid var(--control-stroke);
+  border-bottom-color: var(--control-stroke-bottom);
+  border-radius: var(--radius);
+  background: var(--control);
+}
+
+.modifier {
+  min-width: 44px;
+  padding: 0 var(--space-2);
+}
+
+.modifier:hover,
+#launcher-key:hover {
+  background: var(--control-hover);
+}
+
+.modifier[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.modifier:disabled,
+#launcher-key:disabled {
+  opacity: 0.4;
+}
+
+#launcher-key {
+  width: 104px;
+  padding: 0 var(--space-2);
+  caret-color: transparent;
+}
+
+#launcher-key::placeholder {
+  color: var(--text-2);
+}
+
+.plus {
+  color: var(--text-2);
+}
+
+#launcher-hint {
+  flex-basis: 100%;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--key-stroke);
+  border-bottom-width: 2px;
+  border-radius: var(--radius);
+  background: var(--key);
+  font: 12px/1 var(--font);
+}
+
+kbd svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+/* Key combinations read left to right in every language. */
+.combo {
+  display: flex;
+  direction: ltr;
+  justify-self: end;
+  gap: 2px;
+}
+
+.arrow {
+  color: var(--text-2);
+}
+
+:root[dir="rtl"] .arrow {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+.sends {
+  color: var(--text-2);
+  unicode-bidi: plaintext;
+}
+
+/* The Language setting's list, styled as a Windows 11 combo box. */
+.select {
+  position: relative;
+  flex: none;
+}
+
+.select select {
+  appearance: none;
+  min-width: 200px;
+  height: 32px;
+  padding-inline: 11px 32px;
+  border: 1px solid var(--control-stroke);
+  border-bottom-color: var(--control-stroke-bottom);
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+}
+
+.select select:hover {
+  background: var(--control-hover);
+}
+
+.select select option {
+  background: var(--card);
+  color: var(--text);
+}
+
+.select::after {
+  content: "\E70D";
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  color: var(--text-2);
+  font:
+    12px/1 "Segoe Fluent Icons",
+    "Segoe MDL2 Assets";
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.row-text > .unreviewed {
+  margin-top: var(--space-1);
+}
+
+/* Excluded apps */
+
+.excluded {
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+.add-excluded {
+  display: flex;
+  gap: var(--space-2);
+  padding-block: 0 0;
+  padding-inline: var(--space-5) var(--space-4);
+}
+
+.add-excluded input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-stroke);
+  border-bottom-color: var(--switch-off);
+  border-radius: var(--radius);
+  background: var(--control);
+  user-select: text;
+}
+
+.add-excluded input::placeholder {
+  color: var(--text-2);
+}
+
+.add-excluded input:hover {
+  background: var(--control-hover);
+}
+
+.add-excluded input:focus {
+  outline: none;
+  background: var(--card);
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 1px;
+}
+
+.add-excluded input[aria-invalid="true"] {
+  border-bottom-color: var(--error);
+}
+
+.field-error {
+  min-height: var(--space-2);
+  padding-block: var(--space-1) 0;
+  padding-inline: var(--space-5) var(--space-4);
+  color: var(--error);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.field-error:empty {
+  padding-top: 0;
+}
+
+.excluded-list {
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+
+.excluded-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding-block: 0 0;
+  padding-inline: var(--space-3) var(--space-2);
+  border-top: 1px solid var(--divider);
+}
+
+.excluded-list li:first-child {
+  border-top: 0;
+}
+
+.excluded-list .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.empty {
+  padding-block: var(--space-1) var(--space-2);
+  padding-inline: var(--space-5) var(--space-4);
+}
+
+/* First-run banner */
+
+.welcome {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Focused on open so a screen reader reads it; the card needs no ring. */
+.welcome:focus {
+  outline: none;
+}
+
+.welcome-text {
+  flex: 1;
+}
+
+.welcome-text p {
+  margin: 0 0 var(--space-2);
+}
+
+.welcome-text p:last-child {
+  margin-bottom: 0;
+}
+
+/* Config error */
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--error-bg);
+  border-color: transparent;
+}
+
+.notice-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.notice-icon circle {
+  fill: var(--error);
+}
+
+.notice.caution {
+  background: var(--caution-bg);
+}
+
+.notice.caution .notice-icon circle {
+  fill: var(--caution-icon);
+}
+
+.conflict-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.notice + .notice {
+  margin-top: var(--space-1);
+}
+
+.notice.compact {
+  margin: 0;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.notice.compact .notice-icon {
+  margin-top: 0;
+}
+
+.notice.compact .conflict-list {
+  font-weight: 400;
+}
+
+.notice.compact li + li {
+  margin-top: var(--space-1);
+}
+
+/* Only the load error shows until the first state arrives. */
+.page.failed {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "content";
+}
+
+.page.failed > :not(.content),
+.page.failed .content > :not(#load-error) {
+  display: none;
+}
+
+.notice-icon path {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.notice pre {
+  margin: var(--space-1) 0 0;
+  font:
+    12px/16px Consolas,
+    "Cascadia Mono",
+    monospace;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* Toast */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  max-width: calc(100% - 2 * var(--space-6));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 0.14);
+  transform: translateX(-50%);
+  animation: toast-in 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* Narrow windows: the pane becomes a top bar, and the sections become tabs. */
+@media (max-width: 900px) {
+  html,
+  body {
+    height: auto;
+  }
+
+  body {
+    overflow: auto;
+  }
+
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "side" "nav" "content" "foot";
+    height: auto;
+  }
+
+  .side {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+
+  .identity {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    padding: 0;
+  }
+
+  /* Beside the status, the box hugs the icon and name and reaches past them instead. */
+  .brand {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+
+  .identity-text {
+    padding-inline-start: 0;
+  }
+
+  .identity .button {
+    margin-top: 0;
+  }
+
+  .app-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .app-name {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .nav {
+    flex-direction: row;
+    gap: var(--space-1);
+    padding: 0 var(--space-4);
+    overflow: auto hidden;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .nav-item {
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .nav-item[aria-current="page"] {
+    background: transparent;
+    font-weight: 600;
+  }
+
+  .nav-item[aria-current="page"]::before {
+    top: auto;
+    right: var(--space-3);
+    bottom: 0;
+    left: var(--space-3);
+    width: auto;
+    height: 3px;
+    transform: none;
+  }
+
+  .nav-icon {
+    display: none;
+  }
+
+  .content {
+    overflow: visible;
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+
+  /* The tabs name the section, and the heading stays for screen readers. */
+  .content-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .foot {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 var(--space-4) var(--space-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .switch input:checked {
+    background: Highlight;
+  }
+
+  .switch input::before,
+  .switch input:checked::before {
+    background: CanvasText;
+  }
+}

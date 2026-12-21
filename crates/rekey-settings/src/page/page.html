@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Rekey settings</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/page.css" />
+    <script src="/page.js" defer></script>
+  </head>
+  <body>
+    <div class="page" aria-busy="true">
+      <div class="side">
+        <div class="identity">
+          <a
+            id="site-link"
+            class="brand"
+            href="https://uvw.github.io/rekey/"
+            data-link="site"
+            data-i18n-label="page.website"
+            data-i18n-title="page.website"
+          >
+            <img class="app-icon" src="/icon.svg" alt="" />
+            <span class="app-name">Rekey</span>
+          </a>
+          <div class="identity-text">
+            <p id="status" class="status" role="status">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="status-text"></span>
+            </p>
+            <p id="status-detail" class="secondary"></p>
+          </div>
+          <button id="pause" type="button" class="button accent" hidden></button>
+        </div>
+
+        <div id="conflicts" class="notice caution compact" role="status" hidden>
+          <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="8" />
+            <path d="M8 4v5M8 11.5v.5" />
+          </svg>
+          <ul id="conflict-list" class="conflict-list"></ul>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Sections" data-i18n-label="nav.label">
+        <button type="button" class="nav-item" data-section="general">
+          <span class="nav-icon" aria-hidden="true">&#xE713;</span
+          ><span data-i18n="nav.general">General</span>
+        </button>
+        <button type="button" class="nav-item" data-section="shortcuts">
+          <span class="nav-icon" aria-hidden="true">&#xE765;</span
+          ><span data-i18n="nav.shortcuts">Shortcuts</span>
+        </button>
+        <button type="button" class="nav-item" data-section="apps">
+          <span class="nav-icon" aria-hidden="true">&#xE7FC;</span
+          ><span data-i18n="nav.apps">Excluded apps</span>
+        </button>
+      </nav>
+
+      <div class="foot">
+        <button id="open-config" type="button" class="button subtle" data-i18n="footer.openConfig">
+          Open config file
+        </button>
+        <a
+          id="version"
+          class="version secondary"
+          href="https://github.com/uvw/rekey/releases"
+          data-link="release"
+        ></a>
+      </div>
+
+      <main class="content">
+        <h1 id="section-title" class="content-title" tabindex="-1"></h1>
+
+        <div id="load-error" class="card notice" role="alert" hidden>
+          <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="8" />
+            <path d="M8 4v5M8 11.5v.5" />
+          </svg>
+          <div>
+            <p class="strong" data-i18n="notice.loadFailed">
+              Rekey settings couldn't load. Trying again.
+            </p>
+            <p id="load-error-text" class="secondary"></p>
+          </div>
+        </div>
+
+        <div id="config-error" class="card notice" role="alert" hidden>
+          <svg class="notice-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="8" />
+            <path d="M8 4v5M8 11.5v.5" />
+          </svg>
+          <div>
+            <p class="strong" data-i18n="notice.configError">
+              The config file has an error, so changes can't be saved.
+            </p>
+            <pre id="config-error-text" class="secondary"></pre>
+          </div>
+        </div>
+
+        <section id="section-general" aria-labelledby="section-title" hidden>
+          <div
+            id="welcome"
+            class="card welcome"
+            role="group"
+            aria-labelledby="welcome-tray welcome-keys"
+            tabindex="-1"
+            hidden
+          >
+            <div class="welcome-text">
+              <p id="welcome-tray">
+                <strong class="strong">Rekey is running</strong> in the notification area. To keep
+                its icon in sight, select the arrow next to the clock, then drag the Rekey icon onto
+                the taskbar.
+              </p>
+              <p id="welcome-keys" data-i18n="welcome.keys">
+                The Windows key now works as Cmd: Cmd+C copies and Cmd+V pastes. For a Windows
+                shortcut, add Ctrl: Ctrl+Cmd+R opens Run. Ctrl+Cmd on its own opens Start.
+              </p>
+            </div>
+            <button
+              id="welcome-close"
+              type="button"
+              class="icon-button"
+              aria-label="Dismiss"
+              data-i18n-label="welcome.dismiss"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </div>
+          <div class="stack" id="general"></div>
+        </section>
+
+        <section id="section-shortcuts" aria-labelledby="section-title" hidden>
+          <p class="intro legend" id="legend">
+            <kbd aria-hidden="true">⌘</kbd> Cmd is the Windows key and
+            <kbd aria-hidden="true">⌥</kbd> Option is left Alt on a PC keyboard.
+          </p>
+          <p class="intro" data-i18n="shortcuts.off">
+            A group you switch off gives its keys back to Windows: Cmd with one of them sends the
+            Windows key with it, so Cmd+Q becomes Win+Q.
+          </p>
+          <div id="groups" class="groups"></div>
+        </section>
+
+        <section id="section-apps" aria-labelledby="section-title" hidden>
+          <p class="intro" data-i18n="apps.intro">
+            Rekey pauses while one of these is in focus, at any window size. Add a file name, a full
+            path, or a folder.
+          </p>
+          <div class="card excluded">
+            <form id="add-excluded" class="add-excluded" novalidate>
+              <label for="excluded-name" class="visually-hidden" data-i18n="apps.inputLabel">
+                File name, full path, or folder
+              </label>
+              <input
+                id="excluded-name"
+                name="name"
+                type="text"
+                placeholder="cs2.exe, D:\Games\cs2.exe, or D:\Games"
+                data-i18n-placeholder="apps.placeholder"
+                autocomplete="off"
+                spellcheck="false"
+                aria-describedby="excluded-error"
+              />
+              <button id="browse" type="button" class="button" data-i18n="apps.browse">
+                Browse…
+              </button>
+              <button type="submit" class="button" data-i18n="apps.add">Add</button>
+            </form>
+            <p id="excluded-error" class="field-error" aria-live="polite"></p>
+            <ul id="excluded-list" class="excluded-list" aria-labelledby="section-title"></ul>
+            <p id="excluded-empty" class="empty secondary" data-i18n="apps.empty" hidden>
+              No apps yet.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="alert" hidden></div>
+  </body>
+</html>
