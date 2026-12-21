@@ -9,6 +9,12 @@ mod locale;
 mod registry;
 mod store;
 
+/// The build script, so its tests run with the crate's.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../build.rs"]
+mod build_script;
+
 use std::fmt;
 
 /// Why the settings window couldn't open.
