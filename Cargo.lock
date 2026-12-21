@@ -549,6 +549,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rekey-e2e"
+version = "0.1.0"
+dependencies = [
+ "rekey-core",
+ "windows-sys",
+]
+
+[[package]]
 name = "rekey-settings"
 version = "0.1.0"
 dependencies = [
