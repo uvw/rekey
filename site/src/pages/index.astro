@@ -2,6 +2,7 @@
 import Keys from "../components/Keys.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
+import ThemeScript from "../components/ThemeScript.astro";
 import { DOES, SENDS, cmdShortcuts, optionShortcuts, row } from "../keys.ts";
 import { BASE, ICON, REPO, SITE, docPages, downloads, pageTitle } from "../pages.ts";
 import shot from "../assets/settings-dark.png";
@@ -138,13 +139,7 @@ const docs = [
 
     <script type="application/ld+json" set:html={JSON.stringify(softwareApplication)} />
 
-    {/* The theme picked on a docs page applies here too, before the first paint. */}
-    <script is:inline>
-      try {
-        const theme = localStorage.getItem("starlight-theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-      } catch {}
-    </script>
+    <ThemeScript />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

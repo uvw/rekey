@@ -1,0 +1,7 @@
+{/* The theme picked on a docs page applies here too, before the first paint. */}
+<script is:inline>
+  try {
+    const theme = localStorage.getItem("starlight-theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>

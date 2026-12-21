@@ -72,7 +72,7 @@ export const docsForSite: MdastPluginEntry = ({ fileURL }) => {
     },
     link(node, ctx) {
       const url = siteLink(node.url, file);
-      ctx.setProperty(node, "url", url);
+      ctx.setField(node, "url", url);
       // A link labeled with its own path, such as [security.md](security.md), reads as the page
       // title on the site.
       const [label] = node.children;
@@ -88,13 +88,13 @@ export const docsForSite: MdastPluginEntry = ({ fileURL }) => {
           return page !== undefined && url.startsWith(page);
         });
         if (target)
-          ctx.setProperty(node, "children", [
+          ctx.setField(node, "children", [
             { type: "text", value: pageTitle(target) },
           ]);
       }
     },
     definition(node, ctx) {
-      ctx.setProperty(node, "url", siteLink(node.url, file));
+      ctx.setField(node, "url", siteLink(node.url, file));
     },
   };
 };

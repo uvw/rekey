@@ -1,4 +1,5 @@
 ---
+import ThemeScript from "../components/ThemeScript.astro";
 import { BASE, ICON } from "../pages.ts";
 import "../styles/landing.css";
 ---
@@ -11,12 +12,7 @@ import "../styles/landing.css";
     <title>Page not found · Rekey</title>
     <meta name="robots" content="noindex" />
     <link rel="icon" href={ICON} type="image/svg+xml" />
-    <script is:inline>
-      try {
-        const theme = localStorage.getItem("starlight-theme");
-        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-      } catch {}
-    </script>
+    <ThemeScript />
   </head>
   <body>
     <main class="not-found">
