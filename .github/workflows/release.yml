@@ -526,25 +526,29 @@ jobs:
           $msix = Get-ChildItem msix/Rekey_*_x64.msix | Select-Object -First 1
           msstore publish $msix.FullName --appId $env:STORE_PRODUCT_ID
 
-  # Opens the pull request on microsoft/winget-pkgs that adds the new version.
-  # winget takes only versions of a package it already has, so the first one
-  # goes in by hand, and WINGET_ENABLED turns this job on after it
-  # (docs/releasing.md).
+  # Opens the pull request on microsoft/winget-pkgs that adds the new version,
+  # with komac pinned by version and SHA-256 (hack/winget.sh). winget takes only
+  # versions of a package it already has, so the first one goes in by hand, and
+  # WINGET_ENABLED turns this job on after it (docs/releasing.md).
   winget:
     name: winget
-    needs: publish
+    needs: [eligibility, publish]
     if: always() && needs.publish.result == 'success' && vars.WINGET_ENABLED == 'true'
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions: {}
+    permissions:
+      contents: read
     steps:
-      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          identifier: uvw.Rekey
-          installers-regex: '_x64(-setup\.exe|\.msi)$'
-          release-tag: ${{ inputs.tag }}
-          token: ${{ secrets.WINGET_TOKEN }}
+          ref: ${{ needs.eligibility.outputs.sha }}
+          persist-credentials: false
+      - name: Open the winget-pkgs pull request
+        env:
+          TAG: ${{ inputs.tag }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: bash .github/workflows/hack/winget.sh "$TAG"
 
   # Packs the Chocolatey package for the published portable ZIP and pushes it to
   # the community repository, which checks each version before it lists it.

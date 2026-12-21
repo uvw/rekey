@@ -534,9 +534,14 @@ is `true`.
    the three files under `manifests/u/uvw/Rekey/<version>/`, and open a pull
    request. Its checks scan the installers with several antivirus engines.
 4. Add the `release` environment's secret `WINGET_TOKEN`: a classic token with
-   the `public_repo` scope. A fine-grained token can't open pull requests on
-   another owner's repository. The workflow opens each later version's pull
-   request from your fork.
+   the `public_repo` and `workflow` scopes. A fine-grained token can't open pull
+   requests on another owner's repository. The workflow opens each later
+   version's pull request from your fork with
+   [komac](https://github.com/russellbanks/Komac), which
+   `.github/workflows/hack/winget.sh` pins by version and SHA-256. komac syncs
+   the fork with microsoft/winget-pkgs first, and GitHub refuses that sync
+   without the `workflow` scope whenever winget-pkgs has changed its own
+   workflows.
 5. Set the repository variable `WINGET_ENABLED` to `true`. One command does
    both, and forks microsoft/winget-pkgs first if you haven't:
    `bash tools/release-setup.sh WINGET_TOKEN WINGET_ENABLED=true`.
