@@ -107,7 +107,8 @@ refuse to run beside it.
   virtual input device, scripts, or macros, and needs no admin rights. In a
   full-screen or borderless game from a Steam, Epic, GOG, or Xbox folder, every
   key except Caps Lock passes through unchanged. The same goes for any app you
-  exclude.
+  exclude. Its author has played games that use Easy Anti-Cheat with Rekey
+  running, without trouble.
 
 That's no guarantee for Rekey:
 
