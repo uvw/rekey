@@ -683,9 +683,9 @@ at the version CI pins:
 
 ```sh
 uvx --from 'actionlint-py==1.7.12.*' --with 'shellcheck-py==0.12.*' actionlint
-uvx zizmor@1.32.0 --offline .github
-uvx zizmor@1.32.0 --offline --persona=pedantic .github
-GH_TOKEN=$(gh auth token) uvx zizmor@1.32.0 .github
+uvx zizmor@1.33.1 --offline .github
+uvx zizmor@1.33.1 --offline --persona=pedantic .github
+GH_TOKEN=$(gh auth token) uvx zizmor@1.33.1 .github
 uvx check-jsonschema@0.40.0 --builtin-schema vendor.dependabot .github/dependabot.yml
 uvx check-jsonschema@0.40.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
 bash tools/release-setup.sh --dry-run
@@ -786,11 +786,15 @@ fault.
 
 Dependabot can't see the tools the workflows download or pass to an action:
 gitleaks, cargo-about, zizmor, komac, the Microsoft Store CLI, PSScriptAnalyzer,
-WiX, and NSIS. `tool-pins.yml` checks each against its latest stable release
-every week. It keeps one issue labeled `tool-pins` open, listing each pin that's
-behind with every doc and script that names the same version, and closes it once
-none are. A pull request that changes `.github/` gets a dry run instead, which
-fails when a pin moved where the check can't find it.
+WiX, NSIS, and minisign. `tool-pins.yml` checks each against its latest stable
+release every week. It keeps one issue labeled `tool-pins` open, listing each
+pin that's behind with every doc and script that names the same version, and
+closes it once none are. A pull request that changes `.github/` gets a dry run
+instead, which fails when a pin moved where the check can't find it.
+
+WiX stays on 6, and the check compares it only with WiX 6 releases. WiX 7's
+builds require accepting the Open Source Maintenance Fee EULA, and the
+maintainer chose not to.
 
 ```sh
 gh workflow run tool-pins.yml

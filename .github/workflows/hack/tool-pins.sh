@@ -24,7 +24,11 @@ cd "$(dirname "$0")/../../.."
 # Each pin: the tool, where its releases are, the key that holds the version,
 # the action whose step holds that key (or - for a key anywhere in the file),
 # and a checksum pinned beside the version (or -). A source is a GitHub
-# repository, nuget:PACKAGE, or sourceforge:PROJECT/FOLDER.
+# repository, nuget:PACKAGE, or sourceforge:PROJECT/FOLDER. nuget:PACKAGE@N
+# compares only with major version N.
+#
+# WiX stays on 6: WiX 7's builds require accepting the Open Source Maintenance
+# Fee EULA, and the maintainer chose not to (docs/releasing.md).
 pins=(
   "gitleaks gitleaks/gitleaks GITLEAKS_VERSION - GITLEAKS_SHA256"
   "cargo-about EmbarkStudios/cargo-about CARGO_ABOUT_VERSION - CARGO_ABOUT_SHA256"
@@ -32,8 +36,9 @@ pins=(
   "komac russellbanks/Komac komac_version - komac_sha256"
   "msstore microsoft/msstore-cli MSSTORE_VERSION - MSSTORE_SHA256"
   "PSScriptAnalyzer PowerShell/PSScriptAnalyzer PSSCRIPTANALYZER_VERSION - -"
-  "WiX nuget:wix WIX_VERSION - -"
+  "WiX nuget:wix@6 WIX_VERSION - -"
   "NSIS sourceforge:nsis/NSIS%203 NSIS_VERSION - NSIS_SHA256"
+  "minisign jedisct1/minisign MINISIGN_VERSION - MINISIGN_SHA256"
 )
 
 # Prints FILE:LINE:VERSION for each place KEY is set, in a step that uses
@@ -55,8 +60,11 @@ find_pin() {
 latest() {
   case $1 in
   nuget:*)
-    curl -fsSL "https://api.nuget.org/v3-flatcontainer/${1#nuget:}/index.json" |
-      jq -r '[.versions[] | select(test("-") | not)] | last'
+    local package=${1#nuget:} major=
+    [[ $package != *@* ]] || major=${package#*@}
+    curl -fsSL "https://api.nuget.org/v3-flatcontainer/${package%@*}/index.json" |
+      jq -r --arg major "$major" \
+        '[.versions[] | select((test("-") | not) and ($major == "" or startswith($major + ".")))] | last'
     ;;
   sourceforge:*)
     # The feed lists the newest files first, under FOLDER/VERSION/.
@@ -107,7 +115,7 @@ for pin in "${pins[@]}"; do
         [[ -z $also ]] || where="$where, \`$also\`"
       done < <(mentions "$tool" "${current#v}")
       case $source in
-      nuget:*) link="https://www.nuget.org/packages/${source#nuget:}" ;;
+      nuget:*) link="https://www.nuget.org/packages/${source#nuget:}" && link=${link%@*} ;;
       sourceforge:*) link="https://sourceforge.net/projects/${source#sourceforge:}" ;;
       *) link="https://github.com/$source/releases/latest" ;;
       esac
