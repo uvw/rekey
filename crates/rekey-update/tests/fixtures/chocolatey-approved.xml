@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<feed xml:base="https://community.chocolatey.org/api/v2/" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">Packages</title>
+  <id>https://community.chocolatey.org/api/v2/Packages</id>
+  <updated>2026-12-21T02:01:57Z</updated>
+  <link rel="self" title="Packages" href="Packages" />
+  <entry>
+    <id>https://community.chocolatey.org/api/v2/Packages(Id='jq',Version='1.8.2')</id>
+    <title type="text">jq</title>
+    <summary type="text">Command-line JSON processor</summary>
+    <updated>2026-10-09T22:30:32Z</updated>
+    <author>
+      <name>https://github.com/jqlang/jq/blob/master/AUTHORS</name>
+    </author>
+    <link rel="edit-media" title="V2FeedPackage" href="Packages(Id='jq',Version='1.8.2')/$value" />
+    <link rel="edit" title="V2FeedPackage" href="Packages(Id='jq',Version='1.8.2')" />
+    <category term="CCR.Website.V2FeedPackage" scheme="http://schemas.microsoft.com/ado/2007/08/dataservices/scheme" />
+    <content type="application/zip" src="https://community.chocolatey.org/api/v2/package/jq/1.8.2" />
+    <m:properties xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices">
+      <d:Version>1.8.2</d:Version>
+      <d:Published m:type="Edm.DateTime">2026-10-09T20:34:29.323</d:Published>
+      <d:PackageStatus>Approved</d:PackageStatus>
+    </m:properties>
+  </entry>
+  <link rel="next" href="https://community.chocolatey.org/api/v2/Packages?$filter=Id%20eq%20'jq'%20and%20IsLatestVersion&amp;$select=Version,PackageStatus,Published&amp;$skiptoken='8557.466','jq'" />
+</feed>

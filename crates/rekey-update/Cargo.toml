@@ -1,0 +1,25 @@
+[package]
+name = "rekey-update"
+description = "rekey's updater: finds, downloads, and verifies a new release."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rekey-core.workspace = true
+minisign-verify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[dev-dependencies.windows-sys]
+workspace = true
+features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry"]
+
+[lints]
+workspace = true

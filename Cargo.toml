@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rekey-core"]
+members = ["crates/rekey-core", "crates/rekey-update"]
 
 [workspace.package]
 publish = false
@@ -12,6 +12,7 @@ authors = ["Max Kostovetski"]
 
 [workspace.dependencies]
 rekey-core = { path = "crates/rekey-core" }
+rekey-update = { path = "crates/rekey-update" }
 serde = { version = "1", features = ["derive"] }
 toml = "1"
 thiserror = "2"
