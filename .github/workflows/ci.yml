@@ -31,10 +31,7 @@ env:
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
-  # Decides which of the slower jobs a change needs. A pull request compares
-  # with its base, a push with the commit before it, and anything else runs
-  # every job. A release's call runs every job but the release pull request's,
-  # whatever event started the release.
+  # Decides which of the slower jobs a change needs (hack/changes.sh).
   changes:
     name: Changed files
     runs-on: ubuntu-26.04
@@ -56,38 +53,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}
           RELEASE_REVISION: ${{ inputs.revision }}
-        run: |
-          set -euo pipefail
-          out() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT"; }
-          # A called workflow sees its caller's event, so this comes first.
-          if [[ -n $RELEASE_REVISION ]]; then
-            out release-pr false; out rust true; out notices true; out site true; out packages true
-            exit 0
-          fi
-          # release-please's pull request changes only versions and the
-          # changelog, so the lockfile job checks it instead.
-          if [[ $EVENT == pull_request && $HEAD_REF == release-please--* ]]; then
-            out release-pr true; out rust false; out notices false; out site false; out packages false
-            exit 0
-          fi
-          out release-pr false
-          if [[ $EVENT == pull_request ]]; then
-            # The merge commit's first parent is the base branch.
-            base=HEAD^1
-          elif [[ $EVENT == push && ! $BEFORE =~ ^0*$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            base=$BEFORE
-          else
-            out rust true; out notices true; out site true; out packages true
-            exit 0
-          fi
-          files=$(git diff --name-only "$base" HEAD)
-          match() { if grep -qE "$2" <<<"$files"; then out "$1" true; else out "$1" false; fi; }
-          match rust '^(crates/|assets/|third_party/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|\.github/workflows/ci\.yml$)'
-          match notices '^(crates/[^/]+/Cargo\.toml$|Cargo\.(toml|lock)$|rust-toolchain\.toml$|tools/about/|docs/third-party-notices\.md$|\.github/workflows/ci\.yml$)'
-          # site/src/pages.ts lists the repository files the site reads.
-          match site '^(site/|docs/(design|security|privacy)\.md$|tools/\.nvmrc$|\.github/release-please-manifest\.json$|\.github/workflows/(ci|pages)\.yml$)'
-          match packages '^(installer/(chocolatey/|scoop/|test-packages\.ps1$)|\.github/workflows/ci\.yml$)'
+        run: bash .github/workflows/hack/changes.sh
 
   rust:
     name: Rust
@@ -166,6 +136,8 @@ jobs:
       # The release notes are Markdown, checked with these same tools.
       - name: The release notes scripts pass their tests
         run: bash .github/workflows/hack/release-notes.sh test
+      - name: The changed files check passes its tests
+        run: bash .github/workflows/hack/changes.sh test
 
   # Advisories run weekly in the Security workflow, so a new one can't turn an
   # unrelated pull request red.

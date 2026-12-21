@@ -736,7 +736,10 @@ need. Every pull request here closes unmerged.
 5. **A release-please head:** a branch named `release-please--ci-check` with the
    Rust change from 1, titled `chore: check the release pull request gate`.
    Pass: Cargo.lock is current runs and passes, and Rust, Third-party notices,
-   and Website skip, though a Rust file changed.
+   and Website skip, though a Rust file changed. Only a branch in this
+   repository, in a pull request that you or `github-actions[bot]` opened, takes
+   this path. A fork's `release-please--*` branch runs every job, which
+   `bash .github/workflows/hack/changes.sh test` checks in Markdown and YAML.
 6. **All green fails when a job fails:** push a second commit to `test/ci-docs`
    that adds a line over 80 columns to `docs/troubleshooting.md`. Pass: the
    earlier run, if still going, shows as cancelled in
