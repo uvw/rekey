@@ -145,14 +145,20 @@ gh variable set RELEASE_NOTES_MODEL --body claude-sonnet-5.5 -R uvw/rekey
 ```
 
 Copilot CLI is pinned in `.github/release-notes/package.json`, and Dependabot
-updates it weekly. A run takes about 10 to 15 Copilot AI credits, with one run
-on each merge to `main` while a release pull request is open. Copilot CLI makes
-no more model calls once a run has used 30 credits (`--max-ai-credits`), the
-least it accepts. The job log shows what a run used.
+updates it weekly. A run takes about 3 Copilot AI credits, with one run on each
+merge to `main` while a release pull request is open. Copilot CLI makes no more
+model calls once a run has used 30 credits (`--max-ai-credits`), the least it
+accepts. The job log shows what a run used.
 
-Read the notes in the release pull request before you merge it. Edit them there,
-or delete the file to release with the list alone. Each merge to `main` writes
-them again, so edit them just before you merge.
+Read the notes in the release pull request before you merge it. To write them
+yourself, commit `docs/release-notes/vX.Y.Z.md` in a pull request to `main`. The
+job writes over only a file whose last commit is its own, so your file stays in
+every release pull request until you delete it, and Publish checks it like
+Copilot's: no HTML, images, @-mentions, title heading, or links outside this
+repository, or the release keeps the list alone. You can also edit the file in
+the release pull request, but release-please rebuilds that branch from `main`
+when the changelog entry changes, which drops the edit. To release with the list
+alone, delete the file just before you merge.
 
 ## Before each release
 

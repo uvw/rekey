@@ -87,8 +87,10 @@ jobs:
   # list (docs/releasing.md). Pull request bodies can come from anyone, so this
   # job holds only the Copilot token and a read-only token, Copilot can create
   # only the one file, and the file is checked here and again before the push.
-  # Without a COPILOT_TOKEN secret it does nothing, and a failure here never
-  # fails the run: the release keeps the changelog list alone.
+  # It leaves notes a person wrote, on main or in the pull request, and publish
+  # checks those as it checks Copilot's. Without a COPILOT_TOKEN secret it does
+  # nothing, and a failure here never fails the run: the release keeps the
+  # changelog list alone.
   release-notes:
     name: Write the release notes
     needs: release-please
