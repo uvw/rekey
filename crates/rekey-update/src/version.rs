@@ -1,4 +1,4 @@
-//! Release versions: `MAJOR.MINOR.PATCH`, the only form rekey's release tags take, and the
+//! Release versions: `MAJOR.MINOR.PATCH`, the only form Rekey's release tags take, and the
 //! package versions Chocolatey builds on them.
 
 use std::fmt;
@@ -12,7 +12,7 @@ pub struct Version {
 
 impl Version {
     /// Parses `1.2.3` or the tag `v1.2.3`. Anything else, pre-releases included, is `None`,
-    /// so a tag rekey doesn't publish never counts as newer.
+    /// so a tag Rekey doesn't publish never counts as newer.
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.strip_prefix('v').unwrap_or(text);
         let (version, fix) = Self::parse_parts(text)?;

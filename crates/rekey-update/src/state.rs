@@ -1,5 +1,6 @@
 //! `update.json`, the updater's record: when it last checked, what it found, and what went
-//! wrong. The `rekey.exe update` helper writes it; the daemon and the settings window read it.
+//! wrong. The `rekey.exe update` helper writes it, the daemon settles a pending install in it,
+//! and the settings window reads it.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -69,9 +70,9 @@ impl State {
     }
 
     /// Settles a pending install. `running` at or past its version means it worked. Still
-    /// older after [`INSTALL_GRACE_SECS`], or at all when `fresh_start` says rekey just
-    /// started, means the installer stopped, so the record gets an error instead of the
-    /// update failing silently.
+    /// older after [`INSTALL_GRACE_SECS`], or at all when `fresh_start` says Rekey just
+    /// started, means the installer stopped. The record then gets an error, so the update
+    /// doesn't fail silently.
     pub fn settle_install(&mut self, running: Version, now: u64, fresh_start: bool) -> Settled {
         let Some(pending) = &self.pending_install else {
             return Settled::Nothing;

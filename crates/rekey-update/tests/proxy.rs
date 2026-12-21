@@ -80,7 +80,7 @@ impl ScratchUser {
 impl Drop for ScratchUser {
     fn drop(&mut self) {
         let path = wide(&self.path);
-        // SAFETY: undoing the override, then closing and deleting the scratch key.
+        // SAFETY: `self.key` is the open key `new` created, and `path` is NUL-terminated.
         unsafe {
             RegOverridePredefKey(HKEY_CURRENT_USER, null_mut());
             RegCloseKey(self.key);
