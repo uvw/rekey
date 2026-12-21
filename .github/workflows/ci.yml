@@ -37,7 +37,7 @@ jobs:
   # whatever event started the release.
   changes:
     name: Changed files
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
@@ -93,7 +93,7 @@ jobs:
     name: Rust
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 45
     env:
       # No debug info, which keeps the build and the cache small.
@@ -123,7 +123,7 @@ jobs:
     name: Cargo.lock is current
     needs: changes
     if: needs.changes.outputs.release-pr == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     env:
       RUSTUP_TOOLCHAIN: stable
@@ -136,7 +136,7 @@ jobs:
 
   docs:
     name: Markdown and YAML
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,7 +171,7 @@ jobs:
   # unrelated pull request red.
   licenses:
     name: Dependency licenses, bans, and sources
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,7 +189,7 @@ jobs:
     name: Third-party notices
     needs: changes
     if: needs.changes.outputs.notices == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       CARGO_ABOUT_VERSION: 0.8.4
@@ -220,7 +220,7 @@ jobs:
     name: Website
     needs: changes
     if: needs.changes.outputs.site == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -243,7 +243,7 @@ jobs:
     name: Chocolatey and Scoop packages
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -258,7 +258,7 @@ jobs:
 
   zizmor:
     name: Workflow audit (zizmor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -278,7 +278,7 @@ jobs:
 
   gitleaks:
     name: Secrets (gitleaks)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -306,7 +306,7 @@ jobs:
     name: CI (all green)
     if: always()
     needs: [changes, rust, lockfile, docs, licenses, notices, site, packages, zizmor, gitleaks]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Every job succeeded or was skipped on purpose
