@@ -5,7 +5,7 @@
 .DESCRIPTION
   Takes the version from Cargo.toml, stages rekey.exe, WebView2Loader.dll, LICENSE,
   README.md, and docs/third-party-notices.md, and writes Rekey_<version>_x64-setup.exe
-  and Rekey_<version>_x64.msi to -OutDir. Needs NSIS 3 and the WiX .NET tool 6.
+  and Rekey_<version>_x64.msi to -OutDir. Needs NSIS 3 and the WiX .NET tool 7.
 
   -Test builds RekeyInstallTest_<version>_x64-setup.exe and .msi instead. They install
   "Rekey Install Test" with its own window class, Run value, uninstall entry, and data
@@ -60,11 +60,20 @@ if (-not $MsixOnly) {
   }
   if (-not (Test-Path $Makensis)) { throw "No makensis; install NSIS 3 or pass -Makensis." }
   if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
-    throw "No wix; run: dotnet tool install --global wix --version 6.0.2"
+    throw "No wix; run: dotnet tool install --global wix --version 7.0.1"
   }
+  # WiX 7 runs only once its Open Source Maintenance Fee EULA is accepted. The maintainer
+  # accepted it for Rekey: https://github.com/wixtoolset/wix/blob/main/OSMFEULA.txt
+  $wixEula = @("-acceptEula", "wix7")
   $wixVersion = (wix --version) -replace '\+.*', ''
-  wix extension add -g "WixToolset.Util.wixext/$wixVersion" | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "wix couldn't add WixToolset.Util.wixext/$wixVersion" }
+  # Adding an extension downloads it again, so one already cached, such as the release
+  # workflow's checked copy, stays as it is.
+  $utilExt = "WixToolset.Util.wixext/$wixVersion"
+  $cached = wix extension list -g @wixEula 2>$null | Where-Object { $_ -eq "WixToolset.Util.wixext $wixVersion" }
+  if (-not $cached) {
+    wix extension add -g @wixEula $utilExt | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "wix couldn't add $utilExt" }
+  }
 }
 
 $OutDir = In-Repo $OutDir
@@ -119,14 +128,14 @@ if (-not $MsixOnly) {
   if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 
   $msi = Join-Path $OutDir "${file}_${Version}_x64.msi"
-  wix build (In-Repo "installer/rekey.wxs") -arch x64 -ext WixToolset.Util.wixext -pdbtype none `
+  wix build @wixEula (In-Repo "installer/rekey.wxs") -arch x64 -ext WixToolset.Util.wixext -pdbtype none `
     -d "Version=$Version" -d "Stage=$stage" -d "Icon=$icon" -d "UpgradeCode=$upgradeCode" `
     -d "AppComponentGuid=$componentGuid" `
     @wixNames -o $msi
   if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
   # ICE91 warns that a per-user folder won't follow a per-machine install, which this
   # package never does.
-  wix msi validate -sice ICE91 $msi
+  wix msi validate @wixEula -sice ICE91 $msi
   if ($LASTEXITCODE -ne 0) { throw "wix msi validate failed" }
 
   Write-Host "Built $setup"

@@ -15,7 +15,7 @@
   record the update. The test copies remap no keys while they run.
 
   Your own Rekey, its Run value, config, and files stay untouched, and the script checks
-  that at the end. It needs cargo, NSIS 3, and the WiX .NET tool 6, but no administrator
+  that at the end. It needs cargo, NSIS 3, and the WiX .NET tool 7, but no administrator
   rights. It finds makensis, wix, and minisign, and downloads minisign 2.0.1 when it's missing.
 
   -Root is the scratch folder, target\updatetest by default. The script empties it first,

@@ -212,7 +212,7 @@ function Find-Wix() {
       return
     }
   }
-  throw "No wix; run: dotnet tool install --global wix --version 6.0.2"
+  throw "No wix; run: dotnet tool install --global wix --version 7.0.1"
 }
 
 # minisign from the PATH, or minisign 2.0.1 from its release, checked against its SHA-256.

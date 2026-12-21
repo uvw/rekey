@@ -888,9 +888,12 @@ same version, and closes it once none are. A pull request that changes
 `.github/` gets a dry run instead, which fails when a pin moved where the check
 can't find it.
 
-WiX stays on 6, and the check compares it only with WiX 6 releases. WiX 7's
-builds require accepting the Open Source Maintenance Fee EULA, and the
-maintainer chose not to.
+WiX 7 requires accepting its [Open Source Maintenance Fee EULA][osmf]. The
+maintainer accepted it for Rekey, so `installer/build.ps1` passes
+`-acceptEula wix7` to each `wix` command. The fee applies only to projects that
+earn US$10,000 or more a year, and Rekey is free.
+
+[osmf]: https://github.com/wixtoolset/wix/blob/main/OSMFEULA.txt
 
 ```sh
 gh workflow run tool-pins.yml
