@@ -26,8 +26,9 @@
 #                      with markdownlint, and leaves it for the push in
 #                      OUT/result as docs/release-notes/vX.Y.Z.md beside sha.
 #   verify FILE        fails unless FILE is short UTF-8 Markdown with no HTML,
-#                      no title heading, no images, no @-mentions, and no links
-#                      outside this repository.
+#                      no title heading, no images, no @-mentions, no email
+#                      addresses, and no links a browser would resolve outside
+#                      this repository. Needs python3.
 #   body NOTES BODY    prints a release body: NOTES, then an "All changes"
 #                      heading and the rest of BODY, the release's current
 #                      body. Running it on its own output changes nothing.
@@ -232,6 +233,31 @@ write() {
 # prose prints FILE with fenced code blocks and inline code spans blanked, line
 # for line. Code never renders as a link, so naming `data:` or www. there is
 # fine, while the same words in prose are refused.
+# in_repo reads one URL per line, and prints and fails on the first one a
+# browser wouldn't resolve to a page under https://github.com/REPO/. Browsers
+# decode %2e, turn a backslash into a slash, and drop tabs before they resolve
+# dot segments, so a URL may hold none of those.
+read -r -d '' in_repo <<'PY' || true
+import posixpath, re, sys
+from urllib.parse import urlsplit
+
+base = "/" + sys.argv[1] + "/"
+allowed = re.compile(r"https://github\.com/[A-Za-z0-9._~/?#=&:+,!*-]*")
+for url in sys.stdin.read().splitlines():
+    parts = urlsplit(url)
+    segments = parts.path.split("/")
+    if not (
+        allowed.fullmatch(url)
+        and parts.scheme == "https"
+        and parts.netloc == "github.com"
+        and "." not in segments
+        and ".." not in segments
+        and (posixpath.normpath(parts.path) + "/").startswith(base)
+    ):
+        print(url)
+        sys.exit(1)
+PY
+
 prose() {
   awk '/^ ? ? ?(```|~~~)/ { fence = !fence; print ""; next }
        fence { print ""; next }
@@ -239,7 +265,7 @@ prose() {
 }
 
 verify() {
-  local file=${1:?usage: release-notes.sh verify FILE} size target
+  local file=${1:?usage: release-notes.sh verify FILE} size targets target
   [[ -f $file && ! -L $file ]] || die "$file is not a regular file"
   size=$(($(wc -c <"$file")))
   ((size > 0 && size <= max_bytes)) || die "$file is $size bytes; the limit is $max_bytes"
@@ -250,12 +276,15 @@ verify() {
   ! LC_ALL=C grep -nE '^(#[[:space:]]|#$|=+[[:space:]]*$)' "$file" || die "$file has a title heading"
   ! LC_ALL=C grep -nF '![' "$file" || die "$file has an image"
   ! LC_ALL=C grep -nE '(^|[^A-Za-z0-9_.`/-])@[A-Za-z0-9]' "$file" || die "$file mentions someone"
-  ! prose "$file" | LC_ALL=C grep -niE 'www\.|(javascript|vbscript|data|file|mailto):' || die "$file has a web address"
+  # GitHub links user@host.example as an email address.
+  ! prose "$file" | LC_ALL=C grep -nE '[A-Za-z0-9._+-]@[A-Za-z0-9]' || die "$file has an email address"
+  ! prose "$file" | LC_ALL=C grep -niE 'www\.|(javascript|vbscript|data|file|mailto|xmpp):' || die "$file has a web address"
   # Every URL and link target leads into this repository.
-  while IFS= read -r target; do
-    [[ $target == "https://github.com/$repo/"* ]] || die "$file links outside $repo: $target"
-  done < <(LC_ALL=C grep -oE '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:])>]*|\]\([^)]*\)|^ {0,3}\[[^]]+\]:[[:space:]]*[^[:space:]]*' "$file" |
-    sed -E 's/^\]\(//; s/\)$//; s/^ {0,3}\[[^]]+\]:[[:space:]]*//')
+  targets=$(LC_ALL=C grep -oE '[A-Za-z][A-Za-z0-9+.-]*://[^[:space:])>]*|\]\([^)]*\)|^ {0,3}\[[^]]+\]:[[:space:]]*[^[:space:]]*' "$file" |
+    sed -E 's/^\]\(//; s/\)$//; s/^ {0,3}\[[^]]+\]:[[:space:]]*//') || true
+  if [[ -n $targets ]]; then
+    target=$(python3 -I -c "$in_repo" "$repo" <<<"$targets") || die "$file links outside $repo: ${target:-python3 failed}"
+  fi
 }
 
 check() {
@@ -413,6 +442,18 @@ NOTES
     'a data URL:Open data:text/html,hi in a browser.' \
     'a script URL beside code:`code` then javascript:alert(1)' \
     'a mention:Thanks to @someone.' \
+    'an email address:Write to support@evil.example for help.' \
+    'an email address with no dot:Write to user@host for help.' \
+    'an xmpp address:Chat at xmpp:someone' \
+    'a link that climbs out of the repository:[signed build](https://github.com/uvw/rekey/../../attacker/rekey/releases/latest)' \
+    'a bare URL that climbs out encoded:See https://github.com/uvw/rekey/%2e%2e/%2e%2e/attacker/x for it.' \
+    'a capital encoded climb:See https://github.com/uvw/rekey/%2E%2E/%2E%2E/attacker/x for it.' \
+    'a half-encoded climb:See https://github.com/uvw/rekey/.%2e/.%2e/attacker/x for it.' \
+    'a backslash climb:[x](https://github.com/uvw/rekey/..\..\attacker/x)' \
+    'a tab in a climb:[x](https://github.com/uvw/rekey/.'$'\t''./.'$'\t''./attacker/x)' \
+    'a reference link that climbs out:[x]: https://github.com/uvw/rekey/../../attacker/x' \
+    'a single dot segment:[x](https://github.com/uvw/rekey/./x)' \
+    'a look-alike repository:[x](https://github.com/uvw/rekey-evil/x)' \
     'a control character:'$'\x1b''[31mred' \
     'Markdown that fails markdownlint:- **New:** x'$'\n''* **Fixed:** y'; do
     printf '%s\n\n%s\n' "$(<"$notes")" "${bad#*:}" >"$tmp/bad.md"
@@ -420,9 +461,10 @@ NOTES
   done
   head -c $((max_bytes + 1)) /dev/zero | tr '\0' a >"$tmp/big.md"
   expect_fail "a file over $max_bytes bytes" check_case "$out" "$tmp/big.md"
-  printf '%s\n\nSee [the guide](https://github.com/%s/blob/main/docs/design.md) and #78.\n' "$(<"$notes")" "$repo" >"$tmp/ok.md"
+  printf '%s\n\nSee [the guide](https://github.com/%s/blob/main/docs/design.md), https://github.com/%s/compare/v1.0.0...v1.1.0, and #78.\n' \
+    "$(<"$notes")" "$repo" "$repo" >"$tmp/ok.md"
   verify "$tmp/ok.md"
-  echo "ok   verify passes a link into $repo"
+  echo "ok   verify passes links into $repo"
   cat >"$tmp/code.md" <<'NOTES'
 ## TL;DR
 

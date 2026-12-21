@@ -136,7 +136,9 @@ untrusted:
 3. Copilot sees one tool, `create`, which may write only the notes, in an empty
    folder with no MCP servers and no shell.
 4. The check refuses anything but one file of Markdown under 16 KiB, with no
-   HTML, images, @-mentions, title heading, or links outside this repository. A
+   HTML, images, @-mentions, email addresses, title heading, or links outside
+   this repository. It reads each link as a browser would, so a link that climbs
+   out of the repository with `..`, `%2e`, or a backslash is refused too. A
    refused file is never pushed.
 5. The push job accepts only `CHANGELOG.md` and the notes for the release pull
    request's version.
@@ -168,11 +170,12 @@ Read the notes in the release pull request before you merge it. To write them
 yourself, commit `docs/release-notes/vX.Y.Z.md` in a pull request to `main`.
 Copilot then leaves them, and the job copies your file into the release pull
 request, so merging it can't conflict. Your file stays until you delete it, and
-Publish checks it like Copilot's: no HTML, images, @-mentions, title heading, or
-links outside this repository, or the release keeps the list alone. You can also
-edit the file in the release pull request, but release-please rebuilds that
-branch from `main` when the changelog entry changes, which drops the edit. To
-release with the list alone, delete the file just before you merge.
+Publish checks it like Copilot's: no HTML, images, @-mentions, email addresses,
+title heading, or links outside this repository, or the release keeps the list
+alone. You can also edit the file in the release pull request, but
+release-please rebuilds that branch from `main` when the changelog entry
+changes, which drops the edit. To release with the list alone, delete the file
+just before you merge.
 
 ## Before each release
 

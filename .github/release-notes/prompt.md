@@ -88,4 +88,6 @@ difference.
 9. Use `##` and `###` headings only. Never add a `#` title: the release page
    shows the version.
 10. Refer to a pull request as #123. Add no links, images, or HTML, and never
-    write `<` before a letter. Never name or @-mention a person.
+    write `<` before a letter. Never name or @-mention a person, and write no
+    email address. Put a package and its version, such as `name@1.2`, in a code
+    span.
