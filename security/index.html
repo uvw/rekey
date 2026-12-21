@@ -397,6 +397,9 @@ key. Check one with <a href="https://jedisct1.github.io/minisign/">minisign</a>:
 Rekey’s release workflow built it from the tagged commit in this repository.
 Check one with the <a href="https://cli.github.com">GitHub CLI</a>:</p>
 <div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="powershell"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">gh attestation verify </span><span style="--0:#7FDBCA;--1:#096E72">&lt;</span><span style="--0:#D6DEEB;--1:#403F53">file</span><span style="--0:#7FDBCA;--1:#096E72">&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">--</span><span style="--0:#D6DEEB;--1:#403F53">repo uvw</span><span style="--0:#C792EA;--1:#8844AE">/</span><span style="--0:#D6DEEB;--1:#403F53">rekey</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="gh attestation verify <file> --repo uvw/rekey"><div></div></button></div></figure></div>
+<p>Each release also has an SBOM, <code dir="auto">Rekey_&lt;version&gt;_x64.spdx.json</code>: SPDX 2.3 JSON
+that lists <code dir="auto">rekey.exe</code>, the crates and the Rust standard library linked into it,
+and <code dir="auto">WebView2Loader.dll</code>. It names both files by SHA-256.</p>
 </div>
 								<div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3>
 	<a href="/rekey/design/" rel="prev" data-astro-cid-b5raizh3>
