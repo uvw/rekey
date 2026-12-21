@@ -879,13 +879,14 @@ job fails before any draft release, and nothing is signed. The Microsoft Store,
 SignPath, winget, and Chocolatey jobs stay skipped until each is set up, so
 check each one's first run when it is.
 
-Self-update has its own tests in `crates/rekey/src/update.rs`: they run Install
-from the check to the installer's quiet command against a local release signed
-by a test key. They can't run the real installers through `rekey.exe`, or a
-release-signed one. So for the first release after 1.0.0, before you announce
-it, install 1.0.0 with the setup program, select **Install** in settings, and
-check that Rekey comes back on the new version with no error in settings. Then
-uninstall it and do the same with the MSI.
+Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
+the installer's quiet command, and `installer/test-update.ps1` runs the real
+setup program and MSI through `rekey.exe update install` against a fake release
+signed by a throwaway key. Neither checks the release key or GitHub's download
+redirects. So for the first release after 1.0.0, before you announce it, install
+1.0.0 with the setup program, select **Install** in settings, and check that
+Rekey comes back on the new version with no error in settings. Then uninstall it
+and do the same with the MSI.
 
 ## The first release
 

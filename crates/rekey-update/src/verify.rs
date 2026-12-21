@@ -10,7 +10,11 @@ use crate::Error;
 /// The update keys this build trusts. The release workflow signs each installer with one
 /// whose private half lives outside the repository. Rotating adds the new key here a release
 /// ahead of signing with it; dropping a leaked key removes it.
+#[cfg(not(feature = "install-test"))]
 pub const RELEASE_KEYS: &[&str] = &[include_str!("../rekey-update.pub")];
+/// The installer tests' throwaway key, in place of the release key.
+#[cfg(feature = "install-test")]
+pub const RELEASE_KEYS: &[&str] = &[include_str!(env!("REKEY_INSTALL_TEST_KEY"))];
 
 /// The SHA-256 that `checksums.txt` lists for `name`, as lowercase hex. The file is
 /// `sha256sum` output: a hash, a space, a text or binary marker, and the name.

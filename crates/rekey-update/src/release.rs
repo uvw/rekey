@@ -17,12 +17,42 @@ pub struct Source {
     pub page_prefix: String,
 }
 
+/// The variable that names the installer tests' fake GitHub, `http://127.0.0.1:<port>`.
+#[cfg(feature = "install-test")]
+pub const TEST_ORIGIN_VAR: &str = "REKEY_INSTALL_TEST_ORIGIN";
+
 impl Source {
     pub fn github() -> Self {
         Self {
             latest_url: "https://api.github.com/repos/uvw/rekey/releases/latest".to_owned(),
             download_prefix: "https://github.com/uvw/rekey/releases/download/".to_owned(),
             page_prefix: "https://github.com/uvw/rekey/releases/".to_owned(),
+        }
+    }
+
+    /// Where this build looks for releases: GitHub.
+    #[cfg(not(feature = "install-test"))]
+    pub fn release() -> Self {
+        Self::github()
+    }
+
+    /// Where this build looks for releases: the installer tests' fake GitHub, with GitHub's
+    /// paths and the API under `/repos`. Without a valid [`TEST_ORIGIN_VAR`], a port nothing
+    /// listens on, so a test copy never asks GitHub.
+    #[cfg(feature = "install-test")]
+    pub fn release() -> Self {
+        let origin = std::env::var(TEST_ORIGIN_VAR)
+            .ok()
+            .filter(|origin| {
+                origin
+                    .strip_prefix("http://127.0.0.1:")
+                    .is_some_and(|port| port.parse::<u16>().is_ok())
+            })
+            .unwrap_or_else(|| "http://127.0.0.1:9".to_owned());
+        Self {
+            latest_url: format!("{origin}/repos/uvw/rekey/releases/latest"),
+            download_prefix: format!("{origin}/uvw/rekey/releases/download/"),
+            page_prefix: format!("{origin}/uvw/rekey/releases/"),
         }
     }
 }
