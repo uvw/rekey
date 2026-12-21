@@ -63,3 +63,11 @@ minisign -Vm <file> -P RWTMzOUAtBFvIr4eX65hD3Jt6UsM02RtrQrjZa6YUXhkuE4VVI/gD5Di
 ```
 
 The same public key is in `crates/rekey-update/rekey-update.pub`.
+
+Each release file also has a build provenance attestation, which shows that
+Rekey's release workflow built it from the tagged commit in this repository.
+Check one with the [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh attestation verify <file> --repo uvw/rekey
+```

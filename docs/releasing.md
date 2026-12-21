@@ -24,6 +24,11 @@ SignPath signs the releases.
 | `*.minisig`                        | The update key's signature on the setup program and the MSI, for the updater |
 | `checksums.txt`                    | Every file's SHA-256                                                         |
 
+Each file in `checksums.txt` has a build provenance attestation. Anyone can
+check that this repository's release workflow built a download with
+`gh attestation verify <file> --repo uvw/rekey`, as
+[Checking a download](security.md#checking-a-download) describes.
+
 The Store package, `Rekey_<version>_x64.msix`, goes only to the Store. The Store
 signs it, and Windows won't install an unsigned MSIX.
 
@@ -53,13 +58,17 @@ signs it, and Windows won't install an unsigned MSIX.
 7. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
 8. **Sign updates** signs the setup program and the MSI with the update key.
-9. **Publish** writes `checksums.txt`, uploads the files to the draft, puts the
-   release notes above the changelog list, and only then publishes the release
-   as the latest. It refuses to touch a release that's already published, and to
-   publish when the tag no longer names the commit the jobs built. Without
-   SignPath, its title ends in "beta" and its notes open with a line saying the
-   downloads aren't code-signed yet.
-10. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
+9. **Attest provenance** writes `checksums.txt` and, with
+   `actions/attest-build-provenance`, attests that this workflow built every
+   file in it from the tagged commit. A dry run skips it, since an attestation
+   is public and permanent.
+10. **Publish** checks the files against the attested `checksums.txt`, uploads
+    them to the draft, puts the release notes above the changelog list, and only
+    then publishes the release as the latest. It refuses to touch a release
+    that's already published, and to publish when the tag no longer names the
+    commit the jobs built. Without SignPath, its title ends in "beta" and its
+    notes open with a line saying the downloads aren't code-signed yet.
+11. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
     side by side.
 
 Approve runs in the `release-approval` environment, which has you as its
@@ -857,11 +866,11 @@ Each run below starts from `main`. None tags or publishes anything.
 
    Pass: Release eligibility, Build, and Package succeed. Each job under CI,
    listed as `CI / <job>`, passes, and only `CI / Cargo.lock is current` skips.
-   Approve, both SignPath jobs, Sign updates, Publish, Website, Microsoft Store,
-   winget, and Chocolatey skip, so no job reached an environment or a secret,
-   and GitHub asked for no approval. The download holds `exe`,
-   `webview2-loader`, `portable`, `installers`, and `msix`. Install the setup
-   program and the MSI from it, and test the MSIX as
+   Approve, both SignPath jobs, Sign updates, Attest provenance, Publish,
+   Website, Microsoft Store, winget, and Chocolatey skip, so no job reached an
+   environment or a secret, made an attestation, or asked for an approval. The
+   download holds `exe`, `webview2-loader`, `portable`, `installers`, and
+   `msix`. Install the setup program and the MSI from it, and test the MSIX as
    [Testing the Store package](#testing-the-store-package) describes.
 
 2. **A dry run that signs:** this tests `REKEY_UPDATE_SIGNING_KEY` the way a
@@ -883,8 +892,8 @@ Each run below starts from `main`. None tags or publishes anything.
    ```
 
    Pass: the only pending environment is `release-approval`. After you approve,
-   Sign updates succeeds and both signatures verify. Publish and every job after
-   it skip, and `gh release list` stays empty.
+   Sign updates succeeds and both signatures verify. Attest provenance, Publish,
+   and every job after them skip, and `gh release list` stays empty.
 
 3. **A rejected approval:** start another run as in 2, and answer it with
    `-f state=rejected -f comment='Reject test'` in place of the approval. Pass:
@@ -935,12 +944,13 @@ fails for another reason, gets no commit.
 ### What only a release can check
 
 The tag path itself waits for the first release: release-please calling the
-Release workflow with the new tag, Publish, the Website job after it, and the
-beta title and notes. It's also the first check that the release tags ruleset
-lets `RELEASE_PLEASE_TOKEN` create the tag. If it doesn't, the release-please
-job fails before any draft release, and nothing is signed. The Microsoft Store,
-SignPath, winget, and Chocolatey jobs stay skipped until each is set up, so
-check each one's first run when it is.
+Release workflow with the new tag, Attest provenance, Publish, the Website job
+after it, and the beta title and notes. After it, check one download with
+`gh attestation verify <file> --repo uvw/rekey`. It's also the first check that
+the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag. If it
+doesn't, the release-please job fails before any draft release, and nothing is
+signed. The Microsoft Store, SignPath, winget, and Chocolatey jobs stay skipped
+until each is set up, so check each one's first run when it is.
 
 Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
 the installer's quiet command, and `installer/test-update.ps1` runs the real
