@@ -78,6 +78,11 @@ const Wrapper = variant === "home" ? "header" : "div";
     list-style: none;
   }
 
+  /* As inline content, the GitHub link would align by its icon and sit higher than the rest. */
+  .nav-list li {
+    display: flex;
+  }
+
   .nav-list a {
     display: inline-flex;
     align-items: center;
