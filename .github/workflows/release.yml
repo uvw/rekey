@@ -193,12 +193,15 @@ jobs:
           Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
           ./installer/test-packages.ps1
       # The windows-latest image has no NSIS, so this fetches the pinned release
-      # and checks it against the SHA-256 SourceForge lists for it.
+      # and checks it against the SHA-256 SourceForge lists for it. curl, since
+      # SourceForge answers PowerShell's browser-like user agent with an HTML
+      # download page instead of the file.
       - name: Install NSIS and WiX
         shell: pwsh
         run: |
           $zip = Join-Path $env:RUNNER_TEMP "nsis-3.13.zip"
-          Invoke-WebRequest "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip" -OutFile $zip
+          curl.exe -fsSL --retry 3 -o $zip "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download nsis-3.13.zip"; exit 1 }
           $expected = "BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8"
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) {
             Write-Error "nsis-3.13.zip doesn't match its SHA-256"; exit 1
