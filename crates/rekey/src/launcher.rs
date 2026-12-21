@@ -514,6 +514,14 @@ mod tests {
         assert_eq!(watch.poll_in(AUTO, &local, 33_000), Some(win_space()));
         let [_, palette, _] = PowerToys::paths(&local);
         write(&palette, r#"{"Hotkey":{"win":true,"code":71}}"#);
+        // The watch rereads a file only when its modified time changes, and a rewrite
+        // within one clock tick of the first write can keep it.
+        std::fs::File::options()
+            .write(true)
+            .open(&palette)
+            .unwrap()
+            .set_modified(SystemTime::now() + std::time::Duration::from_secs(1))
+            .unwrap();
         assert_eq!(
             watch.poll_in(AUTO, &local, 35_000),
             Some(launcher::SEARCH),
