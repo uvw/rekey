@@ -130,7 +130,7 @@ pwsh installer/test-packages.ps1
 | `crates/rekey-e2e`      | A dev-only program that checks a running Rekey end to end                                               |
 | `installer`             | The setup program, the MSI, the Store package, and the scripts that build and test them                 |
 | `site`                  | The website, an Astro Starlight project                                                                 |
-| `assets`                | The icon's SVG sources and the script that builds the icons                                             |
+| `assets`                | The icon's SVG sources and the script that builds the icons, and the GitHub preview image               |
 | `third_party`           | `WebView2Loader.dll`, with its license and source                                                       |
 | `docs`                  | The documents the [docs index](README.md) lists                                                         |
 | `tools`                 | The pinned Prettier and markdownlint-cli2, cargo-about's settings, the version check, and release setup |
