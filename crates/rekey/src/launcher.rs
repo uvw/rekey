@@ -514,6 +514,14 @@ mod tests {
         assert_eq!(watch.poll_in(AUTO, &local, 33_000), Some(win_space()));
         let [_, palette, _] = PowerToys::paths(&local);
         write(&palette, r#"{"Hotkey":{"win":true,"code":71}}"#);
+        // The watch rereads a file only when its modified time changes, and a rewrite
+        // within one clock tick of the first write can keep it.
+        std::fs::File::options()
+            .write(true)
+            .open(&palette)
+            .unwrap()
+            .set_modified(SystemTime::now() + std::time::Duration::from_secs(1))
+            .unwrap();
         assert_eq!(
             watch.poll_in(AUTO, &local, 35_000),
             Some(launcher::SEARCH),
@@ -765,7 +773,7 @@ mod tests {
 
         #[test]
         fn watching_processes_leaks_no_handles() {
-            const ROUNDS: u32 = 20;
+            const ROUNDS: u32 = 100;
             let hwnd = window();
             let mut system = System::new(hwnd);
             // The thread pool starts its threads on the first rounds.
@@ -778,7 +786,8 @@ mod tests {
             }
             let after = handles();
             // Other tests run in this process meanwhile and open their own handles, so the
-            // check allows some drift. A leak adds at least one handle a round.
+            // check allows some drift, which reached 22 handles on a CI runner. A leak adds at
+            // least one handle a round, so 100 rounds put it well past the drift.
             assert!(
                 after < before + ROUNDS / 2,
                 "{before} handles before, {after} after {ROUNDS} rounds"
