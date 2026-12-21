@@ -47,7 +47,9 @@ signs it, and Windows won't install an unsigned MSIX.
 4. **Build** compiles `rekey.exe` once CI passes.
 5. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
    package is signed. It skips until SignPath is set up.
-6. **Package** makes the ZIP, the setup program, the MSI, and the MSIX.
+6. **Package** runs `rekey.exe --version` and checks that it prints the
+   release's version, then makes the ZIP, the setup program, the MSI, and the
+   MSIX.
 7. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
 8. **Sign updates** signs the setup program and the MSI with the update key.

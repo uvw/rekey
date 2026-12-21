@@ -219,6 +219,22 @@ jobs:
         with:
           name: webview2-loader
           path: target/release
+      # The exe every package holds starts and reports the release's version.
+      # --version prints and exits before Rekey does anything else: no hook, no
+      # tray icon, no window, and no config or log. rekey.exe is a Windows
+      # subsystem program, so PowerShell waits for it only when its output is
+      # piped.
+      - name: Run rekey.exe --version
+        shell: pwsh
+        run: |
+          $printed = (& target/release/rekey.exe --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "rekey.exe --version exited with $LASTEXITCODE"; exit 1
+          }
+          if ($printed -ne "rekey $env:VERSION") {
+            Write-Error "rekey.exe --version printed '$printed', not 'rekey $env:VERSION'"; exit 1
+          }
+          $printed
       # The DLL's license must travel with it.
       - name: Make the portable ZIP
         shell: pwsh
