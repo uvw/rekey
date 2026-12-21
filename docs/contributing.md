@@ -76,8 +76,8 @@ installs 0.0.1, starts it, runs `rekey.exe update install`, and checks that
 0.0.2 replaced it and started again. It works in `target\updatetest`, finds
 NSIS, WiX, and minisign, and downloads minisign 2.0.1 when it's missing.
 
-The `install-test` feature makes a debug build the instance
-`REKEY_INSTALL_TEST_INSTANCE` names at build time, with its data in the folder
+The `install-test` feature makes a debug build the instance that
+`REKEY_INSTALL_TEST_INSTANCE` names at build time. Its data goes in the folder
 `REKEY_INSTALL_TEST_DATA_DIR` names, so Explorer or an MSI can start it without
 the test's environment. Each test run names its own instance, such as
 `installtest-update-<pid>`, so two runs at once never find each other's copies.
@@ -85,11 +85,15 @@ It trusts only the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
 `REKEY_INSTALL_TEST_ORIGIN` names instead of GitHub. A release build with it
 fails to compile, and a test in `rekey-core` checks that no build turns it on.
 
-`pwsh installer/test-elevated.ps1` starts test copies as administrator, behind
-one UAC prompt: `rekey.exe` itself, the MSIX signed with a throwaway certificate
-and sideloaded, and, when Chocolatey is installed, a local package that it
-installs, upgrades twice, and uninstalls, with the portable ZIP served from
-127.0.0.1. With UAC on, each copy must start itself again through Explorer with
+`pwsh installer/test-elevated.ps1` starts these test copies as administrator,
+behind one UAC prompt:
+
+1. `rekey.exe` itself.
+2. The MSIX, signed with a throwaway certificate and sideloaded.
+3. When Chocolatey is installed, a local package that it installs, upgrades
+   twice, and uninstalls, with the portable ZIP served from 127.0.0.1.
+
+With UAC on, each copy must start itself again through Explorer with
 `--relaunched` at medium integrity. With an elevated token that has no linked
 token, as with UAC off, it must run as it is and warn once. The script removes
 everything it made and writes `target\elevatedtest\report.txt`. `-DryRun` builds
@@ -210,8 +214,8 @@ meanwhile.
 A full run ends by opening the settings window as the same instance and saving a
 screenshot of it below the title bar (`--shot <file>` picks where). The step
 fails when the page hasn't drawn within 15 seconds. `--alt-shift` sets Windows'
-language hot key to left Alt+Shift for one run, checks that Caps Lock really
-changes the input language, switches it back, and restores the hot key.
+language hot key to left Alt+Shift for one run, checks that Caps Lock changes
+the input language, switches it back, and restores the hot key.
 
 It needs an unlocked, interactive desktop and takes over the keyboard for about
 15 seconds, so CI doesn't run it. Esc stops a run; Ctrl+C can't, because the
@@ -221,9 +225,9 @@ injection.
 #### Checking an elevated window
 
 The live check can't reach an elevated window: Windows keeps its hooks and its
-injected keys away from one. After a change to the resync, the hook's switch out
-of Elevated mode, or raw input, check by hand with your own Rekey running and
-the On-Screen Keyboard (`osk.exe`) open to show which keys Windows holds:
+injected keys away from one. Check by hand after a change to the resync, the
+hook's switch out of Elevated mode, or raw input. Run your own Rekey, and open
+the On-Screen Keyboard (`osk.exe`) to show which keys Windows holds:
 
 1. Open a terminal with **Run as administrator**, and Notepad as usual.
 2. Hold Cmd in Notepad, click the terminal, release Cmd there, and click
