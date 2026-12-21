@@ -2292,8 +2292,8 @@ fn right_alt_without_altgr_lets_go_of_rekeys_ctrl_after_an_elevated_window() {
     sim.assert_idle();
 }
 
-/// A reset, such as after a keyboard reconnects, sends its releases into the admin window,
-/// where Windows drops them, so Rekey's left Ctrl can still be down there.
+/// A reset, such as after a keyboard reconnects, sends its releases into the elevated window.
+/// Windows drops them there, so Rekey's left Ctrl can still be down.
 #[test]
 fn a_reset_in_an_elevated_window_still_lets_go_of_rekeys_ctrl_on_return() {
     let mut sim = Sim::new();

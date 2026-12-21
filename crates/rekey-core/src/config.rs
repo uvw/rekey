@@ -83,7 +83,7 @@ pub struct Input {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Logging {
-    /// Log what rekey decides and why, never which keys were pressed.
+    /// Log what Rekey decides and why, never which keys were pressed.
     pub diagnostics: bool,
 }
 
@@ -165,7 +165,7 @@ pub struct ConfigError(#[from] toml::de::Error);
 
 impl Config {
     /// Parses a config file. Missing keys take their defaults and unknown keys are ignored,
-    /// so a file from an older or newer rekey still loads.
+    /// so a file from an older or newer Rekey still loads.
     ///
     /// # Errors
     /// Returns [`ConfigError`] when the text isn't valid TOML or a value has the wrong type.
