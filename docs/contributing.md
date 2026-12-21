@@ -167,8 +167,9 @@ bash tools/release-setup-test.sh
 CI runs them again on every pull request and every push to `main`. It also
 builds the website, checks the third-party notices and the Chocolatey and Scoop
 packages, audits the workflows, and scans for secrets. It skips a job the change
-doesn't need, such as the Rust checks for a docs-only change. A pull request
-merges only once `CI (all green)` and `Pull request title` pass.
+doesn't need, such as the Rust checks for a docs-only change. The release pull
+request runs every job. A pull request merges only once `CI (all green)` and
+`Pull request title` pass.
 
 `npx --prefix tools prettier --write .` fixes what the Prettier check finds. It
 wraps Markdown at 80 columns, so don't wrap by hand.

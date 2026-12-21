@@ -41,8 +41,10 @@ the Windows SDK.
 1. release-please opens a release pull request with the next version and its
    `CHANGELOG.md` entry. The same workflow formats the changelog with Prettier
    and, with `COPILOT_TOKEN` set, writes the [release notes](#release-notes),
-   then pushes both to the pull request. Merging it tags the version and makes a
-   draft release, and then release-please calls the release workflow.
+   then pushes both to the pull request. CI runs every job on it, with none
+   skipped, so a check that fails at the new version fails before the tag.
+   Merging it tags the version and makes a draft release, and then
+   release-please calls the release workflow.
 2. **Release eligibility** checks that the tag is a `vX.Y.Z` version on `main`,
    and resolves the commit it names. Every later job checks out that commit, not
    the tag.
@@ -828,12 +830,14 @@ need. Every pull request here closes unmerged.
    `test: check the notices job`. Pass: Third-party notices runs and passes,
    since the output doesn't change, and Rust skips.
 5. **A release-please head:** a branch named `release-please--ci-check` with the
-   Rust change from 1, titled `chore: check the release pull request gate`.
-   Pass: Cargo.lock is current runs and passes, and Rust, Third-party notices,
-   and Website skip, though a Rust file changed. Only a branch in this
-   repository, in a pull request that you or `github-actions[bot]` opened, takes
-   this path. A fork's `release-please--*` branch runs every job, which
-   `bash .github/workflows/hack/changes.sh test` checks in Markdown and YAML.
+   docs change from 2, titled `chore: check the release pull request gate`.
+   Pass: every job runs and passes, though only a doc changed: Cargo.lock is
+   current, Rust, Third-party notices, Website, and Chocolatey and Scoop
+   packages among them. Only a branch in this repository, in a pull request that
+   you or `github-actions[bot]` opened, takes this path. A fork's
+   `release-please--*` branch runs the jobs its files need.
+   `bash .github/workflows/hack/changes.sh test` checks both in Markdown and
+   YAML.
 6. **All green fails when a job fails:** push a second commit to `test/ci-docs`
    that adds a line over 80 columns to `docs/troubleshooting.md`. Pass: the
    earlier run, if still going, shows as cancelled in
@@ -949,7 +953,8 @@ Pass:
    `chore: write the release notes`, or
    `chore: format the changelog and write the release notes`.
 4. Cargo.lock is current and Markdown and YAML pass, the latter running
-   `tools/check-versions.sh`. Rust skips.
+   `tools/check-versions.sh`. So do Rust, Third-party notices, Website, and
+   Chocolatey and Scoop packages, at the new version.
 
 Don't merge it: it's the first release's pull request. If its author is
 `github-actions[bot]` and its checks wait for approval, renew the token with

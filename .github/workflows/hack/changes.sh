@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Decides which of CI's slower jobs a change needs, and writes each answer to
 # GITHUB_OUTPUT. A pull request compares with its base, a push with the commit
-# before it, and anything else runs every job. A release's call runs every job
-# but the release pull request's, whatever event started the release.
+# before it, and anything else runs every job. So does release-please's pull
+# request, plus one of its own, and a release's call, whatever event started the
+# release.
 #
 #   (no argument)  reads EVENT, BEFORE, HEAD_REF, HEAD_REPO, PR_AUTHOR, OWNER,
 #                  and RELEASE_REVISION, with GITHUB_REPOSITORY, from ci.yml's
 #                  changes job, run in the checkout.
-#   test           checks which pull requests count as release-please's.
+#   test           checks which pull requests count as release-please's, and
+#                  that it and a release's call run every job.
 set -euo pipefail
 
 out() { echo "$1=$2" | tee -a "${GITHUB_OUTPUT:-/dev/null}"; }
@@ -32,14 +34,14 @@ changes() {
     out packages true
     return
   fi
-  # release-please's pull request changes only versions and the changelog, so
-  # the lockfile job checks it instead.
+  # The version it bumps can break a test, and its merge starts the release, so
+  # every job the release runs must pass here first.
   if release_pr; then
     out release-pr true
-    out rust false
-    out notices false
-    out site false
-    out packages false
+    out rust true
+    out notices true
+    out site true
+    out packages true
     return
   fi
   out release-pr false
@@ -67,7 +69,8 @@ changes() {
 }
 
 selftest() {
-  local GITHUB_REPOSITORY=uvw/rekey OWNER=uvw EVENT HEAD_REF HEAD_REPO PR_AUTHOR name want c got
+  local GITHUB_REPOSITORY=uvw/rekey GITHUB_OUTPUT=/dev/null OWNER=uvw
+  local EVENT HEAD_REF HEAD_REPO PR_AUTHOR BEFORE RELEASE_REVISION name want c got
   local cases=(
     "release-please's pull request|pull_request release-please--branches--main uvw/rekey uvw|yes"
     "release-please's pull request without its token|pull_request release-please--branches--main uvw/rekey github-actions[bot]|yes"
@@ -88,6 +91,23 @@ selftest() {
       exit 1
     }
     echo "ok   $name: $want"
+  done
+
+  local every='rust=true notices=true site=true packages=true'
+  cases=(
+    "release-please's pull request|pull_request release-please--branches--main uvw/rekey uvw||release-pr=true $every"
+    "a release's call|push main uvw/rekey uvw|0123abc|release-pr=false $every"
+  )
+  BEFORE=
+  for c in "${cases[@]}"; do
+    IFS='|' read -r name c RELEASE_REVISION want <<<"$c"
+    read -r EVENT HEAD_REF HEAD_REPO PR_AUTHOR <<<"$c"
+    got=$(changes | paste -sd ' ' -)
+    [[ $got == "$want" ]] || {
+      echo "::error::test: $name gave '$got', expected '$want'" >&2
+      exit 1
+    }
+    echo "ok   $name runs every job"
   done
   echo "All changes tests passed"
 }
