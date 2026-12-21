@@ -17,3 +17,4 @@ pub use engine::{
 pub use launcher::{CmdSpace, Hotkey, Launcher};
 pub use mods::{ModKeys, Mods};
 pub use rules::{App, Chord, Command, Held, Target};
+// CI check, never merged
