@@ -1,0 +1,56 @@
+name: Release Please
+
+# Keeps a release pull request open with the next version and its changelog,
+# worked out from the Conventional Commits on main. Merging it creates the tag
+# and a draft release, then hands off to the release workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release pull request
+    # RELEASE_PLEASE_TOKEN is a secret of the release-please environment, so
+    # this job, which runs on every push to main, never reaches the signing
+    # secrets in release.
+    environment: release-please
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # to push the release branch and tag the release
+      pull-requests: write # to open and label the release pull request
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          # A pull request opened with GITHUB_TOKEN starts no workflows, so its
+          # required check would never run. RELEASE_PLEASE_TOKEN is a
+          # fine-grained token that can open pull requests.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/release-please-manifest.json
+
+  release:
+    name: Release
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    uses: ./.github/workflows/release.yml # zizmor: ignore[self-repository]
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+    # A called workflow gets even an environment secret only when its caller
+    # passes it.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    # A called job can only narrow these.
+    permissions:
+      actions: read # the SignPath jobs read artifacts
+      contents: write # Publish uploads the files, and Website pushes gh-pages

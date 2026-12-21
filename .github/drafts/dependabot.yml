@@ -1,0 +1,64 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # A week for a bad release to be noticed and yanked before it's proposed.
+    # Security updates aren't delayed.
+    cooldown:
+      default-days: 7
+    # A chore, so a weekly batch doesn't make a release, and a Store
+    # certification, on its own. The next feat or fix release ships it. To ship
+    # a security update at once, retitle its pull request fix(deps) first.
+    commit-message:
+      prefix: chore
+      include: scope
+    # A dependency joins the first group that matches it, so the narrow group
+    # comes first and gets a pull request of its own.
+    groups:
+      # Microsoft's Windows crates, whose updates can change the Win32 and
+      # WebView2 bindings the FFI modules call.
+      windows:
+        patterns: ["windows-*", "webview2-*"]
+      cargo:
+        patterns: ["*"]
+  # Prettier and markdownlint-cli2 never reach the exe, so their updates make no
+  # release.
+  - package-ecosystem: npm
+    directory: /tools
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      tools:
+        patterns: ["*"]
+  # The website's packages never reach the exe either. The Pages workflow
+  # publishes the site again once an update merges.
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      site:
+        patterns: ["*"]
+  # The workflows' actions never reach the exe, so their updates make no
+  # release. The prefix holds the deps scope itself, so titles start ci(deps):.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ["*"]

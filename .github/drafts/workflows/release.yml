@@ -1,0 +1,504 @@
+name: Release
+
+# Builds rekey.exe, packages it as the portable ZIP, the setup program, the MSI,
+# and the Store MSIX, signs what it can, and publishes the release. Then it
+# updates the website, the Microsoft Store, winget, and Chocolatey.
+# release-please calls it once its release pull request merges and the draft
+# release exists. It also runs by hand for an existing tag, or as a dry run that
+# builds and packages but publishes nothing. A dry run with test-signing checked also asks for the
+# approval and signs with the update key, which tests that secret. A dry run never
+# reaches SignPath. The release stays a
+# draft until its files are up and signed. docs/releasing.md describes
+# each job and the setup it needs.
+#
+# You approve each release once, in the Approve job. Every job that reads a
+# signing or publishing secret waits for it and runs in the `release`
+# environment, which holds the secrets and has no reviewers of its own. Both
+# environments take only main and v* tags.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag to release, such as v1.0.0.
+        required: true
+        type: string
+      dry-run:
+        description: Build and package only.
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to release, such as v1.0.0. A dry run can leave it empty to package the chosen branch.
+        type: string
+      dry-run:
+        description: Build and package only, with no approval, signing, or publishing.
+        type: boolean
+        default: false
+      test-signing:
+        description: In a dry run, also ask for the approval and sign with the update key, to test it. Never uses SignPath, and still publishes nothing.
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Compiles rekey.exe but publishes nothing. This job holds no token that can
+  # write and no signing secret.
+  build:
+    name: Build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      exe-artifact-id: ${{ steps.exe.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      # Installs the toolchain rust-toolchain.toml pins, before any cargo call.
+      - run: rustup toolchain install
+      - name: Read the version and check the tag against it
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          $metadata = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+          $crate = ($metadata.packages | Where-Object name -eq 'rekey').version
+          if ($env:TAG) {
+            if ($env:TAG -notmatch '^v\d+\.\d+\.\d+$') {
+              Write-Error "$env:TAG is not a vMAJOR.MINOR.PATCH tag"; exit 1
+            }
+            if ($crate -ne $env:TAG.Substring(1)) {
+              Write-Error "$env:TAG doesn't match the version in Cargo.toml, $crate"; exit 1
+            }
+          } elseif ($env:DRY_RUN -ne 'true') {
+            Write-Error "Only a dry run can go without a tag"; exit 1
+          }
+          "version=$crate" | Out-File -Append $env:GITHUB_OUTPUT
+      # No Rust cache: releases build from scratch, so nothing a pull request
+      # wrote to a cache reaches a published build.
+      - run: cargo build --release --locked -p rekey
+      # SignPath signs the `exe` artifact. WebView2Loader.dll comes signed by
+      # Microsoft, so it travels apart.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: exe
+        with:
+          name: exe
+          path: target/release/rekey.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webview2-loader
+          path: target/release/WebView2Loader.dll
+          if-no-files-found: error
+
+  # The one approval a release asks for. GitHub asks for a review of each job
+  # that reaches an environment with reviewers, so the reviewers sit on this
+  # job's environment alone, and the jobs that read secrets wait for it. It runs
+  # beside Build, so the request shows up as soon as the release starts. A dry
+  # run skips it, and with it every job that reads a secret, unless
+  # test-signing is checked.
+  approve:
+    name: Approve
+    if: ${{ !inputs.dry-run || inputs.test-signing }}
+    environment: release-approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: echo "Approved $TAG."
+        env:
+          TAG: ${{ inputs.tag }}
+
+  # Signs rekey.exe before any package holds it. Skipped until SignPath is set
+  # up (docs/releasing.md), and then the packages hold the unsigned exe. A dry
+  # run skips it too, so SignPath's release policy only ever signs a release.
+  sign-exe:
+    name: Sign the exe
+    needs: [build, approve]
+    if: ${{ !inputs.dry-run && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read # SignPath downloads the artifact to sign
+      contents: read
+    steps:
+      - uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rekey
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: exe
+          github-artifact-id: ${{ needs.build.outputs.exe-artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exe-signed
+          path: signed/rekey.exe
+          if-no-files-found: error
+
+  # Packages the signed exe, or the unsigned one while SignPath isn't set up.
+  package:
+    name: Package
+    needs: [build, sign-exe]
+    if: always() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-exe.result)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      installers-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign-exe.result == 'success' && 'exe-signed' || 'exe' }}
+          path: target/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: webview2-loader
+          path: target/release
+      # The DLL's license must travel with it.
+      - name: Make the portable ZIP
+        shell: pwsh
+        run: |
+          $stage = New-Item -ItemType Directory -Path "portable/rekey"
+          Copy-Item target/release/rekey.exe, target/release/WebView2Loader.dll $stage
+          Copy-Item README.md, LICENSE, docs/third-party-notices.md $stage
+          New-Item -ItemType Directory -Path release-files | Out-Null
+          Compress-Archive -Path $stage -DestinationPath "release-files/Rekey_${env:VERSION}_x64_portable.zip"
+      # A broken nuspec, script, or manifest fails here, before Publish, not in
+      # the Chocolatey job or the Scoop bucket after the release is out.
+      - name: Check the Chocolatey and Scoop packages
+        shell: pwsh
+        run: |
+          Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
+          ./installer/test-packages.ps1
+      # The windows-latest image has no NSIS, so this fetches the pinned release
+      # and checks it against the SHA-256 SourceForge lists for it.
+      - name: Install NSIS and WiX
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "nsis-3.13.zip"
+          Invoke-WebRequest "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip" -OutFile $zip
+          $expected = "BA63DFFC4410EE89193E1CB5A41989991BD77C61068DA17E3156D136B7B0B3D8"
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) {
+            Write-Error "nsis-3.13.zip doesn't match its SHA-256"; exit 1
+          }
+          Expand-Archive $zip $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP "nsis-3.13" | Out-File -Append $env:GITHUB_PATH
+          dotnet tool install --global wix --version 6.0.2
+          Join-Path $env:USERPROFILE ".dotnet\tools" | Out-File -Append $env:GITHUB_PATH
+      # The Store identity defaults to the one Partner Center gave the app;
+      # repository variables override it.
+      - name: Make the setup program, the MSI, and the MSIX
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME || 'MaxKostovetski.RekeyforMacKeyboards' }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=D088CE40-2C5C-41C3-85D3-5AE181366F34' }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME || 'Max Kostovetski' }}
+          MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME || 'Rekey for Mac Keyboards' }}
+        run: |
+          ./installer/build.ps1 -Version $env:VERSION -Msix -MsixIdentity $env:MSIX_IDENTITY_NAME `
+            -MsixPublisher $env:MSIX_PUBLISHER -MsixPublisherName $env:MSIX_PUBLISHER_DISPLAY_NAME `
+            -MsixDisplayName $env:MSIX_DISPLAY_NAME
+          New-Item -ItemType Directory -Path installers | Out-Null
+          Copy-Item target/installer/Rekey_*_x64-setup.exe, target/installer/Rekey_*_x64.msi installers
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portable
+          path: release-files/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: installers
+        with:
+          name: installers
+          path: installers/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix
+          path: target/installer/Rekey_*_x64.msix
+          if-no-files-found: error
+
+  # Signs the setup program and the MSI. Skipped until SignPath is set up, and
+  # in a dry run.
+  sign-installers:
+    name: Sign the installers
+    needs: [package, approve]
+    if: always() && !inputs.dry-run && needs.package.result == 'success' && needs.approve.result == 'success' && vars.SIGNPATH_ORGANIZATION_ID != ''
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      actions: read # SignPath downloads the artifact to sign
+      contents: read
+    steps:
+      - uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rekey
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ needs.package.outputs.installers-artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-signed
+          path: signed/*
+          if-no-files-found: error
+
+  # Signs each installer with the update key. An installed Rekey refuses an
+  # update whose signature fails. The key reaches only this job, which builds
+  # nothing and can't write to the repository.
+  sign:
+    name: Sign updates
+    needs: [build, package, sign-installers, approve]
+    if: always() && needs.package.result == 'success' && needs.approve.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-installers.result)
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign-installers.result == 'success' && 'installers-signed' || 'installers' }}
+          path: dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends minisign
+      # The trusted comment is the file name, which carries the version. Rekey
+      # checks it, so an older signed installer can't pass as a newer one.
+      - name: Sign the installers
+        working-directory: dist
+        env:
+          REKEY_UPDATE_SIGNING_KEY: ${{ secrets.REKEY_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          [[ -n $REKEY_UPDATE_SIGNING_KEY ]] ||
+            { echo "::error::the release environment has no REKEY_UPDATE_SIGNING_KEY secret (docs/releasing.md)"; exit 1; }
+          key=$RUNNER_TEMP/update.key
+          (umask 077 && printf '%s\n' "$REKEY_UPDATE_SIGNING_KEY" >"$key")
+          trap 'rm -f "$key"' EXIT
+          installers=("Rekey_${VERSION}_x64-setup.exe" "Rekey_${VERSION}_x64.msi")
+          for file in "${installers[@]}"; do
+            [[ -f $file ]] || { echo "::error::$file is missing"; exit 1; }
+          done
+          shopt -s nullglob
+          all=(*)
+          ((${#all[@]} == 2)) || { echo "::error::expected only ${installers[*]}, found ${all[*]}"; exit 1; }
+          for file in "${installers[@]}"; do
+            minisign -S -s "$key" -m "$file" -t "$file" -c "signature from the Rekey update key"
+            minisign -V -p ../crates/rekey-update/rekey-update.pub -m "$file"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signatures
+          path: dist/*.minisig
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [package, sign-installers, sign]
+    if: always() && needs.sign.result == 'success' && !inputs.dry-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # to upload the files and publish the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portable
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign-installers.result == 'success' && 'installers-signed' || 'installers' }}
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signatures
+          path: dist
+      - name: List every file's SHA-256 in checksums.txt
+        working-directory: dist
+        run: sha256sum Rekey_* > checksums.txt && cat checksums.txt
+      - name: Upload the assets and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          SIGNED: ${{ needs.sign-installers.result == 'success' }}
+        # The release stays a draft, which only maintainers see, until every
+        # file is up. A published release is never changed, so nobody
+        # downloads a file that is being replaced. Until SignPath signs the
+        # files, the release says "beta" in its title and notes. It's still the
+        # latest release, because the updater reads only GitHub's latest.
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ $(gh release view "$TAG" --json isDraft -q .isDraft) != true ]]; then
+              echo "::error::$TAG is already published, so its files stay as they are"
+              exit 1
+            fi
+          else
+            gh release create "$TAG" --draft --verify-tag --generate-notes
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          title="Rekey $TAG"
+          if [[ $SIGNED != true ]]; then
+            title="Rekey $TAG beta"
+            {
+              echo "**Beta:** these downloads aren't code-signed yet, so SmartScreen and some antivirus programs may warn about them."
+              echo
+              gh release view "$TAG" --json body -q .body
+            } >"$RUNNER_TEMP/notes.md"
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release edit "$TAG" --title "$title" --draft=false --latest
+
+  # The site links the latest release's files, so it rebuilds once they're up.
+  # Moving the drafts into .github/workflows makes this path real. Without
+  # always(), a skipped SignPath job further up would skip this job too.
+  pages:
+    name: Website
+    needs: publish
+    if: always() && needs.publish.result == 'success'
+    permissions:
+      contents: write # to push gh-pages
+    uses: ./.github/workflows/pages.yml # zizmor: ignore[self-repository]
+
+  # Submits the MSIX to the Microsoft Store, where certification takes a few
+  # days. Skipped until the Store is set up (docs/releasing.md).
+  store:
+    name: Microsoft Store
+    needs: [package, publish]
+    if: always() && needs.publish.result == 'success' && vars.STORE_PRODUCT_ID != ''
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: msix
+          path: msix
+      - uses: microsoft/setup-msstore-cli@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+      - name: Submit the package
+        shell: pwsh
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+        # msstore takes a client secret only as an argument or at an interactive
+        # prompt, so it's on this step's command line. The runner is a fresh VM
+        # that runs only this job, and the log masks the value. msstore's
+        # --clientAssertion, with an OIDC token from a federated credential,
+        # would need no secret at all.
+        run: |
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID `
+            --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $msix = Get-ChildItem msix/Rekey_*_x64.msix | Select-Object -First 1
+          msstore publish $msix.FullName --appId $env:STORE_PRODUCT_ID
+
+  # Opens the pull request on microsoft/winget-pkgs that adds the new version.
+  # winget takes only versions of a package it already has, so the first one
+  # goes in by hand, and WINGET_ENABLED turns this job on after it
+  # (docs/releasing.md).
+  winget:
+    name: winget
+    needs: publish
+    if: always() && needs.publish.result == 'success' && vars.WINGET_ENABLED == 'true'
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
+        with:
+          identifier: uvw.Rekey
+          installers-regex: '_x64(-setup\.exe|\.msi)$'
+          release-tag: ${{ inputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}
+
+  # Packs the Chocolatey package for the published portable ZIP and pushes it to
+  # the community repository, which checks each version before it lists it.
+  # Skipped until CHOCOLATEY_ENABLED is true (docs/releasing.md). Scoop needs no
+  # job: the Extras bucket's own bot picks up each release.
+  chocolatey:
+    name: Chocolatey
+    needs: [build, package, publish]
+    if: always() && needs.publish.result == 'success' && vars.CHOCOLATEY_ENABLED == 'true'
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portable
+          path: portable
+      # The install script downloads the ZIP from the release and checks it
+      # against this hash.
+      - name: Write the ZIP's SHA-256 into the install script
+        shell: pwsh
+        run: |
+          $zip = "portable/Rekey_${env:VERSION}_x64_portable.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $script = 'installer/chocolatey/tools/chocolateyinstall.ps1'
+          $text = Get-Content -Raw $script
+          if ($text -notmatch "\`$version = '$([regex]::Escape($env:VERSION))'") {
+            Write-Error "$script doesn't install $env:VERSION"; exit 1
+          }
+          if (-not $text.Contains("'PORTABLE_ZIP_SHA256'")) {
+            Write-Error "$script has no checksum placeholder"; exit 1
+          }
+          Set-Content -NoNewline $script $text.Replace("'PORTABLE_ZIP_SHA256'", "'$hash'")
+      - name: Pack and push the package
+        shell: pwsh
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        # choco push reads the key only from --api-key or from its config, which
+        # choco apikey also sets from an argument, so it's on the command line.
+        # The runner is a fresh VM that runs only this job, and the log masks
+        # the value.
+        run: |
+          if (-not $env:CHOCOLATEY_API_KEY) {
+            Write-Error "the release environment has no CHOCOLATEY_API_KEY secret (docs/releasing.md)"; exit 1
+          }
+          choco pack installer/chocolatey/rekey.nuspec --outputdirectory out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          choco push "out/rekey.$env:VERSION.nupkg" --source https://push.chocolatey.org/ `
+            --api-key $env:CHOCOLATEY_API_KEY
+          if ($LASTEXITCODE -ne 0) { exit 1 }

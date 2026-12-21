@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# Before the first submission, copy both InstallerSha256 values from the
+# release's checksums.txt. The release workflow's winget job writes every later
+# version.
+PackageIdentifier: uvw.Rekey
+PackageVersion: 1.0.0 # x-release-please-version
+MinimumOSVersion: 10.0.22000.0
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    # release-please replaces one version per line, so the URL spans two.
+    # x-release-please-start-version
+    InstallerUrl: "https://github.com/uvw/rekey/releases/download/v1.0.0/\
+      Rekey_1.0.0_x64-setup.exe"
+    # x-release-please-end
+    InstallerSha256: <SHA-256 of Rekey_1.0.0_x64-setup.exe> # x-release-please-version
+    ProductCode: Rekey
+  - Architecture: x64
+    InstallerType: wix
+    # release-please replaces one version per line, so the URL spans two.
+    # x-release-please-start-version
+    InstallerUrl: "https://github.com/uvw/rekey/releases/download/v1.0.0/\
+      Rekey_1.0.0_x64.msi"
+    # x-release-please-end
+    InstallerSha256: <SHA-256 of Rekey_1.0.0_x64.msi> # x-release-please-version
+    AppsAndFeaturesEntries:
+      - UpgradeCode: "{CAE8F975-A3FE-4FEF-86C7-B7A206D2C034}"
+ManifestType: installer
+ManifestVersion: 1.10.0

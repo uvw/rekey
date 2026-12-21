@@ -1,0 +1,84 @@
+{
+    "version": "1.0.0",
+    "description": "Makes a Mac keyboard behave like macOS on Windows.",
+    "homepage": "https://uvw.github.io/rekey/",
+    "license": "MIT",
+    "notes": [
+        "Start Rekey from the Start menu, under Scoop Apps. Its settings turn on Start with Windows.",
+        "Quit Rekey from its tray menu before you run 'scoop update rekey': Scoop doesn't update an app that's running. Then start Rekey again from the Start menu."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/uvw/rekey/releases/download/v1.0.0/Rekey_1.0.0_x64_portable.zip"
+        }
+    },
+    "extract_dir": "rekey",
+    "pre_install": "Set-Content -LiteralPath \"$dir\\rekey.managed\" -Value 'scoop' -Encoding Ascii -NoNewline",
+    "shortcuts": [
+        [
+            "rekey.exe",
+            "Rekey"
+        ]
+    ],
+    "pre_uninstall": [
+        "$appDir = Split-Path $dir",
+        "$rekey = { Get-CimInstance Win32_Process -Filter \"Name = 'rekey.exe'\" | Where-Object { $_.ExecutablePath -like \"$appDir\\*\" } }",
+        "$running = @(& $rekey)",
+        "if ($running.Count -gt 0) {",
+        "    Add-Type -Namespace RekeyScoop -Name Windows -MemberDefinition @'",
+        "delegate bool EnumProc(IntPtr hwnd, IntPtr param);",
+        "[DllImport(\"user32.dll\")] static extern bool EnumWindows(EnumProc proc, IntPtr param);",
+        "[DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr hwnd, System.Text.StringBuilder name, int max);",
+        "[DllImport(\"user32.dll\")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);",
+        "[DllImport(\"user32.dll\")] static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);",
+        "public static void Close(uint[] pids) {",
+        "    var wanted = new System.Collections.Generic.HashSet<uint>(pids);",
+        "    EnumWindows((hwnd, param) => {",
+        "        uint pid;",
+        "        GetWindowThreadProcessId(hwnd, out pid);",
+        "        var name = new System.Text.StringBuilder(256);",
+        "        GetClassNameW(hwnd, name, name.Capacity);",
+        "        var cls = name.ToString();",
+        "        if (wanted.Contains(pid) && (cls.StartsWith(\"rekey.daemon.\") || cls.StartsWith(\"rekey.settings.\"))) {",
+        "            PostMessageW(hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);",
+        "        }",
+        "        return true;",
+        "    }, IntPtr.Zero);",
+        "}",
+        "'@",
+        "    Write-Host 'Quitting Rekey'",
+        "    [RekeyScoop.Windows]::Close([uint32[]]@($running | ForEach-Object { [uint32]$_.ProcessId }))",
+        "    $deadline = (Get-Date).AddSeconds(10)",
+        "    while (@(& $rekey).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }",
+        "    foreach ($process in @(& $rekey)) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }",
+        "}",
+        "# Scoop runs this hook on 'scoop update' too, and only an uninstall removes Start with Windows.",
+        "if (Get-PSCallStack | Where-Object { $_.ScriptName -like '*\\scoop-uninstall.ps1' }) {",
+        "    $runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+        "    $path = [string](Get-ItemProperty -LiteralPath $runKey -Name rekey -ErrorAction SilentlyContinue).rekey",
+        "    if ($path -match '^\"[^\"]+\"$') { $path = $path.Trim('\"') }",
+        "    $ours = $path.StartsWith(\"$appDir\\\", 'OrdinalIgnoreCase') -and $path.EndsWith('\\rekey.exe', 'OrdinalIgnoreCase')",
+        "    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+        "    $session = [Diagnostics.Process]::GetCurrentProcess().SessionId",
+        "    $desktopUsers = @(Get-CimInstance Win32_Process -Filter \"Name = 'explorer.exe'\" | Where-Object SessionId -Eq $session | ForEach-Object { (Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid).Sid })",
+        "    if ($ours -and $desktopUsers -contains $me) {",
+        "        Remove-ItemProperty -LiteralPath $runKey -Name rekey",
+        "        Remove-ItemProperty -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run' -Name rekey -ErrorAction SilentlyContinue",
+        "        Write-Host 'Removed Rekey from Start with Windows.'",
+        "    }",
+        "}"
+    ],
+    "checkver": {
+        "github": "https://github.com/uvw/rekey"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/uvw/rekey/releases/download/v$version/Rekey_$version_x64_portable.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    }
+}

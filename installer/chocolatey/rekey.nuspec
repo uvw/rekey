@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Chocolatey package. It downloads the release's portable ZIP, so it embeds
+  no binary. release-please bumps the version on each line that carries its
+  marker, and the release workflow's Chocolatey job fills in the ZIP's SHA-256
+  in tools/chocolateyinstall.ps1, then packs and pushes it (docs/releasing.md).
+-->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>rekey</id>
+    <version>1.0.0</version><!-- x-release-please-version -->
+    <title>Rekey</title>
+    <authors>Max Kostovetski</authors>
+    <owners>uvw</owners>
+    <projectUrl>https://uvw.github.io/rekey/</projectUrl>
+    <projectSourceUrl>https://github.com/uvw/rekey</projectSourceUrl>
+    <packageSourceUrl>https://github.com/uvw/rekey/tree/main/installer/chocolatey</packageSourceUrl>
+    <docsUrl>https://github.com/uvw/rekey/blob/main/docs/install.md</docsUrl>
+    <bugTrackerUrl>https://github.com/uvw/rekey/issues</bugTrackerUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/uvw/rekey@v1.0.0/assets/icon/app-256.svg</iconUrl><!-- x-release-please-version -->
+    <licenseUrl>https://github.com/uvw/rekey/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <copyright>Copyright (c) Max Kostovetski</copyright>
+    <tags>keyboard remapper macos mac shortcuts hotkeys tray foss</tags>
+    <summary>Makes a Mac keyboard behave like macOS on Windows.</summary>
+    <description><![CDATA[Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd+C copies, Cmd+Q quits, and Caps Lock switches the input language. On a PC keyboard, Cmd is the Windows key and Option is left Alt. It's one small program with a tray icon.
+
+Rekey runs on 64-bit Windows 11 for the signed-in user, without administrator rights. The package starts it for the user at the desktop after an install, and again after an upgrade if it was running there. An upgrade stops Rekey for every user signed in to the PC; the others start it again themselves. Its settings window turns on Start with Windows. Rekey checks for new versions once a day and tells you to run `choco upgrade rekey` once Chocolatey has approved one.
+
+## Package parameters
+
+- `/NoStart` - don't start Rekey after installing or upgrading.
+
+Example: `choco install rekey --params "/NoStart"`
+]]></description>
+    <releaseNotes>https://github.com/uvw/rekey/releases/tag/v1.0.0</releaseNotes><!-- x-release-please-version -->
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

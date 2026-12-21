@@ -1,0 +1,117 @@
+<!--
+  Rekey's per-user MSI: the same folder, shortcut, and updates as setup.exe, with no
+  options. installer/build.ps1 passes Version, Stage, Icon, UpgradeCode, and
+  AppComponentGuid, and a test build changes Name, ExeName, and RunValue so it never
+  touches the user's own Rekey.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <?ifndef Name?>
+    <?define Name = "Rekey"?>
+  <?endif?>
+  <?ifndef ExeName?>
+    <?define ExeName = "rekey.exe"?>
+  <?endif?>
+  <?ifndef RunValue?>
+    <?define RunValue = "rekey"?>
+  <?endif?>
+  <?define RunKey = "Software\Microsoft\Windows\CurrentVersion\Run"?>
+  <?define ApprovedKey = "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"?>
+
+  <Package Name="$(Name)" Manufacturer="Max Kostovetski" Version="$(Version)"
+           UpgradeCode="$(UpgradeCode)" Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="rekey.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="rekey.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/uvw/rekey" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- CloseApplication quits Rekey instead; Restart Manager would ask first. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <!-- Two installs in one folder would fight over the files. -->
+    <Property Id="SETUPEXEINSTALL">
+      <RegistrySearch Id="SetupExeInstall" Root="HKCU" Type="raw" Name="InstallLocation"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\$(Name)" />
+    </Property>
+    <Launch Condition="Installed OR NOT SETUPEXEINSTALL"
+            Message="[ProductName] is already installed from its setup program. Uninstall it in Settings &gt; Apps first." />
+
+    <!-- An update installs where the last version went, which the Run value points at. -->
+    <Property Id="REMEMBEREDFOLDER">
+      <RegistrySearch Id="RememberedFolder" Root="HKCU" Key="Software\$(Name)"
+                      Name="InstallDir" Type="raw" />
+    </Property>
+    <SetDirectory Id="INSTALLFOLDER" Value="[REMEMBEREDFOLDER]" Condition="REMEMBEREDFOLDER" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="$(Name)" />
+      </Directory>
+    </StandardDirectory>
+
+    <!--
+      A per-user component needs a registry value as its key path, and one with files too
+      needs a fixed GUID, a different one for the test build.
+    -->
+    <Component Id="App" Directory="INSTALLFOLDER" Guid="$(AppComponentGuid)">
+      <File Id="rekey.exe" Name="$(ExeName)" Source="$(Stage)\rekey.exe" KeyPath="no" />
+      <File Source="$(Stage)\WebView2Loader.dll" KeyPath="no" />
+      <File Source="$(Stage)\LICENSE" KeyPath="no" />
+      <File Source="$(Stage)\README.md" KeyPath="no" />
+      <File Source="$(Stage)\third-party-notices.md" KeyPath="no" />
+      <!-- rekey.exe's updater reads InstallKind and InstallDir to pick the asset to run. -->
+      <RegistryValue Root="HKCU" Key="Software\$(Name)" Name="InstallDir" Type="string"
+                     Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\$(Name)" Name="InstallKind" Type="string"
+                     Value="msi" />
+      <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="$(Name)"
+                Target="[#rekey.exe]" WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+    </Component>
+
+    <!-- Sends WM_CLOSE to Rekey's windows before an update or uninstall replaces the exe. -->
+    <util:CloseApplication Id="CloseRekey" Target="$(ExeName)" CloseMessage="yes"
+                           RebootPrompt="no" />
+
+    <!-- Starts Rekey after an interactive install, or a silent one with REKEY_RELAUNCH=1. -->
+    <SetProperty Id="WixShellExecTarget" Value="[#rekey.exe]" Before="LaunchRekey"
+                 Sequence="execute" />
+    <CustomAction Id="LaunchRekey" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixShellExec" Impersonate="yes" Return="ignore" />
+
+    <!--
+      Uninstalling deletes the Run value the settings switch writes, but only when it
+      starts this copy.
+    -->
+    <Property Id="RUNCOMMAND">
+      <RegistrySearch Id="RunCommand" Root="HKCU" Key="$(RunKey)" Name="$(RunValue)"
+                      Type="raw" />
+    </Property>
+    <SetProperty Id="OURRUNCOMMAND" Value="&quot;[INSTALLFOLDER]$(ExeName)&quot;"
+                 After="CostFinalize" Sequence="execute" />
+    <SetProperty Id="RemoveRunValue"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\$(RunKey)&quot; /v $(RunValue) /f"
+                 Before="RemoveRunValue" Sequence="execute" />
+    <CustomAction Id="RemoveRunValue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixQuietExec" Execute="deferred" Impersonate="yes"
+                  Return="ignore" />
+    <SetProperty Id="RemoveApprovedValue"
+                 Value="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\$(ApprovedKey)&quot; /v $(RunValue) /f"
+                 Before="RemoveApprovedValue" Sequence="execute" />
+    <CustomAction Id="RemoveApprovedValue" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixQuietExec" Execute="deferred" Impersonate="yes"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchRekey" After="InstallFinalize"
+              Condition="NOT Installed AND (UILevel &gt; 2 OR REKEY_RELAUNCH = 1)" />
+      <Custom Action="RemoveRunValue" Before="InstallFinalize"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND RUNCOMMAND~=OURRUNCOMMAND" />
+      <Custom Action="RemoveApprovedValue" After="RemoveRunValue"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND RUNCOMMAND~=OURRUNCOMMAND" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
