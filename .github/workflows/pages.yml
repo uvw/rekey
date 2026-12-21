@@ -123,7 +123,11 @@ jobs:
           # Pages would run Jekyll otherwise, which drops Astro's _astro folder.
           touch .nojekyll
           git add -A
-          if git diff --cached --quiet; then
+          # Pagefind's index, its entry file, and its metadata differ between
+          # builds of the same pages. Its fragments hold each page's indexed
+          # text, so the search changes only when they or the pages do. A
+          # changed site commits the new index with the rest.
+          if git diff --cached --quiet -- . ':!pagefind/index/' ':!pagefind/pagefind-entry.json' ':!pagefind/*.pf_meta'; then
             echo "The site hasn't changed."
             exit 0
           fi
