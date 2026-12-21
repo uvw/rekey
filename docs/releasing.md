@@ -291,10 +291,12 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    ```
 
 8. **Check the security policy.** The Security tab should show
-   `docs/security.md`:
+   `docs/security.md`. The first command prints `true`, and the second prints a
+   number above zero:
 
    ```sh
-   gh api repos/uvw/rekey/community/profile --jq '.files.security'
+   gh api graphql -f query='{repository(owner:"uvw",name:"rekey"){isSecurityPolicyEnabled}}' --jq '.data.repository.isSecurityPolicyEnabled'
+   curl -fsS https://github.com/uvw/rekey/security/policy | grep -c 'docs/security.md'
    ```
 
 ### The setup script
@@ -774,11 +776,13 @@ Pass:
 2. The pull request's title is `chore(main): release 1.0.0` or close to it, and
    its author is you, not `github-actions[bot]`. That proves
    `RELEASE_PLEASE_TOKEN` works. Its checks started without an approval.
-3. The diff touches `CHANGELOG.md`, the manifest, `Cargo.toml`, `Cargo.lock`,
-   the winget files, the Chocolatey package, and the bug report template, all at
-   1.0.0. With `COPILOT_TOKEN` set, it also adds `docs/release-notes/v1.0.0.md`.
-   The pull request's last commit, from Push to the release pull request, is
-   `chore: format the changelog`, or
+3. The diff touches `CHANGELOG.md`, the manifest, `Cargo.toml`, and
+   `Cargo.lock`, all at 1.0.0. The winget files, the Chocolatey package, and the
+   bug report template already say 1.0.0, so they first change in the next
+   release's pull request. With `COPILOT_TOKEN` set, the diff also adds
+   `docs/release-notes/v1.0.0.md`. The pull request's last commit, from Push to
+   the release pull request, is `chore: format the changelog`,
+   `chore: write the release notes`, or
    `chore: format the changelog and write the release notes`.
 4. Cargo.lock is current and Markdown and YAML pass, the latter running
    `tools/check-versions.sh`. Rust skips.
