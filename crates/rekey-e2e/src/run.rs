@@ -1,4 +1,4 @@
-//! A live run: start a scratch rekey behind the recording hooks, play each case, and judge it.
+//! A live run: start a scratch Rekey behind the recording hooks, play each case, and judge it.
 
 use crate::cases::{Phase, Resolved};
 use crate::check::{self, CONFIG_RELOADED, HOOK_INSTALLED, StepTiming};
@@ -37,7 +37,7 @@ pub struct Outcome {
     pub slowest: Option<u64>,
     pub steps: Vec<Step>,
     pub timings: Vec<StepTiming>,
-    /// What rekey logged during the case, with rekey's own time stamps.
+    /// What Rekey logged during the case, with Rekey's own time stamps.
     pub log: String,
     /// How many times the case was played, since another window taking focus replays it.
     pub tries: u32,
@@ -57,7 +57,7 @@ impl Outcome {
 
 #[derive(Debug)]
 pub enum Stop {
-    /// The run couldn't go on, such as when rekey exited.
+    /// The run couldn't go on, such as when Rekey exited.
     Failed(String),
     /// Another window took focus. The case is played again.
     FocusLost(String),
@@ -65,11 +65,11 @@ pub enum Stop {
     Asked,
 }
 
-/// Everything a run sets up, torn down in the safe order: keys up, rekey stopped, then hooks.
+/// Everything a run sets up, torn down in the safe order: keys up, Rekey stopped, then hooks.
 #[derive(Debug)]
 struct Session {
-    /// Resumes the paused copies when the session drops. [`Session`]'s own drop resumes them
-    /// first, after rekey and the hooks are gone.
+    /// Resumes the paused copies if [`Session`]'s drop hasn't. That drop resumes them once Rekey
+    /// and the hooks are gone.
     _others: PausedOthers,
     lang: LangHotkey,
     held: Vec<Input>,
@@ -140,9 +140,9 @@ const OWN_CLEANUP: Duration = Duration::from_millis(1500);
 const SCRATCH_QUIT: Duration = Duration::from_secs(1);
 
 /// The cleanup for a closed console, a sign-out, or a shutdown. Windows ends the process
-/// 5 seconds after a console close, so the user's paused Rekey resumes first, every copy at
-/// once. The run's own cleanup then gets a moment before [`stop_and_release`] does the rest:
-/// about 3.5 seconds at worst, however many copies the run paused.
+/// 5 seconds after a console close, so every paused copy, the user's Rekey included, resumes
+/// first and at once. The run's own cleanup then gets a moment before [`stop_and_release`]
+/// does the rest: about 3.5 seconds at worst, however many copies the run paused.
 ///
 /// Nothing here writes to the console, which may be going away: a failed write would panic
 /// and abort the cleanup.
@@ -204,9 +204,9 @@ fn cleanup_on_abort() {
     }
 }
 
-/// Other running copies of rekey, such as the user's own, paused for the run. A copy's hook
-/// that Windows put back in after the harness's would see the harness's keys first and remap
-/// them. A paused copy passes keys through unchanged.
+/// Other running copies of Rekey, such as the user's own, paused for the run. A copy whose hook
+/// goes in after the harness's, as when it reinstalls a dropped hook, sees the harness's keys
+/// first and remaps them. A paused copy passes keys through unchanged.
 ///
 /// The paused copies' window classes live in [`PAUSED`], so a console close or a panic can
 /// resume them from another thread. Each stays there until a resume to it has been answered
@@ -271,9 +271,9 @@ impl PausedOthers {
 }
 
 /// Resumes every copy in `paused` at once, giving each `timeout` to answer, and returns how
-/// each went. A copy leaves the list only once its resume is over, so a console close while
-/// the main thread still waits on one resumes that copy too, and waits for its answer. A
-/// second resume does nothing.
+/// each went. A copy leaves the list only once its resume is over. A console close while the
+/// main thread still waits on a copy resumes it too and waits for its answer. Resuming a copy
+/// twice does nothing.
 fn resume_listed(
     paused: &Mutex<Vec<String>>,
     timeout: Duration,
@@ -318,7 +318,7 @@ fn instance_name(class: &str) -> &str {
         .unwrap_or(class)
 }
 
-/// Waits until no event has arrived for a short while, so the next step lands after rekey has
+/// Waits until no event has arrived for a short while, so the next step lands after Rekey has
 /// finished with the last one.
 fn settle_quiet() {
     let start = Instant::now();
@@ -362,7 +362,7 @@ fn refocus(session: &Session) -> Result<(), Stop> {
             )));
         }
     }
-    // rekey classifies the window in focus when focus changes, on its own thread.
+    // Rekey classifies the window in focus when focus changes, on its own thread.
     thread::sleep(Duration::from_millis(150));
     Ok(())
 }
@@ -377,7 +377,7 @@ pub struct Plan<'a> {
     pub trace: bool,
     /// Where to save a screenshot of the settings window, when the run opens it.
     pub settings_shot: Option<PathBuf>,
-    /// Whether to let rekey's language switch reach Windows and check the language changes.
+    /// Whether to let Rekey's language switch reach Windows and check the language changes.
     pub language_switch: bool,
     /// How many times to play the cases. With more than one, the run ends at the first
     /// failure, and after [`ROUNDS_BUDGET`].
@@ -393,7 +393,7 @@ pub const ROUNDS_BUDGET: Duration = Duration::from_secs(25);
 /// How long a language switch may take to show in the test window's thread.
 const LANGUAGE_WAIT: Duration = Duration::from_secs(1);
 
-/// Plays the cases against a scratch rekey and returns each one's outcome, in order.
+/// Plays the cases against a scratch Rekey and returns each one's outcome, in order.
 pub fn run(plan: &Plan) -> (Vec<Outcome>, Option<Stop>) {
     let mut outcomes = Vec::new();
     let stop = play(plan, &mut outcomes).err();
@@ -498,7 +498,7 @@ fn play_with_retries(session: &mut Session, case: &Resolved) -> Result<Outcome, 
     }
 }
 
-/// Turns the pass-through of rekey's keys off again, however the check ends.
+/// Turns the pass-through of Rekey's keys off again, however the check ends.
 struct PassSent;
 
 impl Drop for PassSent {
@@ -507,7 +507,7 @@ impl Drop for PassSent {
     }
 }
 
-/// Presses `CapsLock` with rekey's output let through to Windows, and waits for the test
+/// Presses Caps Lock with Rekey's output let through to Windows, and waits for the test
 /// window's input language to change. Returns the language afterwards.
 fn switch_language(session: &mut Session) -> Result<usize, Stop> {
     let before = session.harness().layout();
@@ -532,7 +532,7 @@ fn switch_language(session: &mut Session) -> Result<usize, Stop> {
     Ok(session.harness().layout())
 }
 
-/// Checks that `CapsLock` really changes the input language, then switches back to where the
+/// Checks that Caps Lock really changes the input language, then switches back to where the
 /// person had it, since the change applies to their whole session.
 fn check_language_switch(session: &mut Session) -> Result<Outcome, Stop> {
     let mut problems = Vec::new();
@@ -654,9 +654,9 @@ fn check_settings(session: &mut Session, exe: &Path, dir: &Path, shot: &Path) ->
     }
 }
 
-/// Waits for rekey to log the launcher `phase` sets. It logs that just before it hands the
-/// hook thread the new Cmd+Space chord, after "config reloaded", and the refocus that follows
-/// leaves the hook thread time to take it.
+/// Waits for Rekey to log the launcher `phase` sets. Rekey logs it after "config reloaded",
+/// just before it hands the hook thread the new Cmd+Space chord. The refocus that follows
+/// gives the hook thread time to take it.
 fn wait_for_launcher(session: &mut Session, offset: u64, phase: Phase) -> Result<(), Stop> {
     let line = format!("Cmd+Space opens {}", phase.cmd_space().1);
     session
@@ -686,7 +686,7 @@ fn switch_phase(session: &mut Session, dir: &Path, from: Phase, to: Phase) -> Re
     refocus(session)
 }
 
-/// Stops the run when another window took focus: rekey would classify that window instead,
+/// Stops the run when another window took focus: Rekey would classify that window instead,
 /// and Windows drops injected input while an elevated window is in front.
 fn check_focus(session: &Session, case: &Resolved) -> Result<(), Stop> {
     if win::foreground() == session.harness().window() {

@@ -2,7 +2,7 @@
 //!
 //! A live run replays every case first and refuses one that could open Game Bar (Win+G) or
 //! the Xbox full screen experience (Win+F11). Those listeners read raw input, which the
-//! harness's hook can't hide, so they see the harness's own presses as well as rekey's.
+//! harness's hook can't hide, so they see the harness's own presses as well as Rekey's.
 
 use crate::cases::{Phase, Resolved};
 use crate::lang::LangHotkey;
@@ -13,7 +13,7 @@ use rekey_core::{App, Command, Source, Sources};
 
 #[derive(Debug, Default)]
 pub struct Replay {
-    /// What reaches Windows through the hook chain: events rekey passed and events it sent.
+    /// What reaches Windows through the hook chain: events Rekey passed and events it sent.
     pub reaching: Vec<Event>,
     /// Every press and release in order, the harness's own included, as raw input sees them.
     pub raw: Vec<(Input, bool)>,
@@ -58,7 +58,7 @@ pub fn replay(case: &Resolved, lang: LangHotkey) -> Replay {
     replay
 }
 
-/// Another program's step, which rekey passes through unchanged.
+/// Another program's step, which Rekey passes through unchanged.
 fn play_program_step(engine: &mut Engine, step: Step, replay: &mut Replay) {
     replay.raw.push((step.input, step.down));
     match step.input {

@@ -20,7 +20,7 @@ pub enum Phase {
     GroupsOff,
     /// Keys from other programs get remapped like typing.
     RemapPrograms,
-    /// The defaults, with rekey paused through its window message.
+    /// The defaults, with Rekey paused through its window message.
     Paused,
 }
 
@@ -67,7 +67,7 @@ impl Phase {
         config
     }
 
-    /// What Cmd+Space sends under this phase's config, and the name rekey logs for it.
+    /// What Cmd+Space sends under this phase's config, and the name Rekey logs for it.
     pub fn cmd_space(self) -> (Chord, &'static str) {
         let (chord, source) = launcher::resolve(&self.config().launcher, &PowerToys::default());
         (chord, source.name())

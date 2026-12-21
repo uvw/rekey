@@ -1,10 +1,10 @@
 //! Win32 calls: the recording hooks, the test windows, injection, and the checks before a run.
 //!
 //! The harness installs its low-level hooks before it starts rekey. Low-level hooks run newest
-//! first, so rekey sees every event first and the harness sees what rekey let through or sent.
-//! The harness records that and swallows it, so no app receives it, keys rekey passes through
-//! as another program's included. Only its focus taps get past. Programs that read raw input,
-//! such as the Xbox Game Bar, still see the keys.
+//! first, so Rekey sees every event first and the harness sees what Rekey let through or sent.
+//! The harness records that and swallows it, including keys Rekey passes through as another
+//! program's, so no app receives them. Only the harness's focus taps get past. Programs that
+//! read raw input, such as the Xbox Game Bar, still see the keys.
 
 #![allow(unsafe_code)]
 
@@ -215,7 +215,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
     1
 }
 
-/// Lets the keys rekey sends reach Windows, for checking that its language switch works.
+/// Lets the keys Rekey sends reach Windows, for checking that its language switch works.
 pub fn pass_sent_keys(on: bool) {
     PASS_SENT.store(on, Ordering::Relaxed);
 }
@@ -569,7 +569,7 @@ pub fn held_in_windows() -> Vec<u16> {
         .collect()
 }
 
-/// Releases keys in Windows, marked as rekey's so a running rekey passes them unchanged.
+/// Releases keys in Windows, marked as Rekey's so a running Rekey passes them unchanged.
 pub fn release_in_windows(vks: &[u16]) {
     for vk in vks {
         let _ = send(&key_input(*vk, false, crate::check::REKEY_MARKER));
@@ -876,7 +876,7 @@ pub fn capture(window: usize) -> Result<(u32, u32, Vec<u8>), String> {
     }
 }
 
-/// Sends one of rekey's registered messages to the window of `class` and returns the reply.
+/// Sends one of Rekey's registered messages to the window of `class` and returns the reply.
 pub fn send_registered(class: &str, message: &str, wparam: usize) -> Result<isize, String> {
     send_registered_within(class, message, wparam, Duration::from_secs(2))
 }
@@ -916,7 +916,7 @@ pub fn send_registered_within(
     }
 }
 
-/// The window classes of every running rekey daemon, whatever its instance.
+/// The window classes of every running Rekey daemon, whatever its instance.
 pub fn daemon_classes() -> Vec<String> {
     unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> windows_sys::core::BOOL {
         // SAFETY: `lparam` is the `Vec` `daemon_classes` passes, alive for the whole call.

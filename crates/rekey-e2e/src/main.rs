@@ -1,4 +1,4 @@
-//! Checks a running rekey end to end. It starts a scratch rekey, presses keys through it, and
+//! Checks a running Rekey end to end. It starts a scratch Rekey, presses keys through it, and
 //! compares what comes out with the design. Its own keyboard hook swallows everything, so no
 //! app receives the keys. It takes over the keyboard for about 15 seconds; Esc stops it.
 
@@ -349,7 +349,7 @@ fn live(options: &Options) -> Result<bool, String> {
     Ok(false)
 }
 
-/// Names the failed cases and writes the full report beside rekey's log and config.
+/// Names the failed cases and writes the full report beside Rekey's log and config.
 fn write_report(dir: &Path, header: &str, outcomes: &[Outcome], stop: Option<&Stop>, total: usize) {
     let path = dir.join("report.txt");
     let text = report::render(outcomes, stop, total, header);
