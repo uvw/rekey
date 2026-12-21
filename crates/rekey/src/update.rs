@@ -303,9 +303,10 @@ fn open_release_page() -> i32 {
     }
 }
 
-/// Where an install gets its release, keys, and files. A test points it at a local server
-/// and a scratch folder.
+/// The version an install updates from, and where it gets its release, keys, and files. A
+/// test sets its own version and points it at a local server and a scratch folder.
 struct Origin<'a> {
+    running: Version,
     client: Client,
     source: Source,
     keys: &'a [&'a str],
@@ -317,6 +318,7 @@ struct Origin<'a> {
 impl Origin<'static> {
     fn release() -> Self {
         Self {
+            running: running(),
             client: Client::new(env!("CARGO_PKG_VERSION")),
             source: Source::release(),
             keys: rekey_update::RELEASE_KEYS,
@@ -340,7 +342,7 @@ fn install_latest(install: Install) -> Result<(), Error> {
 fn install_from(origin: &Origin, install: Install, start: Start) -> Result<(), Error> {
     // Up to date or no release at all means the release on offer was pulled, or this copy
     // got there another way, so it's offered no longer.
-    match rekey_update::check(&origin.client, &origin.source, running()) {
+    match rekey_update::check(&origin.client, &origin.source, origin.running) {
         Ok(Outcome::Available(release)) => download_and_run(origin, &release, install, start),
         Ok(Outcome::UpToDate) => {
             log!("rekey is up to date; nothing to install");
@@ -1108,10 +1110,13 @@ mod tests {
 
     const INSTALLER: &[u8] = b"rekey test installer\n";
     const TEST_KEY: &str = include_str!("../../rekey-update/tests/fixtures/test.pub");
+    /// The version the tests update from, older than the 0.2.0 the signatures name whatever
+    /// this build's own version is.
+    const RUNNING: &str = "0.1.0";
 
     /// Publishes `latest` with the setup program, the MSI, and `checksums.txt`, plus the
     /// installers' signatures by the test key, which name 0.2.0's files. Returns an origin
-    /// that installs from it into `dir`.
+    /// that updates `RUNNING` from it into `dir`.
     fn origin(latest: &str, dir: &Path) -> Origin<'static> {
         let routes = Routes::default();
         let base = serve(std::sync::Arc::clone(&routes));
@@ -1154,6 +1159,7 @@ mod tests {
         table.insert("/latest".to_owned(), json.into_bytes());
         drop(table);
         Origin {
+            running: Version::parse(RUNNING).unwrap(),
             client: Client::insecure_for_tests("0.0.0"),
             source: Source {
                 latest_url: format!("{base}/latest"),
@@ -1263,7 +1269,7 @@ mod tests {
     #[test]
     fn nothing_newer_withdraws_the_offer_and_starts_nothing() {
         let dir = scratch("up-to-date");
-        let origin = origin(env!("CARGO_PKG_VERSION"), &dir);
+        let origin = origin(RUNNING, &dir);
         let record = State {
             available: Some(Available {
                 version: "0.2.0".to_owned(),
