@@ -62,8 +62,8 @@ changes() {
   match() { if grep -qE "$2" <<<"$files"; then out "$1" true; else out "$1" false; fi; }
   local ci='\.github/workflows/(ci\.yml|hack/changes\.sh)$'
   # A test compares the Store package's languages with the app's.
-  match rust "^(crates/|assets/|installer/msix/AppxManifest\.xml$|third_party/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|$ci)"
-  match notices "^(crates/[^/]+/Cargo\.toml$|Cargo\.(toml|lock)$|rust-toolchain\.toml$|tools/about/|docs/third-party-notices\.md$|$ci)"
+  match rust "^(crates/|assets/|installer/msix/AppxManifest\.xml$|third_party/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|tools/smoke-test\.ps1$|installer/test-helpers\.ps1$|$ci)"
+  match notices "^(crates/[^/]+/Cargo\.toml$|Cargo\.(toml|lock)$|rust-toolchain\.toml$|tools/about/|third_party/|\.github/workflows/hack/sbom\.sh$|docs/third-party-notices\.md$|$ci)"
   # site/src/pages.ts lists the repository files the site reads.
   match site "^(site/|docs/(design|security|privacy)\.md$|tools/\.nvmrc$|\.github/release-please-manifest\.json$|\.github/workflows/pages\.yml$|$ci)"
   match packages "^(installer/(chocolatey/|scoop/|test-packages\.ps1$)|$ci)"

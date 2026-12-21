@@ -105,6 +105,16 @@ everything it made and writes `target\elevatedtest\report.txt`. `-DryRun` builds
 and prepares everything without elevating. The Admin workflow runs it on a
 hosted runner, whose job token is elevated with no linked token.
 
+`installer/test-release.ps1` checks a release's files before they go out: it
+installs, inspects, and uninstalls the setup program and the MSI, and runs the
+ZIP's `rekey.exe`. The release workflow runs it on the real files, which install
+as Rekey, so elsewhere it takes only the test copies:
+
+```powershell
+pwsh installer/build.ps1 -Test -Makensis <nsis folder>\makensis.exe
+pwsh installer/test-release.ps1 -Test -Dist target/installer -Version <version>
+```
+
 ### Checking the Chocolatey and Scoop packages
 
 `installer/test-packages.ps1` checks the Chocolatey package and the Scoop
@@ -121,20 +131,20 @@ pwsh installer/test-packages.ps1
 
 ## Project layout
 
-| Path                    | Contents                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `crates/rekey-core`     | The key engine and the config. Pure Rust, no Windows calls, no `unsafe`.                                |
-| `crates/rekey`          | `rekey.exe`: the hook, key injection, tray, and startup                                                 |
-| `crates/rekey-settings` | The settings window, one HTML page shown in WebView2                                                    |
-| `crates/rekey-update`   | The updater: finds, downloads, and verifies a new release                                               |
-| `crates/rekey-e2e`      | A dev-only program that checks a running Rekey end to end                                               |
-| `installer`             | The setup program, the MSI, the Store package, and the scripts that build and test them                 |
-| `site`                  | The website, an Astro Starlight project                                                                 |
-| `assets`                | The icon's SVG sources and the script that builds the icons, and the GitHub preview image               |
-| `third_party`           | `WebView2Loader.dll`, with its license and source                                                       |
-| `docs`                  | The documents the [docs index](README.md) lists                                                         |
-| `tools`                 | The pinned Prettier and markdownlint-cli2, cargo-about's settings, the version check, and release setup |
-| `.github`               | The workflows, Dependabot, the release-please config, templates, and CODEOWNERS                         |
+| Path                    | Contents                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `crates/rekey-core`     | The key engine and the config. Pure Rust, no Windows calls, no `unsafe`.                                                |
+| `crates/rekey`          | `rekey.exe`: the hook, key injection, tray, and startup                                                                 |
+| `crates/rekey-settings` | The settings window, one HTML page shown in WebView2                                                                    |
+| `crates/rekey-update`   | The updater: finds, downloads, and verifies a new release                                                               |
+| `crates/rekey-e2e`      | A dev-only program that checks a running Rekey end to end                                                               |
+| `installer`             | The setup program, the MSI, the Store package, and the scripts that build and test them                                 |
+| `site`                  | The website, an Astro Starlight project                                                                                 |
+| `assets`                | The icon's SVG sources and the script that builds the icons, and the GitHub preview image                               |
+| `third_party`           | `WebView2Loader.dll`, with its license and source                                                                       |
+| `docs`                  | The documents the [docs index](README.md) lists                                                                         |
+| `tools`                 | The pinned Prettier and markdownlint-cli2, cargo-about's settings, the version check, the smoke test, and release setup |
+| `.github`               | The workflows, Dependabot, the release-please config, templates, and CODEOWNERS                                         |
 
 The settings page is plain HTML, CSS, and JavaScript compiled into `rekey.exe`,
 with no build step.
@@ -162,17 +172,37 @@ npx --prefix tools prettier --check .
 npx --prefix tools markdownlint-cli2
 bash tools/check-versions.sh
 bash tools/release-setup-test.sh
+bash .github/workflows/hack/sbom.sh test
 ```
 
-CI runs them again on every pull request and every push to `main`. It also
-builds the website, checks the third-party notices and the Chocolatey and Scoop
-packages, audits the workflows, and scans for secrets. It skips a job the change
-doesn't need, such as the Rust checks for a docs-only change. The release pull
-request runs every job. A pull request merges only once `CI (all green)` and
-`Pull request title` pass.
+CI runs them again on every pull request and every push to `main`. It also runs
+the [smoke test](#the-smoke-test), builds the website, checks the third-party
+notices and the Chocolatey and Scoop packages, audits the workflows, and scans
+for secrets. It skips a job the change doesn't need, such as the Rust checks for
+a docs-only change. The release pull request runs every job. A pull request
+merges only once `CI (all green)` and `Pull request title` pass.
 
 `npx --prefix tools prettier --write .` fixes what the Prettier check finds. It
 wraps Markdown at 80 columns, so don't wrap by hand.
+
+### The smoke test
+
+`tools/smoke-test.ps1` starts a debug `rekey.exe` as its own instance with a
+scratch data folder. It checks that Rekey logs its start and installs its hook,
+that `rekey.exe settings` opens the window and its page loads in WebView2, that
+a broken config edit is refused and a good one picked up, and that both
+processes quit with nothing left running. It takes about five seconds, and the
+settings window shows for one of them:
+
+```powershell
+cargo build --locked -p rekey
+pwsh tools/smoke-test.ps1
+```
+
+The test copy remaps nothing, and the script presses no keys, so CI doesn't
+check remapping, key injection, or the tray menu. It can't check a start without
+administrator rights either, since a hosted runner runs everything as an
+administrator. The live check below covers remapping and key injection.
 
 ### The live check
 

@@ -21,12 +21,22 @@ Rekey has users, and Chocolatey and Scoop once SignPath signs the releases.
 | `Rekey_<version>_x64.msi`          | The same install as an MSI, for tools that deploy MSIs                       |
 | `Rekey_<version>_x64_portable.zip` | `rekey.exe`, `WebView2Loader.dll`, and the license files                     |
 | `*.minisig`                        | The update key's signature on the setup program and the MSI, for the updater |
+| `Rekey_<version>_x64.spdx.json`    | The software bill of materials (SBOM): what the packages install             |
 | `checksums.txt`                    | Every file's SHA-256                                                         |
 
 Each file in `checksums.txt` has a build provenance attestation. Anyone can
 check that this repository's release workflow built a download with
 `gh attestation verify <file> --repo uvw/rekey`, as
 [Checking a download](security.md#checking-a-download) describes.
+
+The SBOM is SPDX 2.3 JSON. It lists `rekey.exe` and `WebView2Loader.dll` with
+their SHA-256, each crate linked into `rekey.exe`, and the Rust standard
+library. One covers the release, because every package installs the same two
+binaries. `.github/workflows/hack/sbom.sh` writes it from `cargo tree`: a scan
+of `rekey.exe` finds no crates, and one of `Cargo.lock` lists the build and test
+crates too. It leaves out the procedural macros, which run only in the compiler,
+and the code NSIS and WiX add to the installers. CI checks its crates against
+[the notices](third-party-notices.md).
 
 The Store package, `Rekey_<version>_x64.msix`, goes only to the Store. The Store
 signs it, and Windows won't install an unsigned MSIX.
@@ -55,21 +65,28 @@ the Windows SDK.
 5. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
    package is signed. It skips until SignPath is set up.
 6. **Package** runs `rekey.exe --version` and checks that it prints the
-   release's version, then makes the ZIP, the setup program, the MSI, and the
-   MSIX.
+   release's version, then writes the SBOM and makes the ZIP, the setup program,
+   the MSI, and the MSIX.
 7. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
-8. **Sign updates** signs the setup program and the MSI with the update key.
-9. **Attest provenance** writes `checksums.txt` and, with
-   `actions/attest-build-provenance`, attests that this workflow built every
-   file in it from the tagged commit. A dry run skips it, since an attestation
-   is public and permanent.
-10. **Publish** checks the files against the attested `checksums.txt`, uploads
+8. **Install test** runs `installer/test-release.ps1` on the final files, signed
+   or not, on a fresh Windows runner. It installs the setup program silently,
+   checks the files, `rekey.exe --version`, and the Installed apps entry, then
+   uninstalls it and checks that nothing is left. It does the same with the MSI,
+   and runs the ZIP's `rekey.exe` through the
+   [smoke test](contributing.md#the-smoke-test). Nothing is signed with the
+   update key, attested, or published until it passes.
+9. **Sign updates** signs the setup program and the MSI with the update key.
+10. **Attest provenance** writes `checksums.txt` and, with
+    `actions/attest-build-provenance`, attests that this workflow built every
+    file in it from the tagged commit. A dry run skips it, since an attestation
+    is public and permanent.
+11. **Publish** checks the files against the attested `checksums.txt`, uploads
     them to the draft, puts the release notes above the changelog list, and only
     then publishes the release as the latest. It refuses to touch a release
     that's already published, and to publish when the tag no longer names the
     commit the jobs built. Its title is "Rekey vX.Y.Z", signed or not.
-11. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
+12. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
     side by side.
 
 Approve runs in the `release-approval` environment, which has you as its
@@ -91,18 +108,21 @@ and the bug report template at their `x-release-please-version` markers, and
 CI's `tools/check-versions.sh` fails when one disagrees with `Cargo.toml`, or
 with `initial-version` before the first release.
 
-To release an existing tag by hand, run the workflow from the Actions tab with
-the tag as its input. It makes the draft release if there isn't one.
+To release an existing tag by hand, run the workflow from `main` with the tag as
+its input, as [Running it again](#running-it-again) shows. It makes the draft
+release if there isn't one. [When it fails](#when-it-fails) covers a release
+that stops partway.
 
 To try the build and the installers without releasing, run it with **dry-run**
-checked. It runs only Release eligibility, every CI job, Build, and Package, so
-nothing is signed or published, and the run keeps the ZIP, the installers, and
-the MSIX as artifacts. A dry run can leave the tag empty to package the branch
-you run it on. Also check **test-signing** to run Approve and Sign updates and
-keep the signatures as an artifact. Publish and everything after it still skip.
-Run it from `main`, since the environments take no other branch. A dry run never
-runs the SignPath jobs, with or without **test-signing**: their policy is for
-releases, and each request uses up an approval. The first release tests them.
+checked. It runs only Release eligibility, every CI job, Build, Package, and
+Install test, so nothing is signed or published, and the run keeps the ZIP, the
+installers, the SBOM, and the MSIX as artifacts. A dry run can leave the tag
+empty to package the branch you run it on. Also check **test-signing** to run
+Approve and Sign updates and keep the signatures as an artifact. Publish and
+everything after it still skip. Run it from `main`, since the environments take
+no other branch. A dry run never runs the SignPath jobs, with or without
+**test-signing**: their policy is for releases, and each request uses up an
+approval. The first release tests them.
 
 A dry run with **test-signing** signs with the real update key, the same key
 every installed Rekey trusts. Its installers and their signatures are a valid
@@ -213,6 +233,122 @@ and no telemetry indicators, and closed with no action. A clean build needs no
 submission. The Store package needs neither step, because Microsoft signs it.
 Once SignPath signs the releases, SignPath's publisher reputation carries over,
 so flags should become rare.
+
+## When it fails
+
+Everything up to Publish leaves the release a draft, which only maintainers see,
+so nothing is out until Publish finishes. Find the run and the job that stopped
+it. A release that release-please started runs inside the Release Please run,
+and one started by hand has a run of its own:
+
+```sh
+gh run list --workflow release-please.yml -L 3
+gh run list --workflow release.yml -L 3
+gh run view <run> --log-failed
+gh release view vX.Y.Z --json isDraft,assets -q '.isDraft, .assets[].name'
+```
+
+| Where it stops                                                  | How it looks                                                                                                                   | Published                                                   | What to do                                                                                                                                                            |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The release pull request                                        | Its author is `github-actions[bot]`, and its checks wait for approval: the token expired or is missing                         | No                                                          | Renew the token with `bash tools/release-setup.sh RELEASE_PLEASE_TOKEN`, then rerun release-please                                                                    |
+| **Release pull request**, the job that tags                     | "The release's tag exists" fails. The draft is there, and the tag isn't                                                        | No                                                          | [Create the tag](#creating-the-tag)                                                                                                                                   |
+| **Release eligibility**                                         | The tag isn't `vX.Y.Z`, or isn't on `main`                                                                                     | No                                                          | Run it again with the right tag. If the tag itself is on the wrong commit, [move it](#moving-the-tag)                                                                 |
+| **CI**                                                          | A job fails on the tag, and Build and everything after it skip. The draft has no files                                         | No                                                          | [Run it again](#running-it-again) after an outage or a workflow fix. When the tagged code or a test is at fault, fix it on `main` and [move the tag](#moving-the-tag) |
+| **Approve**                                                     | You rejected it, or nobody answered                                                                                            | No                                                          | Rerun the failed jobs, which asks again, or [drop the release](#dropping-the-release)                                                                                 |
+| **Build** or **Package**                                        | A download fails or doesn't match its SHA-256, a package doesn't build, or `rekey.exe` prints another version                  | No                                                          | Rerun after an outage. For a hash that doesn't match, find out why the file changed before you change the pin                                                         |
+| **Sign the exe** or **Sign the installers**                     | SignPath refuses the request, or nobody approves it in time                                                                    | No                                                          | Rerun the failed jobs, and approve the request in SignPath                                                                                                            |
+| **Install test**                                                | A line starting with `FAIL` names the check                                                                                    | No                                                          | Fix the installer on `main`, then [move the tag](#moving-the-tag)                                                                                                     |
+| **Sign updates**                                                | The secret is missing, or a signature doesn't match `rekey-update.pub`                                                         | No                                                          | Set the key with `bash tools/release-setup.sh REKEY_UPDATE_SIGNING_KEY`, then rerun the failed jobs                                                                   |
+| **Attest provenance**                                           | GitHub's attestation service fails                                                                                             | No, though an attestation of the files may be out           | Rerun the failed jobs. An attestation of files nobody can download does no harm                                                                                       |
+| **Publish**                                                     | An upload fails, the files don't match `checksums.txt`, or the tag moved after the build. The draft may hold some of the files | No, unless the last step's edit went through: see `isDraft` | Rerun the failed jobs, which replaces the draft's files. If the tag moved, start a new run                                                                            |
+| **Website**, **Microsoft Store**, **winget**, or **Chocolatey** | That job fails, and the others finish                                                                                          | Yes, on GitHub                                              | [Rerun the failed job](#running-it-again). Never run the whole release again: Publish refuses a published one                                                         |
+| After Publish                                                   | The release itself is broken                                                                                                   | Yes                                                         | Leave it: its files and its tag can't change. Fix it on `main`, and release the next version                                                                          |
+
+### Running it again
+
+After an outage or an expired secret, rerun only what failed. The jobs that
+passed keep their files, and an approval you gave still counts:
+
+```sh
+gh run rerun <run> --failed
+```
+
+A rerun uses the workflows as they were. After a fix to a workflow, merge it to
+`main` and start a new run by hand, which asks for a new approval:
+
+```sh
+gh workflow run release.yml --ref main -f tag=vX.Y.Z
+```
+
+Start it from `main`, since the [environments](#the-release-environment) take no
+other branch or tag. It takes the workflows from `main` and everything else from
+the tag, such as `installer/` and the scripts in `.github/workflows/hack`. It
+finds the draft, and replaces any files an earlier run left in it.
+
+These do a published release's last jobs by hand: `gh workflow run pages.yml`
+rebuilds the website, `pwsh installer/winget.ps1 -Push` prepares the
+[winget](#winget) pull request, and Partner Center takes the MSIX from the run's
+`msix` artifact.
+
+### Creating the tag
+
+If the [release tags ruleset](#repository-settings) refuses the tag,
+release-please reads the refusal (HTTP 422) as a tag that already exists. It
+still makes the draft release and labels the pull request `autorelease: tagged`.
+The workflow's "The release's tag exists" step then fails, so the release
+workflow never starts. Create the tag as yourself on the release pull request's
+merge commit, then run the release workflow with it:
+
+```sh
+sha=$(gh pr view <number> --json mergeCommit -q .mergeCommit.oid)
+gh api -X POST repos/uvw/rekey/git/refs -f ref=refs/tags/vX.Y.Z -f sha="$sha"
+gh workflow run release.yml --ref main -f tag=vX.Y.Z
+```
+
+### Moving the tag
+
+Move a tag only while nothing is published, and only with the owner's yes. An
+agent asks first, every time. Only an admin can do it, through the release tags
+ruleset's bypass. Once the release is out, the tag can't move, and the fix goes
+in the next version.
+
+1.0.0 needed this. Three updater tests compared a made-up 0.2.0 release with the
+crate's own version, so they first failed when that became 1.0.0, in CI on the
+tag. Build and everything after it skipped, so nothing was signed or published,
+and the draft had no files. The fix to the tests went to `main`, the owner had
+the tag moved to it, and a run by hand published the release. CI now runs every
+job on the release pull request, so a check like that fails before the tag.
+
+1. Merge the fix to `main`. Look at what else the move brings in with
+   `git log --oneline vX.Y.Z..origin/main`. The changelog doesn't list a commit
+   that lands after the release pull request, so don't take a `feat` or `fix`
+   along that users should read about.
+2. Check that the release is still a draft, move the tag, and start a new run:
+
+   ```sh
+   gh release view vX.Y.Z --json isDraft -q .isDraft   # must print true
+   git fetch origin main
+   gh api -X PATCH repos/uvw/rekey/git/refs/tags/vX.Y.Z -f sha="$(git rev-parse origin/main)" -F force=true
+   gh workflow run release.yml --ref main -f tag=vX.Y.Z
+   ```
+
+3. Other clones keep the old tag, and `git pull` there says "would clobber
+   existing tag". Update each with
+   `git fetch origin +refs/tags/vX.Y.Z:refs/tags/vX.Y.Z`.
+
+### Dropping the release
+
+When the release should wait, and nothing is published, delete the draft and the
+tag. This also needs the owner's yes and an admin:
+
+```sh
+gh release view vX.Y.Z --json isDraft -q .isDraft   # must print true
+gh release delete vX.Y.Z --cleanup-tag
+```
+
+Then revert the `chore(main): release X.Y.Z` commit through a pull request. That
+puts `Cargo.toml`, the manifest, and `CHANGELOG.md` back on the last published
+version, so release-please proposes X.Y.Z again.
 
 ## One-time setup
 
@@ -961,8 +1097,8 @@ Pass:
    Chocolatey and Scoop packages, at the new version.
 
 Don't merge it: it's the first release's pull request. If its author is
-`github-actions[bot]` and its checks wait for approval, renew the token with
-`bash tools/release-setup.sh RELEASE_PLEASE_TOKEN`, then rerun release-please.
+`github-actions[bot]`, its token needs renewing, as
+[When it fails](#when-it-fails) says.
 
 ### Release
 
@@ -976,13 +1112,14 @@ Each run below starts from `main`. None tags or publishes anything.
    gh run download "$run" -D "$TEMP/rekey-dry-run"
    ```
 
-   Pass: Release eligibility, Build, and Package succeed. Each job under CI,
-   listed as `CI / <job>`, passes, and only `CI / Cargo.lock is current` skips.
-   Approve, both SignPath jobs, Sign updates, Attest provenance, Publish,
-   Website, Microsoft Store, winget, and Chocolatey skip, so no job reached an
-   environment or a secret, made an attestation, or asked for an approval. The
-   download holds `exe`, `webview2-loader`, `portable`, `installers`, and
-   `msix`. Install the setup program and the MSI from it, and test the MSIX as
+   Pass: Release eligibility, Build, Package, and Install test succeed. Each job
+   under CI, listed as `CI / <job>`, passes, and only
+   `CI / Cargo.lock is current` skips. Approve, both SignPath jobs, Sign
+   updates, Attest provenance, Publish, Website, Microsoft Store, winget, and
+   Chocolatey skip, so no job reached an environment or a secret, made an
+   attestation, or asked for an approval. The download holds `exe`,
+   `webview2-loader`, `portable`, `installers`, `sbom`, and `msix`. Install the
+   setup program and the MSI from it, and test the MSIX as
    [Testing the Store package](#testing-the-store-package) describes.
 
 2. **A dry run that signs:** this tests `REKEY_UPDATE_SIGNING_KEY` the way a
@@ -1010,7 +1147,7 @@ Each run below starts from `main`. None tags or publishes anything.
 3. **A rejected approval:** start another run as in 2, and answer it with
    `-f state=rejected -f comment='Reject test'` in place of the approval. Pass:
    Approve fails as rejected, the signing jobs and Publish skip, and the run
-   ends in failure. Build and Package still succeed.
+   ends in failure. Build, Package, and Install test still succeed.
 4. **A tag that doesn't exist:**
    `gh workflow run release.yml --ref main -f dry-run=true -f tag=v0.0.0`. Pass:
    Release eligibility fails, and every other job skips.
@@ -1062,22 +1199,10 @@ job after it. Then check one download with
 `gh attestation verify <file> --repo uvw/rekey`. It's also the first check that
 the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag.
 
-If the ruleset refuses the tag, release-please reads the refusal (HTTP 422) as a
-tag that already exists. It still makes the draft release and labels the pull
-request `autorelease: tagged`. The workflow's "The release's tag exists" step
-then fails the Release pull request job, so the Release workflow never starts
-and nothing is signed. To recover, create the tag as yourself on the release
-pull request's merge commit, then run the release workflow with it:
+If the ruleset refuses it, [create the tag](#creating-the-tag) yourself.
 
-```sh
-sha=$(gh pr view <number> --json mergeCommit -q .mergeCommit.oid)
-gh api -X POST repos/uvw/rekey/git/refs -f ref=refs/tags/vX.Y.Z -f sha="$sha"
-gh workflow run release.yml --ref main -f tag=vX.Y.Z
-```
-
-The release workflow finds the draft and publishes it as usual. The Microsoft
-Store, SignPath, winget, and Chocolatey jobs stay skipped until each is set up,
-so check each one's first run when it is.
+The Microsoft Store, SignPath, winget, and Chocolatey jobs stay skipped until
+each is set up, so check each one's first run when it is.
 
 Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
 the installer's quiet command, and `installer/test-update.ps1` runs the real

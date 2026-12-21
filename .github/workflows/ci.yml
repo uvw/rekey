@@ -85,6 +85,12 @@ jobs:
       # The live check, cargo run -p rekey-e2e, needs an interactive desktop,
       # which a runner doesn't have.
       - run: cargo test --workspace --locked
+      # Starts the debug build as its own instance: its log, hook, settings
+      # window, config reload, and exit.
+      - run: cargo build --locked -p rekey
+      - name: Smoke test
+        shell: pwsh
+        run: ./tools/smoke-test.ps1
 
   # On release-please's pull request: the bumped versions still match
   # Cargo.lock, which every --locked build needs. Stable Rust, already on the
@@ -167,7 +173,8 @@ jobs:
       - run: cargo deny --all-features check bans licenses sources
 
   # Linux renders the same file as Windows: about.toml pins the target, and
-  # .gitattributes checks the file out with LF everywhere.
+  # .gitattributes checks the file out with LF everywhere. A release's SBOM must
+  # name the same crates.
   notices:
     name: Third-party notices
     needs: changes
@@ -205,6 +212,7 @@ jobs:
           path: docs/third-party-notices.md
           if-no-files-found: error
           retention-days: 1
+      - run: bash .github/workflows/hack/sbom.sh test
 
   # The Pages workflow builds the site only after a merge, so a change that
   # breaks it, such as a new column in a table under docs/design.md's Keys,

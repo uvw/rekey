@@ -250,7 +250,9 @@ mod tests {
             {"name": "checksums.txt", "size": 300,
              "browser_download_url": "https://github.com/uvw/rekey/releases/download/v0.2.0/checksums.txt"},
             {"name": "Rekey_0.2.0_x64-setup.exe", "size": 2000000,
-             "browser_download_url": "https://github.com/uvw/rekey/releases/download/v0.2.0/Rekey_0.2.0_x64-setup.exe"}
+             "browser_download_url": "https://github.com/uvw/rekey/releases/download/v0.2.0/Rekey_0.2.0_x64-setup.exe"},
+            {"name": "Rekey_0.2.0_x64.spdx.json", "size": 54000,
+             "browser_download_url": "https://github.com/uvw/rekey/releases/download/v0.2.0/Rekey_0.2.0_x64.spdx.json"}
         ]
     }"#;
 
@@ -262,7 +264,7 @@ mod tests {
             release.page,
             "https://github.com/uvw/rekey/releases/tag/v0.2.0"
         );
-        assert_eq!(release.assets.len(), 2);
+        assert_eq!(release.assets.len(), 3);
         assert_eq!(
             release.asset("Rekey_0.2.0_x64-setup.exe").unwrap().size,
             2_000_000
