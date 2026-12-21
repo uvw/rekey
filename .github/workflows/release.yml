@@ -90,7 +90,7 @@ jobs:
     needs: eligibility
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     with:
-      ref: ${{ needs.eligibility.outputs.sha }}
+      revision: ${{ needs.eligibility.outputs.sha }}
     permissions:
       contents: read
 
