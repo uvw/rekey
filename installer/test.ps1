@@ -35,6 +35,9 @@ $rootMarker = Join-Path $root ".rekey-installtest"
 $data = Join-Path $root "data"
 $out = Join-Path $root "out"
 $name = "Rekey Install Test"
+# This run's own instance, so another test run's copies never answer to it.
+$instance = "installtest-test-$PID"
+$runValue = "rekey.$instance"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
 $installKey = "HKCU:\Software\$name"
@@ -99,11 +102,11 @@ public static class FakeRekey {
 '@
 
 function Start-Fake([string]$exe) {
-  $script = "Add-Type -TypeDefinition @'`n$fakeSource`n'@; [FakeRekey]::Run('rekey.daemon.installtest')"
+  $script = "Add-Type -TypeDefinition @'`n$fakeSource`n'@; [FakeRekey]::Run('rekey.daemon.$instance')"
   $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
   $process = Start-Process -FilePath $exe -ArgumentList "-NoProfile", "-EncodedCommand", $encoded `
     -WindowStyle Hidden -PassThru
-  for ($i = 0; $i -lt 60 -and [Win32.Find]::FindWindowW("rekey.daemon.installtest", $null) -eq [IntPtr]::Zero; $i++) {
+  for ($i = 0; $i -lt 60 -and [Win32.Find]::FindWindowW("rekey.daemon.$instance", [NullString]::Value) -eq [IntPtr]::Zero; $i++) {
     Start-Sleep -Milliseconds 250
   }
   return $process
@@ -128,7 +131,7 @@ New-Item -ItemType Directory -Path $data, $out | Out-Null
 New-Item -ItemType File -Path $rootMarker | Out-Null
 foreach ($version in "0.0.1", "0.0.2") {
   & (Join-Path $PSScriptRoot "build.ps1") -Test -Version $version -OutDir $out -Makensis $Makensis `
-    -DataDir $data
+    -DataDir $data -Instance $instance
 }
 $setup1 = Join-Path $out "RekeyInstallTest_0.0.1_x64-setup.exe"
 $setup2 = Join-Path $out "RekeyInstallTest_0.0.2_x64-setup.exe"
@@ -148,7 +151,7 @@ try {
   $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue
   Check "the uninstall entry names version 0.0.1" ($entry.DisplayVersion -eq "0.0.1")
   Check "the uninstall entry has the install folder" ($entry.InstallLocation -eq $dir)
-  Check "/AUTOSTART writes the quoted path as the Run value" ((Run-Value "rekey.installtest") -eq "`"$exe`"")
+  Check "/AUTOSTART writes the quoted path as the Run value" ((Run-Value $runValue) -eq "`"$exe`"")
   $marker = Get-ItemProperty $installKey -ErrorAction SilentlyContinue
   Check "the updater's marker says setup and the folder" ($marker.InstallKind -eq "setup" -and $marker.InstallDir -eq $dir)
 
@@ -156,7 +159,7 @@ try {
   $entry = Get-ItemProperty $uninstallKey
   Check "the update stays in the same folder" ($entry.InstallLocation -eq $dir)
   Check "the update changes the version to 0.0.2" ($entry.DisplayVersion -eq "0.0.2")
-  Check "the update keeps the Run value" ((Run-Value "rekey.installtest") -eq "`"$exe`"")
+  Check "the update keeps the Run value" ((Run-Value $runValue) -eq "`"$exe`"")
 
   Check "the MSI refuses to install over it" ((Msi "/i", $msi1) -ne 0)
 
@@ -169,17 +172,17 @@ try {
   Check "the uninstaller removes the shortcut" (-not (Test-Path $shortcut))
   Check "the uninstaller removes the uninstall entry" (-not (Test-Path $uninstallKey))
   Check "the uninstaller removes the updater's marker" (-not (Test-Path $installKey))
-  Check "the uninstaller removes its Run value" ($null -eq (Run-Value "rekey.installtest"))
+  Check "the uninstaller removes its Run value" ($null -eq (Run-Value $runValue))
   Check "the uninstaller keeps the data by default" (Test-Path (Join-Path $data "config.toml"))
   Remove-Item -Recurse -Force $dir
 
   Run $setup2 "/S", "/D=$dir" | Out-Null
   $other = "`"C:\Somewhere else\rekey.exe`""
-  Set-ItemProperty $runKey -Name "rekey.installtest" -Value $other
+  Set-ItemProperty $runKey -Name $runValue -Value $other
   Check "uninstalls with /DELETEDATA" ((Run (Join-Path $dir "uninstall.exe") "/S", "/DELETEDATA", "_?=$dir") -eq 0)
   Check "/DELETEDATA deletes the data folder" (-not (Test-Path $data))
-  Check "the uninstaller keeps a Run value that starts another copy" ((Run-Value "rekey.installtest") -eq $other)
-  Remove-ItemProperty $runKey -Name "rekey.installtest"
+  Check "the uninstaller keeps a Run value that starts another copy" ((Run-Value $runValue) -eq $other)
+  Remove-ItemProperty $runKey -Name $runValue
   Remove-Item -Recurse -Force $dir
 
   Write-Host "`nMSI"
@@ -195,7 +198,7 @@ try {
   Check "the updater's marker says msi and the folder" ($marker.InstallKind -eq "msi" -and $marker.InstallDir -eq "$dir\")
   Check "setup.exe refuses to install over it" ((Run $setup1 "/S", "/D=$(Join-Path $root 'other')") -ne 0)
 
-  Set-ItemProperty $runKey -Name "rekey.installtest" -Value "`"$exe`""
+  Set-ItemProperty $runKey -Name $runValue -Value "`"$exe`""
   $fakeExe = Join-Path $root "fake\rekey-installtest.exe"
   New-Item -ItemType Directory -Force (Split-Path $fakeExe) | Out-Null
   Copy-Item "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" $fakeExe
@@ -206,18 +209,18 @@ try {
   $installer = New-Object -ComObject WindowsInstaller.Installer
   $products = $installer.RelatedProducts("{AAA2D207-E9C0-4505-A359-B83E2CFD8E9A}")
   Check "one version is installed after the update" ($products.Count -eq 1)
-  Check "the update keeps the Run value" ((Run-Value "rekey.installtest") -eq "`"$exe`"")
+  Check "the update keeps the Run value" ((Run-Value $runValue) -eq "`"$exe`"")
 
   Check "uninstalls silently" ((Msi "/x", $msi2) -eq 0)
   Check "the uninstall removes the folder" (-not (Test-Path $dir))
   Check "the uninstall removes the shortcut" (-not (Test-Path $shortcut))
-  Check "the uninstall removes its Run value" ($null -eq (Run-Value "rekey.installtest"))
+  Check "the uninstall removes its Run value" ($null -eq (Run-Value $runValue))
   Check "the uninstall removes the updater's marker" (-not (Test-Path $installKey))
 }
 finally {
   Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" } | Stop-Process -Force
   foreach ($msi in $msi2, $msi1) { Msi "/x", $msi | Out-Null }
-  Remove-ItemProperty $runKey -Name "rekey.installtest" -ErrorAction SilentlyContinue
+  Remove-ItemProperty $runKey -Name $runValue -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $uninstallKey, $shortcut -ErrorAction SilentlyContinue
 }
 

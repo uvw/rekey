@@ -4,11 +4,11 @@
   127.0.0.1, with the setup program and with the MSI.
 
 .DESCRIPTION
-  Builds rekey.exe 0.0.1 and 0.0.2 with the install-test feature, as the "installtest"
-  instance with its data in -Root, trusting only a throwaway minisign key made for the run.
-  Packs both as the "Rekey Install Test" installers from `installer/build.ps1 -Test`, signs
-  0.0.2's with the key, and serves them as GitHub would: the release JSON, the installers,
-  their .minisig files, and checksums.txt.
+  Builds rekey.exe 0.0.1 and 0.0.2 with the install-test feature, as the instance
+  installtest-update-<pid> with its data in -Root, trusting only a throwaway minisign key
+  made for the run. Packs both as the "Rekey Install Test" installers from
+  `installer/build.ps1 -Test`, signs 0.0.2's with the key, and serves them as GitHub would:
+  the release JSON, the installers, their .minisig files, and checksums.txt.
 
   For each installer it installs 0.0.1, starts its daemon, runs `rekey.exe update install`,
   and checks that 0.0.2 replaced it and started again, and that update.json and the logs
@@ -31,6 +31,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot "test-helpers.ps1")
+Use-TestInstance "installtest-update-$PID"
 $root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
 $data = Join-Path $root "data"
 $out = Join-Path $root "out"
@@ -75,7 +76,7 @@ if ((Invoke-Hidden -Capture $Minisign $keyArgs) -ne 0) { throw "minisign -G fail
 $bins = Build-InstallTestRekey $root @($old, $new) $publicKey $data
 foreach ($version in $old, $new) {
   & (Join-Path $PSScriptRoot "build.ps1") -Test -Version $version -OutDir $out -Bin $bins[$version] `
-    -Makensis $Makensis -DataDir $data | Out-Host
+    -Makensis $Makensis -DataDir $data -Instance $installTestInstance | Out-Host
 }
 
 $server = [RekeyTestServer]::new($release)
@@ -111,7 +112,7 @@ function Test-Update([string]$kind, [string]$exe, [scriptblock]$install, [script
   Write-InertConfig $data
   Check "installs $old" ((& $install) -eq 0 -and (& $version) -eq $old)
   Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)
-  Check "$old starts as the installtest instance" (Wait-Until { Get-WindowProcess $installTestDaemon })
+  Check "$old starts as the $installTestInstance instance" (Wait-Until { Get-WindowProcess $installTestDaemon })
   $oldDaemon = Get-WindowProcess $installTestDaemon
   $asked = $server.Asked().Count
   $clock = Get-Date
@@ -172,7 +173,7 @@ finally {
     if (Test-Path $msi) { Msi @("/x", $msi) | Out-Null }
   }
   if ($server) { $server.Stop() }
-  Remove-ItemProperty $runKey -Name "rekey.installtest" -ErrorAction SilentlyContinue
+  Remove-ItemProperty $runKey -Name "rekey.$installTestInstance" -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $uninstallKey, $installKey, $shortcut -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $keyDir -ErrorAction SilentlyContinue
 }

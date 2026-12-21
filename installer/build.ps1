@@ -10,7 +10,8 @@
   -Test builds RekeyInstallTest_<version>_x64-setup.exe and .msi instead. They install
   "Rekey Install Test" with its own window class, Run value, uninstall entry, and data
   folder, so installer/test.ps1 can run them beside the user's own Rekey. -DataDir sets
-  that data folder, %TEMP%\rekey-installtest\data by default.
+  that data folder, %TEMP%\rekey-installtest\data by default, and -Instance the instance
+  they close and start, installtest by default.
 
   -Msix also writes Rekey_<version>_x64.msix, the Microsoft Store package. Its identity
   defaults to the one Partner Center gave the app. It needs makeappx.exe from the Windows
@@ -27,6 +28,7 @@ param(
   [string]$Makensis = "",
   [switch]$Test,
   [string]$DataDir = (Join-Path $env:TEMP "rekey-installtest\data"),
+  [string]$Instance = "installtest",
   [switch]$Msix,
   [switch]$MsixOnly,
   [string]$MsixIdentity = "MaxKostovetski.RekeyforMacKeyboards",
@@ -98,10 +100,10 @@ if ($Test) {
   $file = "RekeyInstallTest"
   $upgradeCode = "AAA2D207-E9C0-4505-A359-B83E2CFD8E9A"
   $componentGuid = "C10E9001-549B-45C7-934D-32D3F6B71A60"
-  $nsisNames = @("/DNAME=Rekey Install Test", "/DINSTANCE=installtest", "/DDATA_DIR=$DataDir")
+  $nsisNames = @("/DNAME=Rekey Install Test", "/DINSTANCE=$Instance", "/DDATA_DIR=$DataDir")
   # The MSI closes Rekey by process name, so the test copy gets a name of its own.
   $wixNames = @("-d", "Name=Rekey Install Test", "-d", "ExeName=rekey-installtest.exe",
-    "-d", "RunValue=rekey.installtest")
+    "-d", "RunValue=rekey.$Instance")
 } else {
   $file = "Rekey"
   $upgradeCode = "CAE8F975-A3FE-4FEF-86C7-B7A206D2C034"

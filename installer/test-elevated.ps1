@@ -5,8 +5,9 @@
   administrator rights once.
 
 .DESCRIPTION
-  Builds rekey.exe with the install-test feature, as the "installtest" instance with its
-  data in -Root, so nothing it starts talks to your own Rekey. Then, in one elevated run:
+  Builds rekey.exe with the install-test feature, as the instance installtest-elevated-<pid>
+  with its data in -Root, so nothing it starts talks to your own Rekey or another test
+  run's. Then, in one elevated run:
 
   1. Starts rekey.exe elevated. With UAC on, it must start itself again through Explorer
      with --relaunched at medium integrity. With UAC off, it must run as it is, log the
@@ -43,6 +44,8 @@ param(
 )
 
 . (Join-Path $PSScriptRoot "test-helpers.ps1")
+# The elevated run takes the instance from plan.json.
+if (-not $Elevated) { Use-TestInstance "installtest-elevated-$PID" }
 $root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
 $data = Join-Path $root "data"
 $app = Join-Path $root "app"
@@ -166,7 +169,18 @@ function Log-Text() {
   (Get-ChildItem $data -Filter "rekey*.log" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content -Raw $_.FullName }) -join "`n"
 }
 
-# Every installtest rekey.exe that runs, wherever it was started from.
+# The daemon of this run's instance, only when its rekey.exe is one this run installed or
+# started, so a copy from another test can't pass for it.
+function Get-TestDaemon() {
+  $process = Get-WindowProcess $installTestDaemon
+  if ($process -and ($process.Path -like "$root\*" -or $process.Path -like "$chocoLib\*" -or
+      $process.Path -like "*\WindowsApps\$msixName*")) {
+    return $process
+  }
+  return $null
+}
+
+# Every test rekey.exe that runs, wherever it was started from.
 function Stop-TestCopies() {
   Stop-RekeyWindow $installTestDaemon 5 | Out-Null
   Get-CimInstance Win32_Process -Filter "Name = 'rekey.exe'" -ErrorAction SilentlyContinue |
@@ -181,7 +195,7 @@ function Test-ElevatedStart([string]$what, [scriptblock]$start, [string]$elevati
   $before = Get-Date
   $starter = & $start
   $daemon = $null
-  $found = Wait-Until { ($script:daemonProcess = Get-WindowProcess $installTestDaemon) -ne $null } 45
+  $found = Wait-Until { ($script:daemonProcess = Get-TestDaemon) -ne $null } 45
   Check "$what`: the daemon starts" $found
   if (-not $found) { return $null }
   $daemon = Process-Facts $script:daemonProcess.Id
@@ -203,7 +217,7 @@ function Test-ElevatedStart([string]$what, [scriptblock]$start, [string]$elevati
     Check "$what`: it logs that it runs as administrator" (Wait-Until { (Log-Text) -match "warning: running as administrator because UAC is off" } 10)
     Check "$what`: it leaves the elevated-warned marker" (Test-Path (Join-Path $data "elevated-warned"))
   }
-  Check "$what`: it logs its start as the installtest instance" (Wait-Until { (Log-Text) -match "started, instance installtest" } 10)
+  Check "$what`: it logs its start as the $installTestInstance instance" (Wait-Until { (Log-Text) -match "started, instance $([regex]::Escape($installTestInstance))" } 10)
   Check "$what`: the hook installs" ((Log-Text) -match "hook installed")
   # The copy that asked Explorer holds the relaunch guard for 10 seconds, and an elevated start
   # meanwhile would refuse.
@@ -228,7 +242,9 @@ function Prepare() {
   $bins = Build-InstallTestRekey $root @("0.0.1") (Join-Path $repo "crates\rekey-update\tests\fixtures\test.pub") $data
   New-Item -ItemType Directory -Force $app | Out-Null
   Copy-Item "$($bins['0.0.1'])\*" $app
-  $plan = [ordered]@{ Exe = Join-Path $app "rekey.exe"; Msix = ""; Cer = ""; Thumbprint = ""; ChocoSource = "" }
+  $plan = [ordered]@{
+    Instance = $installTestInstance; Exe = Join-Path $app "rekey.exe"; Msix = ""; Cer = ""; Thumbprint = ""; ChocoSource = ""
+  }
 
   $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
     Sort-Object FullName | Select-Object -Last 1
@@ -314,7 +330,7 @@ function Test-Choco($plan, [string]$elevation) {
   Check "rekey.exe gets no shim" ((Test-Path "$exe.ignore") -and -not (Test-Path (Join-Path $env:ChocolateyInstall "bin\rekey.exe")))
   Check "the Start menu shortcut is added for all users" (Test-Path $chocoShortcut)
   if (-not $desktop) {
-    Check "with no desktop, the install starts no Rekey" (-not (Wait-Until { Get-WindowProcess $installTestDaemon } 10))
+    Check "with no desktop, the install starts no Rekey" (-not (Wait-Until { Get-TestDaemon } 10))
   } else {
     $first = Test-ElevatedStart "choco install" { $null } $elevation
     Check "choco install starts the package's rekey.exe" ($first -and $first.Path -eq $exe)
@@ -327,7 +343,7 @@ function Test-Choco($plan, [string]$elevation) {
 
     Stop-RekeyWindow $installTestDaemon | Out-Null
     Check "choco upgrade with Rekey quit succeeds" ((Choco @("upgrade", "rekey", "--version", "0.0.3", "--source", $plan.ChocoSource)) -eq 0)
-    Check "the upgrade leaves a Rekey that wasn't running stopped" (-not (Wait-Until { Get-WindowProcess $installTestDaemon } 10))
+    Check "the upgrade leaves a Rekey that wasn't running stopped" (-not (Wait-Until { Get-TestDaemon } 10))
     Test-ElevatedStart "a start for the uninstall" { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) } $elevation | Out-Null
   }
 
@@ -342,7 +358,7 @@ function Test-Choco($plan, [string]$elevation) {
     Set-ItemProperty $runKey -Name rekey -Value "`"$exe`""
     $script:runValueSet = $true
   }
-  $running = Get-WindowProcess $installTestDaemon
+  $running = Get-TestDaemon
   Check "choco uninstall succeeds" ((Choco @("uninstall", "rekey")) -eq 0)
   if ($running) { Check "the uninstall quits Rekey" (-not (Get-Process -Id $running.Id -ErrorAction SilentlyContinue)) }
   Check "the uninstall removes the package's files" (-not (Test-Path $chocoLib))
@@ -408,7 +424,7 @@ function Invoke-ElevatedTests($plan) {
       $marker = Get-Item (Join-Path $data "elevated-warned") -ErrorAction SilentlyContinue
       $warnings = ([regex]::Matches((Log-Text), "running as administrator because UAC is off")).Count
       Start-Process $plan.Exe
-      Wait-Until { Get-WindowProcess $installTestDaemon } 45 | Out-Null
+      Wait-Until { Get-TestDaemon } 45 | Out-Null
       Wait-Until { ([regex]::Matches((Log-Text), "running as administrator because UAC is off")).Count -gt $warnings } 10 | Out-Null
       $again = Get-Item (Join-Path $data "elevated-warned") -ErrorAction SilentlyContinue
       Check "a second elevated start logs the warning again but keeps the marker it found" ($marker -and $again -and $again.LastWriteTimeUtc -eq $marker.LastWriteTimeUtc)
@@ -426,7 +442,7 @@ function Invoke-ElevatedTests($plan) {
       Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -EQ $plan.Thumbprint | Remove-Item
     }
     Remove-Item -Force $chocoFlag -ErrorAction SilentlyContinue
-    Check "no test copy is left running" (-not (Get-WindowProcess $installTestDaemon))
+    Check "no test copy is left running" (-not (Get-TestDaemon))
   }
 }
 
@@ -434,6 +450,7 @@ if ($Elevated) {
   # The run the UAC prompt started: the plan and the server come from the run that asked.
   try {
     $plan = Get-Content -Raw $planFile | ConvertFrom-Json
+    Use-TestInstance $plan.Instance
     Invoke-ElevatedTests $plan
   } catch {
     Check "the elevated run finishes: $($_.Exception.Message)" $false
