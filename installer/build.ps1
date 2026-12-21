@@ -14,8 +14,8 @@
   they close and start, installtest by default.
 
   -Msix also writes Rekey_<version>_x64.msix, the Microsoft Store package. Its identity
-  defaults to the one Partner Center gave the app. It needs makeappx.exe from the Windows
-  SDK. -MsixOnly writes only the MSIX, and needs neither NSIS nor WiX.
+  defaults to the one Partner Center gave the app. It needs makeappx.exe and makepri.exe
+  from the Windows SDK. -MsixOnly writes only the MSIX, and needs neither NSIS nor WiX.
 
 .EXAMPLE
   cargo build --release --locked -p rekey
@@ -137,6 +137,8 @@ if ($Msix) {
   $makeAppx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
     Sort-Object FullName | Select-Object -Last 1
   if (-not $makeAppx) { throw "No makeappx.exe; install the Windows SDK." }
+  $makePri = Join-Path $makeAppx.DirectoryName "makepri.exe"
+  if (-not (Test-Path $makePri)) { throw "No makepri.exe beside $($makeAppx.FullName)" }
   $package = Join-Path $OutDir "msix"
   Remove-Item -Recurse -Force $package -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path (Join-Path $package "Assets") | Out-Null
@@ -146,10 +148,14 @@ if ($Msix) {
     Replace("{PublisherDisplayName}", $MsixPublisherName).Replace("{DisplayName}", $MsixDisplayName).
     Replace("{Version}", $Version)
   Set-Content -Path (Join-Path $package "AppxManifest.xml") -Value $manifest -Encoding utf8
-  Save-Logo (Join-Path $package "Assets\Square44x44Logo.png") 44 44 44 0 $null
-  Save-Logo (Join-Path $package "Assets\Square150x150Logo.png") 150 150 100 25 $null
-  Save-Logo (Join-Path $package "Assets\Wide310x150Logo.png") 310 150 100 25 $null
-  Save-Logo (Join-Path $package "Assets\StoreLogo.png") 50 50 50 0 $null
+  Copy-Item (In-Repo "installer/msix/Assets/*.png") (Join-Path $package "Assets")
+  # The logos come at several scales and target sizes, named with MRT qualifiers such as
+  # .scale-200, so Windows finds them through resources.pri.
+  $pri = Join-Path $OutDir "resources.pri"
+  & $makePri new /pr $package /cf (In-Repo "installer/msix/priconfig.xml") /mn (Join-Path $package "AppxManifest.xml") /of $pri /o |
+    Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "makepri new failed" }
+  Copy-Item $pri $package
   $appx = Join-Path $OutDir "${file}_${Version}_x64.msix"
   & $makeAppx.FullName pack /o /h SHA256 /d $package /p $appx | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "makeappx failed" }

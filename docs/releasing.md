@@ -34,7 +34,8 @@ signs it, and Windows won't install an unsigned MSIX.
 
 `installer/build.ps1` builds the setup program and the MSI on any Windows PC;
 [Building the installers](contributing.md#building-the-installers) covers it.
-`-Msix` adds the Store package and needs `makeappx.exe` from the Windows SDK.
+`-Msix` adds the Store package and needs `makeappx.exe` and `makepri.exe` from
+the Windows SDK.
 
 ## How a release runs
 

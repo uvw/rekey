@@ -230,10 +230,13 @@ Source: [Screenshots and images][screenshots-and-images].
    apply to apps.
 3. **16:9 Super hero art:** optional. Leave it empty for now.
 
-The package's own logos meet the manifest's sizes, and the App Certification Kit
-passes them: `Square44x44Logo.png` at 44 pixels, `Square150x150Logo.png` at 150,
-`Wide310x150Logo.png` at 310 by 150, and `StoreLogo.png` at 50, each well under
-the kit's 200 KB limit.
+The package's own logos come from `installer/msix/Assets`, which
+`assets/icon/build.mjs` draws. `Square44x44Logo`, `Square150x150Logo`,
+`Wide310x150Logo`, and `StoreLogo` each come at scales 100, 125, 150, 200,
+and 400. `Square44x44Logo` also comes at target sizes 16 to 256 pixels, plated,
+unplated, and light unplated, for the taskbar and Start. `installer/build.ps1`
+indexes them into `resources.pri`. The largest file is under 10 KB, well under
+the App Certification Kit's 200 KB limit.
 
 ### Trailers
 
