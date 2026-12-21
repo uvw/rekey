@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
+use std::rc::Rc;
 use std::time::Duration;
 
 use rekey_core::ipc;
@@ -19,6 +20,7 @@ use windows_sys::Win32::Graphics::Gdi::{
     CreateSolidBrush, DeleteObject, FillRect, GetMonitorInfoW, HDC, InvalidateRect,
     MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
 };
+use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::HiDpi::{
@@ -65,7 +67,11 @@ const BROWSER_ARGS: &str = "--disable-features=msSmartScreenProtection";
 struct Host {
     controller: Controller,
     _events: Vec<EventRegistration>,
+    _environment: Rc<Environment>,
 }
+
+/// Why `WebView2` failed to start after [`open_page`] returned, for [`run`] to return.
+type Failure = Rc<RefCell<Option<RunError>>>;
 
 thread_local! {
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
@@ -85,16 +91,12 @@ pub fn run(welcome: bool) -> Result<(), RunError> {
     let catalog = Catalog::new(&api::language_setting(&ipc::config_file()));
     let title = window_title(&catalog.t("page.title"), &instance);
     let hwnd = create_window(&class, &title).map_err(RunError::Other)?;
-    let environment = match open_page(hwnd, instance, welcome) {
-        Ok(environment) => environment,
-        // The user closed the window while WebView2 was starting.
-        Err(_) if !is_window(hwnd) => return Ok(()),
-        Err(error) => {
-            // SAFETY: the window belongs to this thread.
-            unsafe { DestroyWindow(hwnd) };
-            return Err(error);
-        }
-    };
+    let failure = Failure::default();
+    if let Err(error) = open_page(hwnd, instance, welcome, Rc::clone(&failure)) {
+        // SAFETY: the window belongs to this thread.
+        unsafe { DestroyWindow(hwnd) };
+        return Err(error);
+    }
 
     let mut message = MSG::default();
     // SAFETY: `message` outlives each call.
@@ -104,8 +106,7 @@ pub fn run(welcome: bool) -> Result<(), RunError> {
             DispatchMessageW(&raw const message);
         }
     }
-    drop(environment);
-    Ok(())
+    failure.take().map_or(Ok(()), Err)
 }
 
 /// The settings window's single-instance mutex, held while the window is open.
@@ -339,25 +340,80 @@ fn webview_folder(instance: &str) -> PathBuf {
     folder.with_file_name(format!("WebView2.{name}"))
 }
 
-fn open_page(hwnd: HWND, instance: String, welcome: bool) -> Result<Environment, RunError> {
+/// Starts `WebView2` in the window. The page opens once `WebView2` is ready, on this thread's
+/// message loop. A failure after this returns goes to `failure` and closes the window.
+fn open_page(
+    hwnd: HWND,
+    instance: String,
+    welcome: bool,
+    failure: Failure,
+) -> Result<(), RunError> {
     let devtools = std::env::var(DEVTOOLS_VAR).is_ok_and(|value| value == "1");
     if !devtools {
         // SAFETY: the settings process runs this before WebView2 starts any thread, and
         // nothing else in it reads the environment concurrently.
         unsafe { std::env::remove_var(BROWSER_ARGS_VAR) };
     }
+    // SAFETY: no pointers to check. WebView2 needs the window's thread in a single-threaded
+    // apartment.
+    let hr = unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) };
+    if hr < 0 {
+        return Err(RunError::Other(format!("WebView2: COM error {hr:#010x}")));
+    }
     let options = EnvironmentOptions::new()
         .user_data_folder(webview_folder(&instance).display().to_string())
         .additional_browser_arguments(BROWSER_ARGS)
         .scrollbar_style(ScrollBarStyle::FluentOverlay);
-    let environment = Environment::with_options(&options)
-        .map_err(|e| RunError::WebView2Unavailable(format!("WebView2: {e}")))?;
-    let controller_options =
-        ControllerOptions::new().default_background_color(webview_color(background()));
-    // SAFETY: the window outlives the controller, which WM_DESTROY closes.
-    let controller = error(unsafe {
-        environment.create_controller_with_options_for_hwnd(hwnd, &controller_options)
-    })?;
+    Environment::create_with_options(&options, move |environment| {
+        let started = environment.map_err(unavailable).and_then(|environment| {
+            let environment = Rc::new(environment);
+            let kept = Rc::clone(&environment);
+            let failure = Rc::clone(&failure);
+            let controller_options =
+                ControllerOptions::new().default_background_color(webview_color(background()));
+            error(environment.create_controller_with_options_for_hwnd(
+                hwnd,
+                &controller_options,
+                move |controller| {
+                    let shown = error(controller).and_then(|controller| {
+                        show_page(hwnd, kept, controller, instance, devtools, welcome)
+                    });
+                    if let Err(error) = shown {
+                        fail(hwnd, &failure, error);
+                    }
+                },
+            ))
+        });
+        if let Err(error) = started {
+            fail(hwnd, &failure, error);
+        }
+    })
+    .map_err(unavailable)
+}
+
+/// Keeps `error` for [`run`] and closes the window, unless the user closed it while `WebView2`
+/// was starting.
+fn fail(hwnd: HWND, failure: &Failure, error: RunError) {
+    if is_window(hwnd) {
+        *failure.borrow_mut() = Some(error);
+        // SAFETY: the window belongs to this thread.
+        unsafe { DestroyWindow(hwnd) };
+    }
+}
+
+/// Sets up the browser in the new controller and opens the page.
+fn show_page(
+    hwnd: HWND,
+    environment: Rc<Environment>,
+    controller: Controller,
+    instance: String,
+    devtools: bool,
+    welcome: bool,
+) -> Result<(), RunError> {
+    if !is_window(hwnd) {
+        let _ = controller.close();
+        return Ok(());
+    }
     let webview = error(controller.webview())?;
 
     let settings = error(webview.settings())?;
@@ -437,9 +493,15 @@ fn open_page(hwnd: HWND, instance: String, welcome: bool) -> Result<Environment,
         *host = Some(Host {
             controller,
             _events: events,
+            _environment: environment,
         });
     });
-    Ok(environment)
+    Ok(())
+}
+
+/// An error from creating the `WebView2` environment, which fails when the runtime is missing.
+fn unavailable(error: impl std::fmt::Display) -> RunError {
+    RunError::WebView2Unavailable(format!("WebView2: {error}"))
 }
 
 fn error<T>(result: windows_webview::Result<T>) -> Result<T, RunError> {

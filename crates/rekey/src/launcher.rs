@@ -320,7 +320,7 @@ impl Exit {
 }
 
 /// Runs on a thread pool thread when a watched process ends.
-unsafe extern "system" fn exited(hwnd: *mut c_void, _timed_out: bool) {
+unsafe extern "system" fn exited(hwnd: *mut c_void, _timed_out: u8) {
     // SAFETY: posting doesn't wait for the window's thread, so `UnregisterWaitEx` waiting on
     // this callback can't deadlock.
     unsafe { PostMessageW(hwnd, WM_LAUNCHER_EXITED, 0, 0) };
