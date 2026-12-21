@@ -4,7 +4,16 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import ThemeScript from "../components/ThemeScript.astro";
 import { DOES, SENDS, cmdShortcuts, optionShortcuts, row } from "../keys.ts";
-import { BASE, ICON, REPO, SITE, docPages, downloads, pageTitle } from "../pages.ts";
+import {
+  BASE,
+  ICON,
+  REPO,
+  SITE,
+  docPages,
+  downloads,
+  guidePages,
+  pageTitle,
+} from "../pages.ts";
 import shot from "../assets/settings-dark.png";
 import "../styles/landing.css";
 
@@ -71,7 +80,7 @@ const features = [
   },
   {
     title: "Games pause it",
-    text: "In a full-screen game from Steam, Epic, GOG, or Xbox, every key but Caps Lock passes through unchanged, and Caps Lock still switches the language for chat. Add any other game to Excluded apps.",
+    text: "In a full-screen game from Steam, Epic, GOG, or Xbox, every key but Caps Lock passes through unchanged, and Caps Lock still switches the language for chat. Add any other game to Excluded apps. Rekey is designed with online games in mind, with no kernel driver, virtual input device, or macros, though each game sets its own rules.",
   },
   {
     title: "Typography on Option",
@@ -90,6 +99,13 @@ const features = [
     text: "Each group of shortcuts has its own switch. The config is a TOML file you can edit by hand, and changes apply within 2 seconds.",
   },
 ];
+
+const guides = Object.entries(guidePages).map(([path, page]) => ({
+  title: pageTitle(path),
+  href: `${BASE}${page.slug}/`,
+  description: page.description,
+  lang: page.lang,
+}));
 
 const docs = [
   {
@@ -282,6 +298,22 @@ const docs = [
             </dl>
           </div>
         </div>
+      </section>
+
+      <section id="guides" class="section wrap" aria-labelledby="guides-title">
+        <h2 id="guides-title">Guides</h2>
+        <ul class="docs">
+          {
+            guides.map((guide) => (
+              <li lang={guide.lang}>
+                <a href={guide.href} hreflang={guide.lang}>
+                  {guide.title}
+                </a>
+                <p>{guide.description}</p>
+              </li>
+            ))
+          }
+        </ul>
       </section>
 
       <section id="docs" class="section wrap" aria-labelledby="docs-title">

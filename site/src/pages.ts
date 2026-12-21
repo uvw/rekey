@@ -96,11 +96,56 @@ export const docPages: Record<string, DocPage> = {
   },
 };
 
+export interface GuidePage extends DocPage {
+  /** The guide's short name in the sidebar. A guide without one isn't listed there. */
+  label?: string;
+  /** The page's language, when it isn't English. */
+  lang?: "ru";
+  /** The same guide in another language, by path from the repository root. */
+  translation?: string;
+}
+
+/** The guides, which only the site publishes, by path from the repository root. */
+export const guidePages: Record<string, GuidePage> = {
+  "site/src/guides/mac-keyboard-on-windows.md": {
+    slug: "mac-keyboard-on-windows",
+    label: "Mac keyboard on Windows",
+    description:
+      "Make Cmd+C copy on Windows 11 with a Mac keyboard: what Cmd does by default, what Windows, PowerToys, and SharpKeys can change, and how to set up Rekey.",
+    translation: "site/src/guides/ru/mac-keyboard-on-windows.md",
+  },
+  "site/src/guides/kvm-switch.md": {
+    slug: "kvm-switch",
+    label: "Mac and PC on a KVM switch",
+    description:
+      "Share one keyboard between a Mac and a Windows PC: why shortcuts change when you switch, where to fix that, and how to avoid stuck keys.",
+  },
+  "site/src/guides/compare.md": {
+    slug: "compare",
+    label: "Rekey and other remappers",
+    description:
+      "When to use Rekey, PowerToys Keyboard Manager, SharpKeys, or AutoHotkey to remap keys on Windows, with each tool's limits and links to its docs.",
+  },
+  "site/src/guides/ru/mac-keyboard-on-windows.md": {
+    slug: "ru/mac-keyboard-on-windows",
+    description:
+      "Как в Windows 11 переключать язык клавишей Caps Lock, набирать символы раскладки Бирмана левым Option и вернуть Cmd+C на клавиатуре Mac.",
+    lang: "ru",
+    translation: "site/src/guides/mac-keyboard-on-windows.md",
+  },
+};
+
+/** Every Markdown file the site renders as a page. */
+export const markdownPages: Record<string, DocPage> = {
+  ...docPages,
+  ...guidePages,
+};
+
 /** A published file's Markdown, without the sections its page omits or replaces. */
 export function pageSource(path: string): string {
   const source = readRepoFile(path);
-  const omit = docPages[path]?.omit ?? [];
-  const replace = docPages[path]?.replace ?? {};
+  const omit = markdownPages[path]?.omit ?? [];
+  const replace = markdownPages[path]?.replace ?? {};
   const [head = "", ...sections] = source.split(/^(?=## )/m);
   const heading = (section: string) =>
     section.slice(3, section.indexOf("\n")).trim();
@@ -123,17 +168,17 @@ export function pageSource(path: string): string {
 }
 
 /** Every file the site renders Markdown from, whole or in sections. */
-export const renderedFiles = Object.keys(docPages);
+export const renderedFiles = Object.keys(markdownPages);
 
 /** The site path of a published file, or undefined for any other file. */
 export function pageUrl(path: string): string | undefined {
-  const page = docPages[path];
+  const page = markdownPages[path];
   return page && `${BASE}${page.slug}/`;
 }
 
-/** The page title of a published file: its title in docPages, or its first heading. */
+/** The page title of a published file: its title in markdownPages, or its first heading. */
 export function pageTitle(path: string): string {
-  const page = docPages[path];
+  const page = markdownPages[path];
   if (!page) throw new Error(`The site doesn't publish ${path}`);
   if (page.title) return page.title;
   return readRepoFile(path).match(/^# (.+)$/m)?.[1] ?? page.slug;

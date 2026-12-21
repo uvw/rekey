@@ -7,8 +7,8 @@ import { z } from "astro/zod";
 import { docsSchema } from "@astrojs/starlight/schema";
 import { aroundTable } from "./keys.ts";
 import {
-  docPages,
   headingSlug,
+  markdownPages,
   pageSource,
   pageTitle,
   repoRoot,
@@ -41,7 +41,7 @@ function repoDocs(): Loader {
     }) {
       const sync = async () => {
         const entries = [];
-        for (const [path, page] of Object.entries(docPages)) {
+        for (const [path, page] of Object.entries(markdownPages)) {
           const body = pageSource(path);
           const data = await parseData({
             id: page.slug,
@@ -61,7 +61,9 @@ function repoDocs(): Loader {
         for (const entry of entries) store.set(entry);
       };
       await sync();
-      const files = Object.keys(docPages).map((path) => join(repoRoot, path));
+      const files = Object.keys(markdownPages).map((path) =>
+        join(repoRoot, path),
+      );
       for (const file of files) watcher?.add(file);
       watcher?.on("change", (changed) => {
         if (files.includes(changed))

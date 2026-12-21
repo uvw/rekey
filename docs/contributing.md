@@ -298,6 +298,14 @@ tables under `## Keys` in `docs/design.md`. Renaming one of those headings or
 changing a table's columns fails the site build. It needs Node.js at the version
 in `tools/.nvmrc`.
 
+The guides exist only on the site. Each is a Markdown file in `site/src/guides`,
+listed in `guidePages` in `site/src/pages.ts`, which also gives its address, its
+description, and its translation. Files in `site/src/guides/ru` are in Russian.
+The rest of the site is in English. The guides send readers to the home page to
+download Rekey, so a new way to install it needs a change only there. When it
+changes what they say about signing, the SmartScreen warning, or a limit, update
+the guides too.
+
 ```powershell
 npm ci --prefix site           # once, and after the lockfile changes
 npm run dev --prefix site      # http://localhost:4321/rekey/, with hot reload

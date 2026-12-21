@@ -14,6 +14,7 @@ export const navLinks: NavLink[] = [
 ];
 
 export const footerLinks: NavLink[] = [
+  { label: "Guides", href: `${BASE}#guides` },
   { label: "GitHub", href: REPO },
   { label: "Releases", href: LATEST_RELEASE },
   { label: "Questions and ideas", href: `${REPO}/discussions` },
