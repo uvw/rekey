@@ -296,12 +296,15 @@ jobs:
           name: portable
           path: release-files/*
           if-no-files-found: error
+      # A dry run that signs leaves validly signed installers that aren't a
+      # release, so its installers and signatures expire after a day.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: installers
         with:
           name: installers
           path: installers/*
           if-no-files-found: error
+          retention-days: ${{ inputs.dry-run && '1' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: msix
@@ -402,6 +405,7 @@ jobs:
           name: signatures
           path: dist/*.minisig
           if-no-files-found: error
+          retention-days: ${{ inputs.dry-run && '1' || '' }}
 
   # Attests that this workflow built every file the release publishes, from the
   # commit Release eligibility resolved, so `gh attestation verify` can check a

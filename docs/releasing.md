@@ -93,15 +93,21 @@ To release an existing tag by hand, run the workflow from the Actions tab with
 the tag as its input. It makes the draft release if there isn't one.
 
 To try the build and the installers without releasing, run it with **dry-run**
-checked. It runs only Build and Package, so nothing is signed or published, and
-the run keeps the ZIP, the installers, and the MSIX as artifacts. A dry run can
-leave the tag empty to package the branch you run it on. Check **test-signing**
-as well to also run Approve and Sign updates with the real update key, which
-keeps the signatures as an artifact too. Publish and everything after it still
-skip. Run it from `main`, since the environments take no other branch. A dry run
-never runs the SignPath jobs, with or without **test-signing**: their policy is
-for releases, and each request uses up an approval. The first release tests
-them.
+checked. It runs Release eligibility, every CI job, Build, and Package, so
+nothing is signed or published, and the run keeps the ZIP, the installers, and
+the MSIX as artifacts. A dry run can leave the tag empty to package the branch
+you run it on. Check **test-signing** as well to also run Approve and Sign
+updates, which keeps the signatures as an artifact too. Publish and everything
+after it still skip. Run it from `main`, since the environments take no other
+branch. A dry run never runs the SignPath jobs, with or without
+**test-signing**: their policy is for releases, and each request uses up an
+approval. The first release tests them.
+
+A dry run with **test-signing** signs with the real update key, the same key
+every installed Rekey trusts. Its installers and their signatures are a valid
+update that no release published, so a dry run keeps those two artifacts for one
+day instead of the repository's default. Anyone signed in to GitHub can download
+a public repository's artifacts.
 
 ## Release notes
 
@@ -965,7 +971,8 @@ Each run below starts from `main`. None tags or publishes anything.
    Pass: Approve fails, saying the branch isn't allowed to deploy to
    `release-approval`, and nothing asks for approval or reads a secret.
 
-Dry-run artifacts expire on their own. Delete the downloads from `$TEMP`.
+A dry run's installers and signatures expire after a day, and its other
+artifacts on the repository's schedule. Delete the downloads from `$TEMP`.
 
 ### Dependabot
 
