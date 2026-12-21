@@ -35,7 +35,7 @@ usage: rekey-e2e [--list] [--case <name>] [--skip <name>]... [--inject <steps>]
                   once about 25 seconds have passed; skips the settings window
   --shot FILE     where to save the settings window's screenshot, a PNG
   --alt-shift     set Windows' language hot key to left Alt+Shift for this run, check
-                  CapsLock really switches the language, then restore both
+                  Caps Lock really switches the language, then restore both
   --inject STEPS  play steps such as \"+LWin +C -C -LWin\" and show what comes out; an
                   o in front, as in \"o+Tab\", sends a step as another program would
   --no-build      use the rekey.exe already built beside this program

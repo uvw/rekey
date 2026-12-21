@@ -290,7 +290,7 @@ fn a_missing_signature_stops_the_download() {
 /// A package manager's feed goes through the same client as GitHub: a 404 means it has no
 /// package yet, and any other failure is a message for the log, never a version.
 #[test]
-fn reads_a_package_managers_version_and_treats_failures_as_none() {
+fn reads_a_package_managers_version_and_takes_only_a_404_as_none() {
     let fake = Fake::start();
     let url = |path: &str| format!("{}{path}", fake.base);
     fake.set(

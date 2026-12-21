@@ -105,7 +105,7 @@ fn profile_dir(out: &Path) -> Option<&Path> {
 }
 
 fn copy(bytes: &[u8], to: &Path) {
-    // A running rekey holds the DLL open, so skip a copy that is already current.
+    // A running Rekey holds the DLL open, so skip a copy that is already current.
     if std::fs::read(to).is_ok_and(|old| old == bytes) {
         return;
     }

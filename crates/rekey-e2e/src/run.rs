@@ -544,7 +544,7 @@ fn check_language_switch(session: &mut Session) -> Result<Outcome, Stop> {
     let after = switch_language(session)?;
     if after == before {
         problems.push(format!(
-            "the input language stayed {before:#x} after CapsLock"
+            "the input language stayed {before:#x} after Caps Lock"
         ));
     }
     let mut now = after;

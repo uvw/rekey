@@ -102,9 +102,9 @@ jobs:
   # only the one file, and the file is checked here and again before the push.
   # It leaves notes a person wrote, on main or in the pull request, and publish
   # checks those as it checks Copilot's. Notes on main replace the pull
-  # request's copy, so merging it can't conflict. Without a COPILOT_TOKEN secret it does
-  # nothing, and a failure here never fails the run: the release keeps the
-  # changelog list alone.
+  # request's copy, so merging it can't conflict. Without a COPILOT_TOKEN
+  # secret the job does nothing. A failure here never fails the run: the
+  # release keeps the changelog list alone.
   release-notes:
     name: Write the release notes
     needs: release-please
