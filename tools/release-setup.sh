@@ -23,9 +23,9 @@
 #
 # GitHub makes tokens only in the browser, so the script opens each token's
 # page with its fields filled in, then reads the token you paste. It never
-# prints a secret or puts one on a command line, even under bash -x. --dry-run reads what's on
-# GitHub and checks the update key, then prints what it would change, and
-# changes nothing.
+# prints a secret or puts one on a command line, even under bash -x.
+# --dry-run reads what's on GitHub and checks the update key, then prints what
+# it would change, and changes nothing.
 #
 # GitHub gives a private repository on the Free plan no environments, so the
 # script stops while the repository is private, except in a dry run.

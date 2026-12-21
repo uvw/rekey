@@ -8,10 +8,9 @@ Remove-Item -LiteralPath $restartFlag -Force -ErrorAction SilentlyContinue
 $programs = [Environment]::GetFolderPath('CommonPrograms')
 Remove-Item -LiteralPath (Join-Path $programs 'Rekey.lnk') -Force -ErrorAction SilentlyContinue
 
-# Start with Windows is a value each user sets in their own HKCU. This script reaches the
-# right one only when the account that runs it is the one signed in at the desktop, not when
-# another account approved the elevation, so it removes the value only then, and only when
-# it starts this package's rekey.exe.
+# Start with Windows is a value in each user's own HKCU. This script's HKCU is the desktop
+# user's only when that user runs it, not when another account approved the elevation. So it
+# removes the value only then, and only when the value starts this package's rekey.exe.
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value

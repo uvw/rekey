@@ -8,9 +8,9 @@
 # with two would go stale; this check catches that too.
 #
 # The expected version is Cargo.toml's [workspace.package] version. Before the
-# first release Cargo.toml stays at 0.1.0 while the marked lines already say the
-# config's initial-version, so whenever Cargo.toml sorts below initial-version,
-# initial-version is expected instead.
+# first release, Cargo.toml stays at 0.1.0 while the marked lines already carry
+# the config's initial-version. So when Cargo.toml sorts below initial-version,
+# the check expects initial-version.
 #
 # Run it from the repository root. It needs jq.
 set -euo pipefail
