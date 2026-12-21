@@ -238,3 +238,5 @@ For a question or an idea rather than a bug, start a thread in
 [Discussions](https://github.com/uvw/rekey/discussions).
 
 CI check, never merged.
+
+This line is deliberately longer than eighty columns so that the Markdown check fails on it.
