@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs tools/release-setup.sh under bash -x with fake secrets and a fake gh, and
-# fails if the trace shows a secret. It also checks that gh received each one,
-# so the secret paths really ran, and that the update key check takes the keys
-# each minisign makes without a password and names the right problem with the
-# rest. Nothing reaches GitHub.
+# fails if the trace shows a secret. It checks that gh received each secret, so
+# the secret paths really ran. It also checks that the update key check takes a
+# key without a password from either minisign and names the problem with any
+# other key. Nothing reaches GitHub.
 #
 # The keys in tools/release-setup-fixtures are throwaway test keys that nothing
 # trusts, made by the real generators:
