@@ -49,6 +49,11 @@ updates:
     groups:
       site:
         patterns: ["*"]
+    ignore:
+      # @astrojs/check 0.9.12 accepts TypeScript 5 or 6 only, so npm ci fails
+      # on 7. Drop this once a release of it accepts 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   # The workflows' actions never reach the exe, so their updates make no
   # release. The prefix holds the deps scope itself, so titles start ci(deps):.
   - package-ecosystem: github-actions
