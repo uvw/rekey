@@ -193,19 +193,35 @@ function Find-Wix() {
   throw "No wix; run: dotnet tool install --global wix --version 6.0.2"
 }
 
-# minisign from the PATH, or minisign 0.12 from its release, checked against its SHA-256.
+# minisign from the PATH, or minisign 2.0.1 from its release, checked against its SHA-256.
 function Find-Minisign([string]$given, [string]$toolsDir) {
   if ($given) { return $given }
   $found = Get-Command minisign -ErrorAction SilentlyContinue
   if ($found) { return $found.Source }
-  $zip = Join-Path $toolsDir "minisign-0.12-win64.zip"
+  $zip = Join-Path $toolsDir "minisign-2.0.1-win64.zip"
   New-Item -ItemType Directory -Force $toolsDir | Out-Null
-  Invoke-WebRequest -UseBasicParsing -OutFile $zip "https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-win64.zip"
-  if ((Get-FileHash $zip).Hash -ne "37B600344E20C19314B2E82813DB2BFDCC408B77B876F7727889DBD46D539479") {
-    throw "minisign-0.12-win64.zip doesn't match its SHA-256"
+  Invoke-WebRequest -UseBasicParsing -OutFile $zip "https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip"
+  if ((Get-FileHash $zip).Hash -ne "C96DBA875B7B8AD9C0E5F1341182EE1854F03F8B0315DFD7FAA39A9770297BF9") {
+    throw "minisign-2.0.1-win64.zip doesn't match its SHA-256"
   }
   Expand-Archive $zip (Join-Path $toolsDir "minisign") -Force
   return Join-Path $toolsDir "minisign\minisign-win64\x86_64\minisign.exe"
+}
+
+# The arguments that make $minisign generate an Ed25519 key pair with no password. Rekey
+# verifies only Ed25519 keys. minisign 2.0 and later make an SLH-DSA key unless given -E,
+# which earlier versions reject.
+function Get-MinisignKeyArgs([string]$minisign) {
+  $info = [Diagnostics.ProcessStartInfo]::new($minisign, "-v")
+  $info.UseShellExecute = $false
+  $info.CreateNoWindow = $true
+  $info.RedirectStandardOutput = $true
+  $process = [Diagnostics.Process]::Start($info)
+  $output = $process.StandardOutput.ReadToEnd()
+  $process.WaitForExit()
+  if ($output -notmatch '^minisign (\d+\.\d+(\.\d+)?)') { throw "Can't read the version of $minisign" }
+  if ([version]$Matches[1] -ge [version]"2.0") { return @("-G", "-W", "-E") }
+  return @("-G", "-W")
 }
 
 # Builds rekey.exe with the install-test feature as each of $versions, from a copy of the

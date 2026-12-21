@@ -16,7 +16,7 @@
 
   Your own Rekey, its Run value, config, and files stay untouched, and the script checks
   that at the end. It needs no administrator rights, cargo, NSIS 3, and the WiX .NET tool
-  6. It finds makensis, wix, and minisign, downloading minisign 0.12 when it's missing.
+  6. It finds makensis, wix, and minisign, downloading minisign 2.0.1 when it's missing.
 
   -Root is the scratch folder, target\updatetest by default. The script empties it first,
   so it refuses a folder with files but no marker from an earlier run.
@@ -69,7 +69,8 @@ $keyDir = Join-Path $root "key"
 New-Item -ItemType Directory $keyDir | Out-Null
 $publicKey = Join-Path $keyDir "test.pub"
 $secretKey = Join-Path $keyDir "test.key"
-if ((Invoke-Hidden -Capture $Minisign @("-G", "-W", "-p", $publicKey, "-s", $secretKey)) -ne 0) { throw "minisign -G failed" }
+$keyArgs = (Get-MinisignKeyArgs $Minisign) + @("-p", $publicKey, "-s", $secretKey)
+if ((Invoke-Hidden -Capture $Minisign $keyArgs) -ne 0) { throw "minisign -G failed" }
 
 $bins = Build-InstallTestRekey $root @($old, $new) $publicKey $data
 foreach ($version in $old, $new) {

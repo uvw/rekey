@@ -658,12 +658,12 @@ Run these before you push a change to `.github/workflows` or
 at the version CI pins:
 
 ```sh
-uvx --from 'actionlint-py==1.7.12.*' --with 'shellcheck-py==0.11.*' actionlint
+uvx --from 'actionlint-py==1.7.12.*' --with 'shellcheck-py==0.12.*' actionlint
 uvx zizmor@1.32.0 --offline .github
 uvx zizmor@1.32.0 --offline --persona=pedantic .github
 GH_TOKEN=$(gh auth token) uvx zizmor@1.32.0 .github
-uvx check-jsonschema@0.33.0 --builtin-schema vendor.dependabot .github/dependabot.yml
-uvx check-jsonschema@0.33.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
+uvx check-jsonschema@0.40.0 --builtin-schema vendor.dependabot .github/dependabot.yml
+uvx check-jsonschema@0.40.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
 bash tools/release-setup.sh --dry-run
 ```
 
