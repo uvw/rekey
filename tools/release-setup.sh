@@ -151,8 +151,8 @@ if [[ $private == true ]]; then
   say "$repo is private. GitHub gives a private repository on the Free plan no"
   say "environments, and required reviewers need a public repository on every plan"
   say "but Enterprise. A release then has no approval step, and its secrets have no"
-  say "branch rule. Make the repository public first (.github/drafts/README.md,"
-  say "\"Going public\"), then run this again."
+  say "branch rule. Make the repository public first (docs/releasing.md,"
+  say "\"Repository settings\"), then run this again."
   $dry_run || exit 1
   say "The dry run goes on and shows what a run would do once it's public."
 fi

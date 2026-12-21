@@ -378,8 +378,7 @@ jobs:
           gh release edit "$TAG" --title "$title" --draft=false --latest
 
   # The site links the latest release's files, so it rebuilds once they're up.
-  # Moving the drafts into .github/workflows makes this path real. Without
-  # always(), a skipped SignPath job further up would skip this job too.
+  # Without always(), a skipped SignPath job further up would skip this job too.
   pages:
     name: Website
     needs: publish

@@ -7,17 +7,17 @@ agents.
 
 ## Where to look first
 
-| You need                                      | Open                              |
-| --------------------------------------------- | --------------------------------- |
-| Every doc                                     | `docs/README.md`                  |
-| Setup, checks, or the project layout          | `docs/contributing.md`            |
-| What Rekey does and how                       | `docs/design.md`                  |
-| The key engine or the config                  | `crates/rekey-core`               |
-| `rekey.exe`: the hook, injection, or tray     | `crates/rekey`                    |
-| The settings window and its HTML page         | `crates/rekey-settings`           |
-| The live end-to-end check                     | `crates/rekey-e2e`                |
-| The website, and how docs become its pages    | `site/`, then `site/src/pages.ts` |
-| CI and releases, off until the repo is public | `.github/drafts`                  |
+| You need                                   | Open                                          |
+| ------------------------------------------ | --------------------------------------------- |
+| Every doc                                  | `docs/README.md`                              |
+| Setup, checks, or the project layout       | `docs/contributing.md`                        |
+| What Rekey does and how                    | `docs/design.md`                              |
+| The key engine or the config               | `crates/rekey-core`                           |
+| `rekey.exe`: the hook, injection, or tray  | `crates/rekey`                                |
+| The settings window and its HTML page      | `crates/rekey-settings`                       |
+| The live end-to-end check                  | `crates/rekey-e2e`                            |
+| The website, and how docs become its pages | `site/`, then `site/src/pages.ts`             |
+| CI, releases, and their setup              | `.github/workflows`, then `docs/releasing.md` |
 
 ## The user's keyboard
 
@@ -32,9 +32,8 @@ start before you finish.
 ## Sharing the working tree
 
 Several agents may work in this checkout at once. Work on your own branch,
-ideally in its own worktree. While the repository is private, finished work goes
-straight to `main` with no pull request; once it's public, follow "Pull
-requests" in `docs/contributing.md`.
+ideally in its own worktree. Finished work reaches `main` through a pull
+request, as "Pull requests" in `docs/contributing.md` describes.
 
 1. Commit only your own paths: `git add -- <paths>` and
    `git commit -m ... -- <paths>`. Never `git add -A`, stash, reset, or amend a

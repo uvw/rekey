@@ -24,9 +24,8 @@ The listing is in English only, because the package declares only `en-us`.
 | Developed by    | Max Kostovetski                                  |
 
 The privacy policy URL is the site's page for [privacy.md](privacy.md). It
-resolves only once GitHub Pages publishes the site, and the Pages workflow stays
-off until the repository is public. Publish the site before the first
-submission, or certification fails on a dead link.
+resolves only once GitHub Pages publishes the site. Publish the site before the
+first submission, or certification fails on a dead link.
 
 ## Short description
 

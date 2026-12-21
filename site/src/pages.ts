@@ -33,16 +33,10 @@ export const version: string | undefined =
   process.env.REKEY_RELEASE_VERSION || manifestVersion();
 
 function manifestVersion(): string | undefined {
-  for (const path of [
-    ".github/release-please-manifest.json",
-    ".github/drafts/release-please-manifest.json",
-  ]) {
-    if (existsSync(join(repoRoot, path))) {
-      const found = JSON.parse(readRepoFile(path))["."];
-      if (typeof found === "string") return found;
-    }
-  }
-  return undefined;
+  const found = JSON.parse(
+    readRepoFile(".github/release-please-manifest.json"),
+  )["."];
+  return typeof found === "string" ? found : undefined;
 }
 
 /** A release file, such as `Rekey_VERSION_x64-setup.exe`, or the release page when no version is known. */

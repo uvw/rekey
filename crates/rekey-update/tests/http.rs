@@ -1,5 +1,5 @@
-//! The check and the download against a local fake of GitHub. The real repository is private
-//! until the first public release, so its API answers 404.
+//! The check and the download against a local fake of GitHub, so the tests need no network
+//! and no real release.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};

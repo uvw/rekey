@@ -97,7 +97,7 @@ pwsh installer/test-packages.ps1
 | `third_party`           | `WebView2Loader.dll`, with its license and source                                                       |
 | `docs`                  | The documents the [docs index](README.md) lists                                                         |
 | `tools`                 | The pinned Prettier and markdownlint-cli2, cargo-about's settings, the version check, and release setup |
-| `.github`               | Templates and CODEOWNERS. CI, release, and Dependabot are drafted in `.github/drafts`.                  |
+| `.github`               | The workflows, Dependabot, the release-please config, templates, and CODEOWNERS                         |
 
 The settings page is plain HTML, CSS, and JavaScript compiled into `rekey.exe`,
 with no build step.
@@ -127,8 +127,11 @@ bash tools/check-versions.sh
 bash tools/release-setup-test.sh
 ```
 
-CI is drafted in `.github/drafts` and stays off until the repository is public,
-so these checks run only locally for now.
+CI runs them again on every pull request and every push to `main`. It also
+builds the website, checks the third-party notices and the Chocolatey and Scoop
+packages, audits the workflows, and scans for secrets. It skips a job the change
+doesn't need, such as the Rust checks for a docs-only change. A pull request
+merges only once `CI (all green)` and `Pull request title` pass.
 
 `npx --prefix tools prettier --write .` fixes what the Prettier check finds. It
 wraps Markdown at 80 columns, so don't wrap by hand.
@@ -222,8 +225,8 @@ imperative, such as `fix(core): release Ctrl when Cmd comes up`. Types are
 out only when a commit spans several areas. Keep the body to one or two
 sentences on what changed and why.
 
-Once release automation is on, release-please makes a release for `feat` and
-`fix` commits and lists them in `CHANGELOG.md`.
+release-please makes a release for `feat` and `fix` commits and lists them in
+`CHANGELOG.md`.
 
 No AI attribution. Commit messages, tags, release notes, and pull request bodies
 carry no AI attribution, such as a `Co-Authored-By` trailer for an AI tool, and
@@ -231,12 +234,10 @@ no session links.
 
 ## Pull requests
 
-While the repository is private, commit and push straight to `main`, with no
-pull request. Run the [checks](#checks) first. The flow below applies once the
-repository is public.
-
 Every change reaches `main` through a pull request, which squash-merges. The
-title becomes the commit on `main`, so it follows the commit rules.
+title becomes the commit on `main`, so it follows the commit rules, and a check
+fails a title that doesn't. A change to `.github/`, `AGENTS.md`, or `CLAUDE.md`
+also needs the code owner's review.
 
 1. Branch from `main`: `git switch -c fix/short-name`, or
    `git worktree add <folder> -b fix/short-name origin/main`.
@@ -266,8 +267,8 @@ npm run preview --prefix site  # serves site\dist
 ```
 
 Run the check and the build after changing `site/`, `docs/design.md`,
-`docs/security.md`, or `docs/privacy.md`. The Pages workflow is drafted in
-`.github/drafts` and stays off until the repository is public.
+`docs/security.md`, or `docs/privacy.md`. The Pages workflow publishes the site
+after each release and when its sources change on `main`.
 
 `site/package.json` overrides `css-what` to 8.1.0, because `svgo` 4.1.0, which
 Astro pulls in, still asks for css-what 7, which has three security advisories.

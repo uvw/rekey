@@ -16,7 +16,6 @@
 set -euo pipefail
 
 config=.github/release-please-config.json
-[[ -f $config ]] || config=.github/drafts/release-please-config.json
 
 cargo=$(awk '
   /^\[/ { section = ($0 == "[workspace.package]") }

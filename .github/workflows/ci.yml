@@ -233,7 +233,7 @@ jobs:
           # Pinned, so a new zizmor release can't turn this job red on its own.
           version: 1.32.0
           # Plain output, with a failing exit code on a finding. The SARIF mode
-          # needs code scanning, which a private repository doesn't have.
+          # reports findings to code scanning instead of failing the job.
           advanced-security: false
           # Offline, so a new advisory against a pinned action can't turn a
           # pull request red on its own.
