@@ -378,7 +378,9 @@ environment, which every job that reads a secret waits for. The
 5. Add a third environment, `release-please`, with no reviewers and the branch
    `main` only, for the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets, so
    the jobs that run on every push to `main` stay apart from the signing
-   secrets.
+   secrets. The Dependabot notices workflow also commits with
+   `RELEASE_PLEASE_TOKEN`, since a commit made with `GITHUB_TOKEN` would start
+   no CI run.
 
 The `release` environment's secrets rely on its branch rule, not on a review.
 Any workflow on `main` that names the environment can read them, so changes to
@@ -677,9 +679,10 @@ bash tools/release-setup.sh --dry-run
 Pass:
 
 1. actionlint prints nothing. It runs shellcheck on every `run:` script.
-2. Each zizmor run says "No findings to report". Four findings stay ignored by
-   inline comments: the three `self-repository` uses and `secrets-inherit` in
-   `release-please.yml`.
+2. Each zizmor run says "No findings to report". Five findings stay ignored by
+   inline comments: the three `self-repository` uses, `secrets-inherit` in
+   `release-please.yml`, and `dangerous-triggers` on the `workflow_run` trigger
+   in `notices.yml`.
 3. check-jsonschema prints `ok` for both.
 4. The setup script's dry run has no "would" line.
 
@@ -891,6 +894,18 @@ Pass: no update job shows a config error, and each run succeeds. When the first
 Dependabot pull requests arrive, check their titles, such as
 `chore(deps): Bump ...`, pass the Pull request title check, and that a Cargo
 group runs the Rust job. Merge or close them as usual.
+
+On the first Cargo pull request whose crates change the notices, Third-party
+notices fails, and the Dependabot notices run after it commits
+`chore(deps): regenerate the third-party notices` to the pull request:
+
+```sh
+gh run list --workflow notices.yml -L 3
+```
+
+Pass: that run succeeds, and the commit's CI run passes Third-party notices and
+CI (all green). A Cargo pull request whose notices don't change, or whose CI
+fails for another reason, gets no commit.
 
 ### What only a release can check
 

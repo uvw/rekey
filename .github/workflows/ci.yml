@@ -211,7 +211,17 @@ jobs:
           rm cargo-about.tar.gz
       - run: cargo about generate --locked -c tools/about/about.toml -m crates/rekey/Cargo.toml -o docs/third-party-notices.md tools/about/about.hbs
       - name: docs/third-party-notices.md is up to date
+        id: current
         run: git diff --exit-code -- docs/third-party-notices.md
+      # Dependabot can't run cargo-about, so its cargo pull requests fail the
+      # step above. notices.yml commits this copy to the pull request.
+      - if: failure() && steps.current.outcome == 'failure' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'dependabot/cargo/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: docs/third-party-notices.md
+          if-no-files-found: error
+          retention-days: 1
 
   # The Pages workflow builds the site only after a merge, so a change that
   # breaks it, such as a new column in a table under docs/design.md's Keys,

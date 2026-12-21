@@ -1,0 +1,56 @@
+name: Dependabot notices
+
+# Dependabot can't run cargo-about, so each of its cargo pull requests fails
+# CI's Third-party notices job. That job then uploads the file it generated,
+# and this workflow commits it to the pull request, so CI runs again and passes.
+#
+# workflow_run runs this file as it is on main, never the pull request's copy,
+# and the job runs no code from the pull request: it checks the one uploaded
+# file and commits it through the contents API. It acts only on open Dependabot
+# pull requests from this repository's dependabot/cargo/ branches, which only
+# Dependabot and people with write access can push to. A fork's pull request
+# never qualifies.
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [CI]
+    types: [completed]
+    branches: ["dependabot/cargo/**"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    name: Commit the notices to the Dependabot pull request
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/cargo/')
+    # RELEASE_PLEASE_TOKEN is a secret of this environment, which takes only
+    # main. A commit made with GITHUB_TOKEN starts no workflow, so CI would
+    # never check it.
+    environment: release-please
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read # to download the file from the CI run
+      contents: read
+      pull-requests: read # to check the pull request
+    steps:
+      # main's copy of the script, not the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Commit the regenerated notices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUSH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash .github/workflows/hack/dependabot-notices.sh
