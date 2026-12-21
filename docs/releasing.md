@@ -242,10 +242,12 @@ The rest needs a public repository. Do these in order, from a Bash shell with
 
 4. **A ruleset for `main`.** It requires a pull request that squash-merges, code
    owner review, and the checks `CI (all green)` and `Pull request title`, and
-   blocks force pushes and deletion. GitHub doesn't let you approve your own
-   pull request, so admins may bypass it, but only by merging a pull request.
-   Your own change to `.github/`, `AGENTS.md`, or `CLAUDE.md` can then merge,
-   and anyone else's waits for your review.
+   blocks force pushes and deletion. It also blocks a pull request that brings
+   in a CodeQL security alert of high severity or worse. Code scanning's default
+   setup, from step 1, must have run once first. GitHub doesn't let you approve
+   your own pull request, so admins may bypass it, but only by merging a pull
+   request. Your own change to `.github/`, `AGENTS.md`, or `CLAUDE.md` can then
+   merge, and anyone else's waits for your review.
 
    ```sh
    gh api -X POST repos/uvw/rekey/rulesets --input - <<'EOF'
@@ -260,13 +262,17 @@ The rest needs a public repository. Do these in order, from a Bash shell with
        "dismiss_stale_reviews_on_push":false,"require_last_push_approval":false,
        "required_review_thread_resolution":false}},
      {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-       "required_status_checks":[{"context":"CI (all green)"},{"context":"Pull request title"}]}}
+       "required_status_checks":[{"context":"CI (all green)"},{"context":"Pull request title"}]}},
+     {"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL",
+       "security_alerts_threshold":"high_or_higher","alerts_threshold":"none"}]}}
     ]}
    EOF
    ```
 
-   Once code scanning has run, a `code_scanning` rule can also block a merge on
-   high-severity alerts.
+   To change an existing ruleset, look up its ID with
+   `gh api repos/uvw/rekey/rulesets`, and send the whole JSON with
+   `gh api -X PUT repos/uvw/rekey/rulesets/<id>`. A PUT replaces the rule list,
+   so it keeps only the rules it names.
 
 5. **A ruleset for release tags.** Only an admin can create a `v*` tag, and
    nobody can move or delete one unless an admin overrides it. The `release`
