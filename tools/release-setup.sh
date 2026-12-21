@@ -2,9 +2,12 @@
 # Sets up the GitHub environments, secrets, and variables the release workflows
 # need on uvw/rekey, as docs/releasing.md ("One-time setup") describes:
 #
-#   release-approval  You as the required reviewer, no secrets. main and v*.
-#   release           The signing and publishing secrets. main and v*.
-#   release-please    RELEASE_PLEASE_TOKEN and COPILOT_TOKEN. main only.
+#   release-approval  You as the required reviewer, no secrets.
+#   release           The signing and publishing secrets.
+#   release-please    RELEASE_PLEASE_TOKEN and COPILOT_TOKEN.
+#
+# Each takes main only. A run started on a tag uses that tag's own workflow
+# file, so an old tag could skip a protection added since.
 #
 # With no names, it creates or corrects the three environments, then sets each
 # required secret that isn't set yet: RELEASE_PLEASE_TOKEN and
@@ -246,8 +249,8 @@ ensure_env() {
 
 say ""
 say "1. Environments"
-ensure_env release-approval "$user_id" branch:main 'tag:v*'
-ensure_env release - branch:main 'tag:v*'
+ensure_env release-approval "$user_id" branch:main
+ensure_env release - branch:main
 ensure_env release-please - branch:main
 
 # Each set_* function sets one secret, or says what it would do in a dry run.

@@ -15,7 +15,7 @@ name: Release
 # You approve each release once, in the Approve job. Every job that reads a
 # signing or publishing secret waits for it and runs in the `release`
 # environment, which holds the secrets and has no reviewers of its own. Both
-# environments take only main and v* tags.
+# environments take only main, so run this from main and give the tag as input.
 on:
   workflow_call:
     inputs:
