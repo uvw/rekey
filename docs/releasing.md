@@ -10,9 +10,9 @@ still goes out with what is.
 
 The order chosen in
 [Signing and antivirus](research/signing-and-antivirus.md#decision): the
-Microsoft Store edition first, with the GitHub downloads labeled beta. SignPath
-signing and winget come once Rekey has users, and Chocolatey and Scoop once
-SignPath signs the releases.
+Microsoft Store edition first, with unsigned GitHub downloads that SmartScreen
+warns about on first launch. SignPath signing and winget come once Rekey has
+users, and Chocolatey and Scoop once SignPath signs the releases.
 
 ## Release files
 
@@ -66,8 +66,7 @@ signs it, and Windows won't install an unsigned MSIX.
     them to the draft, puts the release notes above the changelog list, and only
     then publishes the release as the latest. It refuses to touch a release
     that's already published, and to publish when the tag no longer names the
-    commit the jobs built. Without SignPath, its title ends in "beta" and its
-    notes open with a line saying the downloads aren't code-signed yet.
+    commit the jobs built. Its title is "Rekey vX.Y.Z", signed or not.
 11. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
     side by side.
 
@@ -120,8 +119,7 @@ the release is about, and what changed at the keyboard. It runs on every push to
    markdownlint. The push job checks it again and commits it to the release pull
    request beside the formatted changelog.
 4. At publish, `release.yml` puts the notes at the top of the release, then an
-   "All changes" heading and the list release-please wrote. The beta line goes
-   above both.
+   "All changes" heading and the list release-please wrote.
 
 `.github/workflows/hack/release-notes.sh` does each step, and
 `release-notes.sh test` runs them on the fixtures in
@@ -522,9 +520,9 @@ The updater only installs files signed with the update key. Add the
 
 SignPath Foundation signs open-source projects for free, but only public ones
 that are already released and have users. Until it's set up, both signing jobs
-skip, and each GitHub release says "beta" in its title and notes. It stays a
-normal release, not a pre-release, because the updater reads only GitHub's
-latest release.
+skip, and each GitHub release goes out unsigned, so SmartScreen warns on first
+launch. It's a normal release, not a pre-release, because the updater reads only
+GitHub's latest release.
 
 1. Apply at <https://signpath.org/apply> once Rekey has users.
 2. Add the [code signing policy](#code-signing-policy) to the README and the
@@ -948,8 +946,8 @@ fails for another reason, gets no commit.
 ### What only a release can check
 
 The tag path itself waits for the first release: release-please calling the
-Release workflow with the new tag, Attest provenance, Publish, the Website job
-after it, and the beta title and notes. After it, check one download with
+Release workflow with the new tag, Attest provenance, Publish, and the Website
+job after it. Then check one download with
 `gh attestation verify <file> --repo uvw/rekey`. It's also the first check that
 the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag. If it
 doesn't, the release-please job fails before any draft release, and nothing is
