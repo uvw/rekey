@@ -345,10 +345,10 @@
   <p>Rekey is built for a Mac keyboard. On Windows, Cmd arrives as the Windows key
 and Option as Alt. “Cmd” below means either Windows key and “Option” means left
 Alt.</p>
-<p>The rules work the same on a PC keyboard: the Windows key acts as Cmd and left
-Alt as Option, so Win+C copies and Alt+Left moves back a word. A PC keyboard
-puts Alt next to the Spacebar and the Windows key further out, the reverse of a
-Mac’s Cmd and Option, so the same shortcuts sit under different fingers.</p>
+<p>The rules work the same on a PC keyboard, so Win+C copies and Alt+Left moves
+back a word. A PC keyboard puts Alt next to the Spacebar and the Windows key
+further out, the reverse of a Mac’s Cmd and Option. The same shortcuts sit under
+different fingers.</p>
 <p>Right Alt is never touched, because the Birman layouts use it as AltGr. It
 passes through, and stays held through Option shortcuts.</p>
 
@@ -426,13 +426,13 @@ Option + any other key, such as Tab or a function key, stays Alt.</li>
 <li><strong>Caps Lock switches the input language.</strong> Ctrl+Caps Lock toggles Caps Lock.
 Caps Lock never turns on by itself. With <code dir="auto">language_switch</code> off, Caps Lock is
 an ordinary key, so Cmd+Caps Lock sends Ctrl+Caps Lock.</li>
-<li><strong>Keys from other programs pass through.</strong> Keys and clicks that another
-program sends, such as the On-Screen Keyboard, a Stream Deck, or an
-AutoHotkey <code dir="auto">Send</code>, reach Windows unchanged, so a macro’s Win+Tab opens Task
-View. A software KVM such as Mouse Without Borders or Deskflow, or
-remote-control software such as Chrome Remote Desktop or VNC, sends a Mac
-keyboard’s keys the same way; <code dir="auto">remap_other_programs</code> in <code dir="auto">[input]</code> remaps them
-like typed keys.</li>
+<li><strong>Keys from other programs pass through.</strong> Keys and clicks from another
+program, such as the On-Screen Keyboard, a Stream Deck, or an AutoHotkey
+<code dir="auto">Send</code>, reach Windows unchanged, so a macro’s Win+Tab opens Task View. A
+software KVM such as Mouse Without Borders or Deskflow sends a Mac keyboard’s
+keys the same way. So does remote-control software such as Chrome Remote
+Desktop or VNC. <code dir="auto">remap_other_programs</code> in <code dir="auto">[input]</code> remaps them like typed
+keys.</li>
 </ol>
 
         
@@ -944,13 +944,14 @@ like typed keys.</li>
 </div>
         <p>Cmd+Space sends Win+S unless <code dir="auto">[launcher] cmd_space</code> says otherwise. The default,
 <code dir="auto">auto</code>, sends Command Palette’s shortcut while Command Palette runs, whether
-PowerToys started it or it’s installed on its own, PowerToys Run’s while
-PowerToys runs with Run on, and Win+S otherwise. Rekey reads both shortcuts from
-their settings files, uses each launcher’s default (Win+Alt+Space and Alt+Space)
-when a file doesn’t set one, and checks the files on the daemon thread every 2
-seconds. It sees a launcher quit at once, through its process handle. A process
-snapshot finds one that started within 30 seconds, and Rekey skips the snapshot
-while Command Palette runs. <code dir="auto">search</code> always sends Win+S, <code dir="auto">powertoys</code> sends the
+PowerToys started it or not. Without it, <code dir="auto">auto</code> sends PowerToys Run’s shortcut
+while PowerToys runs with Run on, and Win+S otherwise. Rekey reads both
+shortcuts from their settings files and checks the files on the daemon thread
+every 2 seconds. When a file sets no shortcut, Rekey uses the launcher’s
+default: Win+Alt+Space for Command Palette and Alt+Space for PowerToys Run. It
+sees a launcher quit at once, through its process handle. A process snapshot
+finds one that started within 30 seconds, and Rekey skips the snapshot while
+Command Palette runs. <code dir="auto">search</code> always sends Win+S, <code dir="auto">powertoys</code> sends the
 PowerToys shortcut even when PowerToys reports the module off, and <code dir="auto">custom</code>
 sends the shortcut in <code dir="auto">[launcher] custom</code>. A shortcut the rules never send, such
 as Win+G, Win+F11, Ctrl+Esc, or a mouse button, sends Win+S instead, and the log

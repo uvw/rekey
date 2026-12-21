@@ -464,11 +464,11 @@ hook and synthetic key presses. Rekey uses the same hook for everything, Caps
 Lock included, and needs no registry key remap, no admin rights, and no restart.</p>
 <p>Games still need care, because Rekey changes what Option does and holds Cmd
 back. While a game is in focus, Rekey pauses its shortcuts and passes every key
-through unchanged except Caps Lock, which keeps switching the language, so chat
-in both languages still works.</p>
-<p>Rekey recognizes a game by its folder, not by what it is. Games from Riot,
-Battle.net, EA, Ubisoft, or any other launcher pause Rekey only once the user
-adds them to “Excluded apps”.</p>
+through unchanged. Caps Lock is the exception: it keeps switching the language,
+so chat works in both languages.</p>
+<p>Rekey recognizes a game only by its folder. Games from Riot, Battle.net, EA,
+Ubisoft, or any other launcher pause Rekey only once the user adds them to
+“Excluded apps”.</p>
 <p>“Pause for games and excluded apps” (<code dir="auto">exclusions.enabled</code>, on by default)
 switches all pausing for apps on or off. While it’s on, Rekey treats the window
 in focus as excluded when any of these hold:</p>
@@ -556,7 +556,7 @@ Win+L, which a hook can’t block once Windows sees the Windows key.</li>
 <li><strong>Option goes through at once</strong>, so games and apps that watch Alt being held
 still see it. When Option combines with a mapped key, the engine releases Alt
 and presses what the target needs. Before it releases Alt or the Windows key,
-it presses an unassigned key code (0xE8), so Windows doesn’t treat the
+it presses an unassigned key code (0xE8). Windows then doesn’t treat the
 release as a tap that opens the menu bar or the Start menu. The Ctrl+Cmd tap
 is the one Windows key tap sent without it.</li>
 <li><strong>Ctrl and Shift go through at once</strong> and are only adjusted when a target
@@ -568,9 +568,9 @@ extra information. The hook passes marked events straight through, so Rekey
 never remaps its own output.</li>
 <li><strong>A Cmd held from a game or a pause becomes Cmd again.</strong> While paused, Cmd
 reaches Windows as the Windows key. If it’s still held when focus returns to
-an ordinary app, the first key after that releases the Windows key behind the
-unassigned key code and treats Cmd as Cmd: no Start menu, and Cmd+L sends
-Ctrl+L.</li>
+an ordinary app, the next key releases the Windows key behind the unassigned
+key code. The engine then treats Cmd as Cmd: no Start menu opens, and Cmd+L
+sends Ctrl+L.</li>
 <li><strong>Other programs’ input passes through.</strong> Windows flags a key or click that a
 program sends with <code dir="auto">SendInput</code> as injected. The hook passes an injected event
 without Rekey’s marker straight through, and the engine never counts it as
@@ -579,12 +579,12 @@ releases a modifier Rekey or the user holds, Windows lets go of it, and the
 engine presses it again for the next key that needs it. When the program
 presses that modifier back, as <code dir="auto">AutoHotkey</code>’s <code dir="auto">Send</code> does, Windows holds it
 again, and the user’s release or the end of the Cmd layer lets go of it. The
-engine forgets the program took the key once the user lets go of it, or at
-the user’s next key press or release while no Cmd layer is up and the user
-doesn’t hold that key. A modifier the program presses after that stays the
-program’s. Another program’s key or click, a wheel turn, and an X button each
-keep a Ctrl+Cmd hold from counting as a tap. With <code dir="auto">remap_other_programs</code> on,
-injected events count as typed.</li>
+engine forgets the program took the key once the user lets go of it. It also
+forgets at the user’s next key press or release while no Cmd layer is up and
+the user doesn’t hold that key. A modifier the program presses after that
+stays the program’s. Another program’s key or click, a wheel turn, and an X
+button each keep a Ctrl+Cmd hold from counting as a tap. With
+<code dir="auto">remap_other_programs</code> on, injected events count as typed.</li>
 </ol>
 <div class="sl-heading-wrapper level-h3"><h3 id="windows-side">Windows side</h3><a class="sl-anchor-link" href="#windows-side"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Windows side”</span></a></div>
 <ol>
@@ -599,9 +599,9 @@ cache.</li>
 Rekey adds nothing to mouse input the rest of the time, which matters for
 high-polling gaming mice. A click, a wheel turn, or an X button also keeps a
 Ctrl+Cmd hold from counting as a tap that opens Start. The Ctrl+click it
-sends goes out from a thread of its own, while the hook thread keeps
-answering its hooks: sent from the hook thread, the click could wait on
-Rekey’s own mouse hook and get lost.</li>
+sends goes out from a thread of its own, so the hook thread keeps answering
+its hooks. Sent from the hook thread, the click could wait on Rekey’s own
+mouse hook and get lost.</li>
 <li><strong>The language switch</strong> sends the chord set in Windows’ “Input language hot
 keys” (<code dir="auto">HKCU\Keyboard Layout\Toggle</code>): Ctrl+Shift or Left Alt+Shift. When no
 hot key is set, or a modifier is down, it asks the window in focus to switch
@@ -610,11 +610,11 @@ holds, such as the On-Screen Keyboard’s Shift: Windows keeps one state per
 key, so the hot key’s own release would let go of the program’s key too.</li>
 <li><strong>Locking</strong> calls <code dir="auto">LockWorkStation</code>, and minimizing posts <code dir="auto">SC_MINIMIZE</code> to
 the window in focus.</li>
-<li><strong>Held keys reset</strong> when the screen unlocks, after another desktop such as
-the Ctrl+Alt+Delete screen or a UAC prompt, on resume from sleep, and when a
-keyboard connects or disconnects, as on a KVM switch. The engine forgets what
-it thought was held and releases any modifier it injected, so no key sticks
-when a key’s release went somewhere else.</li>
+<li><strong>Held keys reset</strong> when the screen unlocks, on resume from sleep, and when a
+keyboard connects or disconnects, as on a KVM switch. They also reset after
+another desktop, such as the Ctrl+Alt+Delete screen or a UAC prompt. The
+engine forgets what it thought was held and releases any modifier it
+injected, so no key sticks when a key’s release went somewhere else.</li>
 <li><strong>A watchdog</strong> notices when Windows drops the hook. The daemon window gets
 every key through raw input whether or not the hook runs. When keys keep
 arriving there and the hook has seen none, the daemon installs the hook
@@ -631,23 +631,23 @@ well as a log line.</li>
 or settings window asks the desktop’s Explorer to start <code dir="auto">rekey.exe</code> with the
 same arguments, then exits before it reads or writes any file. The config
 and logs sit in folders any of the user’s programs can change. Explorer
-starts the copy as the signed-in user at normal integrity, so an elevated
-package manager such as Chocolatey starts Rekey for the person at the
+starts the copy as the signed-in user at normal integrity. An elevated
+package manager such as Chocolatey then starts Rekey for the person at the
 keyboard, even when another account approved the elevation. The call goes
 through the desktop’s <code dir="auto">IShellDispatch2::ShellExecute</code>, reached from
 <code dir="auto">IShellWindows::FindWindowSW</code>. A copy from a package, such as the Microsoft
 Store’s, starts as <code dir="auto">shell:AppsFolder\&lt;package family&gt;!Rekey</code>, so it keeps
 its package identity. Arguments are quoted the way <code dir="auto">CommandLineToArgvW</code>
 splits them. The copy Explorer starts carries <code dir="auto">--relaunched</code>. When that copy
-is still elevated, as under an elevated Explorer, or when Explorer can’t
-take the request, such as with no desktop in the session, Rekey shows “Rekey
-runs as a normal app. Start it without Run as administrator.” and exits. The
-copy that asked Explorer holds a named event in the session for 10 seconds
-before it exits. The event’s name ends in a fixed GUID, so no other program
-holds it by chance. An elevated copy started without <code dir="auto">--relaunched</code>
-meanwhile refuses the same way, so a relaunch that loses the marker can’t
-loop. A named instance or a copy with <code dir="auto">REKEY_DATA_DIR</code> refuses the same way,
-since the new copy gets Explorer’s environment.</li>
+is still elevated, as under an elevated Explorer, Rekey shows “Rekey runs as
+a normal app. Start it without Run as administrator.” and exits. It does the
+same when Explorer can’t take the request, such as with no desktop in the
+session. The copy that asked Explorer holds a named event in the session for
+10 seconds before it exits. The event’s name ends in a fixed GUID, so no
+other program holds it by chance. An elevated copy started without
+<code dir="auto">--relaunched</code> meanwhile refuses the same way, so a relaunch that loses the
+marker can’t loop. A named instance or a copy with <code dir="auto">REKEY_DATA_DIR</code> refuses
+the same way, since the new copy gets Explorer’s environment.</li>
 <li><strong>With no standard-user token to switch to, Rekey runs as administrator.</strong>
 Rekey reads its token’s elevation type. An elevated token of type
 <code dir="auto">TokenElevationTypeDefault</code> has no unelevated token linked to it: UAC is
@@ -657,7 +657,7 @@ LocalSystem’s token and a service account’s have no linked token either, so
 Rekey also checks the token’s user. An elevated token whose user isn’t a
 person’s account, local, domain, or Microsoft Entra ID, refuses like a
 relaunch that fails. For a person’s account, every program the user starts
-runs elevated, so the folders any of their programs can change give an
+runs elevated. The folders any of their programs can change then give an
 elevated Rekey nothing new, and there’s no other user to relaunch as. Rekey
 runs as it is, logs it at each start, and shows once per data folder: “Rekey
 runs as administrator because Windows gave it no standard-user token to
@@ -719,9 +719,9 @@ opens settings, only while a newer release is out</li>
 <p>The settings window is one HTML page compiled into <code dir="auto">rekey.exe</code>, laid out like
 the Windows 11 Settings app. It follows the system’s light or dark mode and
 opens at 1200 by 800 pixels.</p>
-<p>The left pane holds Rekey’s icon and name, which open the website, its state
-(running, paused, paused for an excluded app, or not running), a Pause, Resume,
-or Start Rekey button, and three sections:</p>
+<p>The left pane holds Rekey’s icon and name, which open the website, and its
+state: running, paused, paused for an excluded app, or not running. Below them
+sit a Pause, Resume, or Start Rekey button and three sections:</p>
 <ol>
 <li><strong>General</strong>: Start with Windows, Pause for games and excluded apps, Pause in
 game libraries, Pause in any full-screen app, Remap keys from other apps,
@@ -738,12 +738,12 @@ to Windows rows.</li>
 </ol>
 <p>On the first start of the default instance, the daemon opens settings on General
 with a welcome banner the user can dismiss. It says Rekey lives in the
-notification area and how to pin its icon to the taskbar, and that the Windows
-key now works as Cmd, with Ctrl+Cmd+R as the example of a Windows shortcut and
-Ctrl+Cmd on its own opening Start. A first start is one with no config file yet,
-so a reinstall that kept the old settings doesn’t show it. The banner takes
-focus once the page shows, so a screen reader reads it. Named instances never
-show it.</p>
+notification area and how to pin its icon to the taskbar. It also says the
+Windows key now works as Cmd, with Ctrl+Cmd+R as the example of a Windows
+shortcut and Ctrl+Cmd on its own opening Start. A first start is one with no
+config file yet, so a reinstall that kept the old settings doesn’t show it. The
+banner takes focus once the page shows, so a screen reader reads it. Named
+instances never show it.</p>
 <p>An “Open config file” link and the version sit at the bottom of the pane. The
 version opens its release page on GitHub. In a narrow window, the pane becomes a
 top bar with the sections as tabs.</p>
@@ -756,9 +756,9 @@ shows while key tracing is on.</p>
 which the host answers from memory through WebView2’s resource-request event.
 The page itself is served the same way, so it has one origin and makes no
 network requests. WebView2 keeps its profile in <code dir="auto">%LOCALAPPDATA%\rekey\WebView2</code>.</p>
-<p>Measured with a throwaway build on 2026-12-19: the window was ready 249 ms after
-launch, used about 155 MB of private memory across seven processes while open,
-and left no process behind after closing.</p>
+<p>In a throwaway build measured on 2026-12-19, the window was ready 249 ms after
+launch and used about 155 MB of private memory across seven processes while
+open. Closing it left no process behind.</p>
 <div class="sl-heading-wrapper level-h4"><h4 id="languages">Languages</h4><a class="sl-anchor-link" href="#languages"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Languages”</span></a></div>
 <p>The settings page, the tray tooltip and menu, and Rekey’s message boxes come in
 18 languages. <code dir="auto">[ui] language</code> picks one by code. Its default, <code dir="auto">system</code>, follows
@@ -827,9 +827,8 @@ check still counts, so the next one comes a day later. No other copy asks either
 server.</p>
 <p>winget isn’t managed. It runs the setup program or the MSI, and both record the
 installed version in Add/Remove Programs: the setup program as <code dir="auto">DisplayVersion</code>,
-the MSI as its product version. winget reads the installed version from there,
-so after Rekey updates itself, winget sees the new version and offers no
-upgrade.</p>
+the MSI as its product version. winget reads the installed version from there.
+After Rekey updates itself, winget sees the new version and offers no upgrade.</p>
 <p>When a newer release is out, the tray tooltip gains a second line, “Update
 available: v0.2.0”, and the tray menu gains an install item under its header.
 Settings shows the same under General. Nothing installs until the user clicks.
@@ -917,8 +916,8 @@ Windows’ key state, and releases any it left down. A key still held from the
 admin window counts as passed through, so it comes up cleanly when its repeat
 turns into a shortcut. A left Ctrl that Windows holds for a held AltGr stays
 down, since raw input reports only the keys the keyboard sends. When Rekey
-itself had pressed a left Ctrl, it can’t tell its own from AltGr’s, so it
-lets go of it, and AltGr acts as right Alt until it comes up. Use the Ctrl
+itself had pressed a left Ctrl, it can’t tell its own from AltGr’s and lets
+go of it. AltGr then acts as right Alt until it comes up. Use the Ctrl
 shortcuts in admin windows.</li>
 <li><strong>The secure desktop.</strong> The sign-in screen, the lock screen, and UAC prompts
 don’t run hooks. Mac shortcuts don’t work there.</li>
@@ -946,8 +945,8 @@ only after focus leaves it and comes back.</li>
 injected, so keys that the On-Screen Keyboard, a Stream Deck, or an
 AutoHotkey <code dir="auto">Send</code> inject pass through unchanged. A software KVM such as Mouse
 Without Borders or Deskflow injects too, as does remote-control software such
-as Chrome Remote Desktop or VNC, so a Mac keyboard shared through one gets
-the Mac shortcuts only with <code dir="auto">remap_other_programs</code> on, and then every other
+as Chrome Remote Desktop or VNC. A Mac keyboard shared through one gets the
+Mac shortcuts only with <code dir="auto">remap_other_programs</code> on, and then every other
 program’s keys get them as well. Windows never sees a held Cmd, so a key
 another program sends while Cmd is down arrives without it.</li>
 <li><strong>Input method editors.</strong> Some IMEs give Caps Lock a job of their own, such
