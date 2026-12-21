@@ -930,10 +930,14 @@ on” while it is.</p>
 <ol>
 <li><strong>Start with Windows</strong> uses the package’s startup task, not the <code dir="auto">Run</code> value.
 Turning it off in Task Manager or Windows Settings can only be undone there.</li>
-<li><strong>Data folders.</strong> Windows redirects a packaged app’s writes under <code dir="auto">AppData</code>,
-so the config, logs, and <code dir="auto">update.json</code> live under
-<code dir="auto">%LOCALAPPDATA%\Packages\&lt;family&gt;\LocalCache\Roaming\rekey</code> and
-<code dir="auto">...\LocalCache\Local\rekey</code>. “Open config file” opens that copy.</li>
+<li><strong>Data folders.</strong> When <code dir="auto">%APPDATA%\rekey</code> or <code dir="auto">%LOCALAPPDATA%\rekey</code> doesn’t
+exist yet, Windows makes it in a private place for a packaged app:
+<code dir="auto">%LOCALAPPDATA%\Packages\&lt;family&gt;\LocalCache\Roaming\rekey</code> or
+<code dir="auto">...\LocalCache\Local\rekey</code>. Uninstalling the package deletes that. When a
+GitHub copy already made the folder, the packaged one reads and writes the
+real files, and they stay after an uninstall. “Open config file” opens
+whichever copy is in use. This was measured with a probe package on Windows
+11 build 26300, not with a Store install.</li>
 <li><strong>Updates</strong> come from the Store. The updater does nothing, and settings and
 the tray offer no update. Rekey registers with Windows to restart after an
 update, so the Store can close it, replace it, and start it again.</li>
