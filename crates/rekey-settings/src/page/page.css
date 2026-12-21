@@ -122,9 +122,8 @@ body {
   color: var(--text);
   font: 14px/20px var(--font);
   -webkit-font-smoothing: antialiased;
-  /* Arrows and Mac key symbols stay in text presentation even when the first paint comes
-     before the Key Symbols face, which would otherwise draw them from the color emoji
-     font. */
+  /* Keeps arrows and Mac key symbols out of the color emoji font when the first paint comes
+     before the Key Symbols face loads. */
   font-variant-emoji: text;
   user-select: none;
 }
@@ -364,10 +363,9 @@ body {
   color: var(--text);
 }
 
-/* Shortcut cards in GROUPS order, left to right and then down: two columns when two 340 px
-   cards fit, one otherwise. Each card spans two rows, its header and its list, on a subgrid,
-   so the headers and lists of side-by-side cards line up. The gap between cards is the
-   card's margin, since a row gap would also open between a header and its list. */
+/* Two columns when two 340 px cards fit, one otherwise. Each card spans two subgrid rows, its
+   header and its list, so side-by-side cards line up. The card's margin spaces the cards,
+   since a row gap would also open between a header and its list. */
 .groups {
   display: grid;
   grid-template-columns: repeat(
@@ -415,7 +413,7 @@ body {
   white-space: nowrap;
 }
 
-/* Rows: a setting's name and description on the left, its control on the right */
+/* Rows: a setting's name and description, then its control */
 
 .row {
   display: flex;
@@ -728,9 +726,9 @@ label.card:hover,
   opacity: 0.5;
 }
 
-/* Each shortcut is a row on its card's grid: the Mac keys right-aligned, the arrow, then
-   what Windows gets. The Mac column has the same width on every card, sized for the widest
-   combination, so the arrows line up across cards too. */
+/* Each shortcut is a grid row: the Mac keys, the arrow, then what Windows gets. The Mac
+   column has one width on every card, sized for the widest combination, so arrows line up
+   across cards. */
 .keys {
   --mac-column: 96px;
   display: grid;
@@ -883,7 +881,8 @@ kbd svg {
   unicode-bidi: plaintext;
 }
 
-/* The Language setting's list, styled as a Windows 11 combo box. */
+/* A drop-down list, such as Language or the Cmd+Space setting, styled as a Windows 11 combo
+   box. */
 .select {
   position: relative;
   flex: none;
@@ -1046,7 +1045,7 @@ kbd svg {
   margin-bottom: 0;
 }
 
-/* Config error */
+/* Notices: the load and config errors, and the conflicts under the status */
 
 .notice {
   display: flex;
@@ -1185,7 +1184,8 @@ kbd svg {
     padding: 0;
   }
 
-  /* Beside the status, the box hugs the icon and name and reaches past them instead. */
+  /* Beside the status, the hover box hugs the icon and name, and its padding reaches past
+     the content edge. */
   .brand {
     margin-inline: calc(-1 * var(--space-2));
   }

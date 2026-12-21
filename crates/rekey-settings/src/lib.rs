@@ -1,4 +1,4 @@
-//! rekey's settings window: one HTML page in `WebView2`, served from memory.
+//! Rekey's settings window: one HTML page in `WebView2`, served from memory.
 
 mod api;
 pub mod autostart;

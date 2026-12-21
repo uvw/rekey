@@ -121,11 +121,12 @@ pub fn is_enabled() -> bool {
 }
 
 /// Writes the current executable's path as the `Run` value and clears Task Manager's
-/// off marker for it, or deletes the `Run` value.
+/// off marker for it, or deletes the `Run` value. A Microsoft Store copy turns its startup
+/// task on or off instead.
 ///
 /// # Errors
 ///
-/// When the registry refuses the change.
+/// When the registry or the startup task refuses the change.
 pub fn set_enabled(on: bool) -> io::Result<()> {
     if package::is_packaged() {
         return task_result(on, package::set_task(on)?);
