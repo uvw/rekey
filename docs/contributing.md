@@ -390,3 +390,10 @@ After a dependency change, regenerate the notices with
 ```powershell
 cargo about generate --locked -c tools/about/about.toml -m crates/rekey/Cargo.toml -o docs/third-party-notices.md tools/about/about.hbs
 ```
+
+Dependabot can't run cargo-about, so its Cargo pull requests fail CI's
+Third-party notices check at first. That job then uploads the file it generated,
+and the Dependabot notices workflow, `.github/workflows/notices.yml`, commits it
+to the pull request, which runs CI again. Dependabot stops rebasing a pull
+request once it holds another author's commit, so comment `@dependabot recreate`
+when it needs one, and the workflow commits the notices again.
