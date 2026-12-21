@@ -55,7 +55,7 @@ fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
-/// The app a program and its window class stand for, where rekey has per-app shortcuts.
+/// The app a program and its window class stand for, where Rekey has per-app shortcuts.
 pub fn app_for(path: &str, class: &str) -> App {
     let file = file_name(path);
     if file.eq_ignore_ascii_case("explorer.exe") && class == "CabinetWClass" {

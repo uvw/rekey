@@ -17,7 +17,7 @@ pub enum Toggle {
 impl Toggle {
     /// `Language Hotkey` wins over the older `Hotkey`. With neither set, Windows uses its
     /// default, Left Alt+Shift. "3" means no hot key, and "4" is the grave accent that only
-    /// Thai layouts use, which rekey can't send.
+    /// Thai layouts use, which Rekey can't send.
     pub fn parse(language_hotkey: Option<&str>, hotkey: Option<&str>) -> Self {
         match language_hotkey.or(hotkey).map(str::trim) {
             None | Some("1") => Self::AltShift,

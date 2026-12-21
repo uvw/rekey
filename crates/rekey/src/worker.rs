@@ -276,7 +276,7 @@ fn desktop_name(desktop: HDESK) -> String {
     String::from_utf16_lossy(&buffer[..len])
 }
 
-/// Whether keyboard input goes to rekey's own desktop, rather than the secure desktop that
+/// Whether keyboard input goes to Rekey's own desktop, rather than the secure desktop that
 /// Ctrl+Alt+Del, UAC, and the lock screen use.
 fn input_desktop_is_ours() -> bool {
     // SAFETY: the desktop handle is closed below; the thread's own desktop needs no closing.
