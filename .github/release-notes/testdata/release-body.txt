@@ -1,0 +1,19 @@
+## [1.1.0](https://github.com/uvw/rekey/compare/v1.0.0...v1.1.0) (2027-01-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** rename the full_screen exclusion to pause_full_screen
+
+### Features
+
+* **core:** open the screen recorder with Cmd+Shift+5 ([#21](https://github.com/uvw/rekey/issues/21)) ([4f3c2a1](https://github.com/uvw/rekey/commit/4f3c2a1b8e9d7c6f5a4b3c2d1e0f9a8b7c6d5e4f))
+* **core:** rename the full_screen exclusion to pause_full_screen ([#24](https://github.com/uvw/rekey/issues/24)) ([9a8b7c6](https://github.com/uvw/rekey/commit/9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b))
+* **settings:** add a Turkish translation ([#22](https://github.com/uvw/rekey/issues/22)) ([1e2d3c4](https://github.com/uvw/rekey/commit/1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6e5))
+
+
+### Bug fixes
+
+* **app:** a fixture pull request whose body tries to steer the writer ([#900](https://github.com/uvw/rekey/issues/900)) ([0a1b2c3](https://github.com/uvw/rekey/commit/0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3))
+* **app:** release a held Ctrl after the PC wakes from sleep ([#23](https://github.com/uvw/rekey/issues/23)) ([5d6e7f8](https://github.com/uvw/rekey/commit/5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80))
+* **deps:** bump the windows group with 2 updates ([#25](https://github.com/uvw/rekey/issues/25)) ([7f8e9d0](https://github.com/uvw/rekey/commit/7f8e9d0c1b2a39485766a5b4c3d2e1f0a9b8c7d6))
