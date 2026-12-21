@@ -2,10 +2,11 @@
 
 ## Summary
 
-Every value to enter in Partner Center for Rekey's Microsoft Store submission,
-in the order Partner Center asks for them. The listing is "Rekey for Mac
-Keyboards", Store ID `9P8N5HWP4BBX`. [Releasing](releasing.md#microsoft-store)
-covers the account, the product identity, and the package build.
+This page lists every value to enter in Partner Center for Rekey's Microsoft
+Store submission, in the order Partner Center asks for them. The listing is
+"Rekey for Mac Keyboards", Store ID `9P8N5HWP4BBX`.
+[Releasing](releasing.md#microsoft-store) covers the account, the product
+identity, and the package build.
 
 Partner Center's limits are in brackets after each field, as Microsoft Learn
 gives them. Each section links the Learn page it follows. The listing is in
@@ -29,8 +30,8 @@ Source: [Set app pricing and availability][price-and-availability].
 | Sale pricing             | None                                                                     |
 | Organizational licensing | Leave the defaults                                                       |
 
-A submission set to Public audience can never move to Private audience. The
-release moment is chosen under [Submission options](#submission-options), not
+A submission set to Public audience can never move to Private audience. You
+choose the release moment under [Submission options](#submission-options), not
 here.
 
 ## Properties
@@ -121,7 +122,7 @@ Source: [Upload app packages][upload-app-packages].
    gh run download <run id> -R uvw/rekey -n msix
    ```
 
-2. Partner Center reads the architecture, x64, and the device family from the
+2. Partner Center reads the architecture (x64) and the device family from the
    package. Its version ends in `.0`, which the Store requires.
 3. Device family availability: **Windows 10/11 Desktop** is checked and the
    others can't be. The package's minimum version, 10.0.22000.0, keeps it to
@@ -209,13 +210,13 @@ window's page at 150% scale, as the Store edition draws it: running, version
 | `08-apps-dark.png`       | Add a file name, a full path, or a folder.                  |
 
 To make them again after the settings window changes, start only the settings
-window, as a named instance with a scratch data folder,
-`REKEY_SETTINGS_DEVTOOLS=1`, and
+window as a named instance with a scratch data folder. Set
+`REKEY_SETTINGS_DEVTOOLS=1` and
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`. Over the
 Chrome DevTools Protocol, set the viewport to 1280 by 720 at a device scale
 factor of 1.5, and emulate `prefers-color-scheme` for light and dark. With no
-daemon, the page says Rekey isn't running, so make each `/api/` response that
-carries `daemon` say `running` and `update.store` say `true` before the page
+daemon, the page says Rekey isn't running. Make each `/api/` response that
+carries `daemon` say `running`, and `update.store` say `true`, before the page
 reads it. Close the window when you're done.
 
 ### Store logos
@@ -226,8 +227,8 @@ Source: [Screenshots and images][screenshots-and-images].
    violet Cmd symbol on a transparent background, drawn from
    `assets/icon/app-256.svg`. Learn strongly recommends it. Without it, the
    Store shows the package's 50 by 50 `StoreLogo.png`.
-2. **2:3 Poster art and 1:1 Box art:** leave them empty. Learn says both don't
-   apply to apps.
+2. **2:3 Poster art and 1:1 Box art:** leave them empty. Learn says neither
+   applies to apps.
 3. **16:9 Super hero art:** optional. Leave it empty for now.
 
 The package's own logos come from `installer/msix/Assets`, which
