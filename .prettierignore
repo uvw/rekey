@@ -1,0 +1,30 @@
+target
+Cargo.lock
+tools/package-lock.json
+
+# release-please writes it, and rewrites it on every release
+CHANGELOG.md
+
+# Agent worktrees and local-only docs
+.claude/worktrees
+docs/local
+
+# The website's packages, lockfile, build output, Astro's generated types, and
+# local screenshots
+site/node_modules
+site/package-lock.json
+site/dist
+site/.astro
+site/.preview
+
+# cargo-about's Markdown template; Prettier's Handlebars parser mangles it
+tools/about/about.hbs
+
+# WiX sources; Prettier has no parser for them
+installer/*.wxs
+
+# The Scoop manifest keeps the style Scoop's formatjson.ps1 writes
+installer/scoop/*.json
+
+# Recorded server answers
+crates/rekey-update/tests/fixtures

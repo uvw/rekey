@@ -1,0 +1,21 @@
+# The files markdownlint-cli2 lints, so CI, the checks in docs/contributing.md, and
+# editors all run it with no arguments. The rules are in .markdownlint.yaml.
+globs:
+  - "**/*.md"
+
+# Add a path only when the Markdown there is vendored, generated, or local, and
+# say which.
+ignores:
+  # Build output: generated.
+  - target
+  # The Markdown tools' npm packages: vendored.
+  - tools/node_modules
+  # The website's npm packages and build output: vendored and generated.
+  - site/node_modules
+  - site/dist
+  # release-please writes it, with lines longer than 80 columns: generated.
+  - CHANGELOG.md
+  # Agent worktrees: copies of this checkout.
+  - .claude/worktrees
+  # Local-only docs, never committed.
+  - docs/local
