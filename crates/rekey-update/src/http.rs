@@ -1,5 +1,5 @@
 //! A small blocking HTTPS client. TLS goes through Windows' own Schannel and certificate
-//! store, so rekey ships no TLS library and trusts what Windows trusts.
+//! store, so Rekey ships no TLS library and trusts what Windows trusts.
 //!
 //! The proxy comes from `ALL_PROXY`, `HTTPS_PROXY`, or `HTTP_PROXY`, then from the Windows
 //! setting (`ProxyEnable` and `ProxyServer`). A setup script (PAC), a list with one proxy per

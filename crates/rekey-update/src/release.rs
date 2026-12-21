@@ -1,4 +1,4 @@
-//! The release GitHub reports as latest, and the files rekey needs from it.
+//! The release GitHub reports as latest, and the files Rekey needs from it.
 
 use std::fs;
 use std::io::Read as _;
@@ -8,8 +8,8 @@ use serde::Deserialize;
 
 use crate::{Error, Version};
 
-/// Where rekey looks for releases. The download and page prefixes bound every URL taken from
-/// GitHub's answer, so a tampered answer can't point rekey at another host.
+/// Where Rekey looks for releases. The download and page prefixes bound every URL taken from
+/// GitHub's answer, so a tampered answer can't point Rekey at another host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     pub latest_url: String,
@@ -57,17 +57,17 @@ impl Source {
     }
 }
 
-/// How this copy of rekey was installed, which decides the file an update needs.
+/// How this copy of Rekey was installed, which decides the file an update needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Install {
     /// The NSIS setup program.
     Setup,
     Msi,
-    /// The ZIP, or a build: rekey only links to the release page.
+    /// The ZIP, or a build: Rekey only links to the release page.
     Portable,
     /// A Microsoft Store package, which the Store updates.
     Store,
-    /// The ZIP, installed by a package manager that also updates it. rekey checks and
+    /// The ZIP, installed by a package manager that also updates it. Rekey checks and
     /// notifies, but never downloads or runs an installer.
     Managed(Manager),
 }
