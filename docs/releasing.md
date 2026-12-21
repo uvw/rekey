@@ -130,9 +130,15 @@ untrusted:
 
 1. The prompt marks them as data, never instructions, between markers a body
    can't fake.
-2. The job that runs Copilot holds only `COPILOT_TOKEN` and a read-only
-   `GITHUB_TOKEN`, and gathers everything before Copilot starts. It runs in the
-   `release-please` environment, away from the signing key.
+2. The job that runs Copilot gathers everything before Copilot starts, with a
+   read-only `GITHUB_TOKEN`. It runs in the `release-please` environment, away
+   from the signing key. That environment also holds `RELEASE_PLEASE_TOKEN`,
+   which can push and open pull requests. No step of the job names it: only the
+   step that looks for the Copilot token and the one that runs Copilot get
+   `COPILOT_TOKEN`, each through its own `env`. Copilot has no shell and no tool
+   that reads files or the environment. A change that named
+   `RELEASE_PLEASE_TOKEN` in the job would change `.github/`, which needs your
+   review.
 3. Copilot sees one tool, `create`, which may write only the notes, in an empty
    folder with no MCP servers and no shell.
 4. The check refuses anything but one file of Markdown under 16 KiB, with no
@@ -970,9 +976,9 @@ Dry-run artifacts expire on their own. Delete the downloads from `$TEMP`.
 ### Dependabot
 
 GitHub reads `.github/dependabot.yml` from `main`. Under Insights, Dependency
-graph, Dependabot, it lists four update jobs: Cargo at `/`, npm at `/tools` and
-`/site`, and GitHub Actions at `/`. Each runs as a "Dependabot Updates" Actions
-run:
+graph, Dependabot, it lists five update jobs: Cargo at `/`, npm at `/tools`,
+`/.github/release-notes`, and `/site`, and GitHub Actions at `/`. Each runs as a
+"Dependabot Updates" Actions run:
 
 ```sh
 gh run list --workflow 'Dependabot Updates' -L 10
@@ -1001,10 +1007,24 @@ The tag path itself waits for the first release: release-please calling the
 Release workflow with the new tag, Attest provenance, Publish, and the Website
 job after it. Then check one download with
 `gh attestation verify <file> --repo uvw/rekey`. It's also the first check that
-the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag. If it
-doesn't, the release-please job fails before any draft release, and nothing is
-signed. The Microsoft Store, SignPath, winget, and Chocolatey jobs stay skipped
-until each is set up, so check each one's first run when it is.
+the release tags ruleset lets `RELEASE_PLEASE_TOKEN` create the tag.
+
+If the ruleset refuses the tag, release-please reads the refusal (HTTP 422) as a
+tag that already exists. It still makes the draft release and labels the pull
+request `autorelease: tagged`. The workflow's "The release's tag exists" step
+then fails the Release pull request job, so the Release workflow never starts
+and nothing is signed. To recover, create the tag as yourself on the release
+pull request's merge commit, then run the release workflow with it:
+
+```sh
+sha=$(gh pr view <number> --json mergeCommit -q .mergeCommit.oid)
+gh api -X POST repos/uvw/rekey/git/refs -f ref=refs/tags/vX.Y.Z -f sha="$sha"
+gh workflow run release.yml --ref main -f tag=vX.Y.Z
+```
+
+The release workflow finds the draft and publishes it as usual. The Microsoft
+Store, SignPath, winget, and Chocolatey jobs stay skipped until each is set up,
+so check each one's first run when it is.
 
 Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
 the installer's quiet command, and `installer/test-update.ps1` runs the real
