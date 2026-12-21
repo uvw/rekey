@@ -62,7 +62,7 @@ case "$*" in
 "auth status") ;;
 "api user --jq"*) echo "tester|1" ;;
 "api user -q .login") echo tester ;;
-"api -i user") printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: public_repo, repo\r\n\r\n{}\n' ;;
+"api -i user") printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: public_repo, repo, workflow\r\n\r\n{}\n' ;;
 *"--jq"*"deployment-branch-policies"* | *"deployment-branch-policies --jq"*)
   printf 'branch:main|1\n'
   [[ $* == *release-please/* ]] || printf 'tag:v*|2\n'
