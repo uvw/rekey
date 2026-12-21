@@ -56,7 +56,7 @@ enum Action {
         auto: bool,
     },
     Install,
-    /// Settles the MSI's install and starts rekey again when it failed. The MSI's waiter
+    /// Settles the MSI's install and starts Rekey again when it failed. The MSI's waiter
     /// runs it.
     Restart,
 }
@@ -425,7 +425,7 @@ fn start_installer(
 }
 
 /// Starts `msiexec` through a `cmd.exe` that waits for it, then runs
-/// `rekey.exe update restart`. A failed MSI rolls back and leaves rekey closed, and the
+/// `rekey.exe update restart`. A failed MSI rolls back and leaves Rekey closed, and the
 /// helper can't wait itself: its own `rekey.exe` can't be replaced while it runs. The waiter
 /// inherits the installer's lock and holds it through the install, and `update restart`
 /// inherits it too, so the daemon empties the download folder once both exit.
@@ -453,9 +453,11 @@ fn start_msi(
 
 /// A hidden `cmd.exe` that runs `program` with `args`, waits for it whatever its exit code,
 /// then starts `then` with `then_args`. `start /b` keeps a console program in the hidden
-/// console instead of opening a window; a windowed one such as `msiexec` shows as usual. A word with anything but letters, digits, and
-/// `/=_.:\-` reaches `cmd` through an environment variable, which `cmd` expands once, so a
-/// path with `%`, `&`, or `!` stays as it is.
+/// console instead of opening a window. A windowed one such as `msiexec` shows as usual.
+///
+/// A word with anything but letters, digits, and `/=_.:\-` reaches `cmd` through an
+/// environment variable, which `cmd` expands once, so a path with `%`, `&`, or `!` stays as
+/// it is.
 ///
 /// # Errors
 /// When a word holds `"`, which no Windows path does.
@@ -740,7 +742,7 @@ pub struct Watch {
 impl Watch {
     /// Starts the daemon window's timer for the daily check.
     pub fn start(hwnd: HWND) -> Self {
-        // SAFETY: a timer on rekey's own window.
+        // SAFETY: a timer on Rekey's own window.
         unsafe { SetTimer(hwnd, TIMER, FIRST_TICK_MS, None) };
         let watch = Self {
             hwnd,
@@ -1107,9 +1109,9 @@ mod tests {
     const INSTALLER: &[u8] = b"rekey test installer\n";
     const TEST_KEY: &str = include_str!("../../rekey-update/tests/fixtures/test.pub");
 
-    /// Publishes `latest` with the setup program, the MSI, their signatures by the test key,
-    /// which name 0.2.0's files, and `checksums.txt`, and returns an origin that installs from
-    /// it into `dir`.
+    /// Publishes `latest` with the setup program, the MSI, and `checksums.txt`, plus the
+    /// installers' signatures by the test key, which name 0.2.0's files. Returns an origin
+    /// that installs from it into `dir`.
     fn origin(latest: &str, dir: &Path) -> Origin<'static> {
         let routes = Routes::default();
         let base = serve(std::sync::Arc::clone(&routes));

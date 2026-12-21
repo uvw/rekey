@@ -1,6 +1,6 @@
 [package]
 name = "rekey-core"
-description = "rekey's key engine and config, with no Windows calls."
+description = "Rekey's key engine and config, with no Windows calls."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

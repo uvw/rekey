@@ -1,8 +1,8 @@
-//! rekey's updater: asks GitHub for the latest release, compares it with the running version,
+//! Rekey's updater: asks GitHub for the latest release, compares it with the running version,
 //! and downloads the installer this copy needs, checked against `checksums.txt` and the
 //! release key's signature before anything runs it.
 //!
-//! Everything here blocks. rekey runs it in a short-lived `rekey.exe update` process, never
+//! Everything here blocks. Rekey runs it in a short-lived `rekey.exe update` process, never
 //! in the daemon.
 
 #[cfg(all(feature = "install-test", not(debug_assertions)))]
@@ -35,7 +35,7 @@ pub use release::{
 pub use verify::{RELEASE_KEYS, check_sha256, check_signature, listed_sha256, sha256_hex};
 pub use version::Version;
 
-/// The largest installer rekey downloads. A release's installers are a few MB.
+/// The largest installer Rekey downloads. A release's installers are a few MB.
 const MAX_INSTALLER: u64 = 128 * 1024 * 1024;
 const MAX_TEXT: u64 = 64 * 1024;
 const MAX_RELEASE_JSON: u64 = 1024 * 1024;
@@ -47,7 +47,7 @@ const CLEANUP_WAIT: Duration = Duration::from_secs(10);
 /// The `rekey.exe update` helper's exit code when another helper already runs.
 pub const EXIT_BUSY: i32 = 3;
 
-/// The named mutex an `rekey.exe update` helper of `instance` holds while it runs, so two
+/// The named mutex a `rekey.exe update` helper of `instance` holds while it runs, so two
 /// never download at once and the settings window can tell a check is running.
 pub fn helper_mutex(instance: &str) -> String {
     format!("Local\\rekey.update.{instance}")
@@ -113,8 +113,8 @@ pub enum Outcome {
 /// Asks `source` for the latest release and compares it with `running`.
 ///
 /// # Errors
-/// [`Error::NoRelease`] when GitHub has no published release, which is also its answer while
-/// the repository is private, and the errors of [`Client::get`] and [`parse`].
+/// [`Error::NoRelease`] when GitHub has no published release, and the errors of
+/// [`Client::get`] and [`parse`].
 pub fn check(client: &Client, source: &Source, running: Version) -> Result<Outcome, Error> {
     let body = match client.get(
         &source.latest_url,
@@ -154,9 +154,10 @@ impl Download {
 ///
 /// # Errors
 /// [`Error::Portable`] for a portable copy, [`Error::Store`] and [`Error::Managed`] for a copy
-/// something else updates, [`Error::MissingAsset`] for a release without the
-/// installer, its signature, or `checksums.txt`; [`Error::Checksum`] and [`Error::Signature`] when a check
-/// fails; [`Error::Io`] when the file can't be written; and the errors of [`Client::get`].
+/// something else updates, and [`Error::MissingAsset`] for a release without the installer,
+/// its signature, or `checksums.txt`. [`Error::Checksum`] and [`Error::Signature`] when a
+/// check fails, [`Error::Io`] when the file can't be written, and the errors of
+/// [`Client::get`].
 pub fn download(
     client: &Client,
     release: &Release,
@@ -260,8 +261,8 @@ pub fn clean_downloads(dir: &Path, keep: Option<&str>) {
 }
 
 /// The program and arguments that install `installer` without questions. Both installers
-/// close the running rekey first, and the relaunch flags start it again when done. `system_dir` is
-/// `C:\Windows\System32`, where `msiexec.exe` lives.
+/// close the running Rekey first, and the relaunch flags start it again when done.
+/// `system_dir` is `C:\Windows\System32`, where `msiexec.exe` lives.
 pub fn installer_command(
     install: Install,
     installer: &Path,

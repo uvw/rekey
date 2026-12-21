@@ -1185,7 +1185,7 @@ fn capslock_sends_the_hot_key_once_the_users_release_let_go_of_the_programs_shif
 }
 
 #[test]
-fn capslock_sends_the_hot_key_after_an_admin_window_once_the_programs_shift_is_gone() {
+fn capslock_sends_the_hot_key_after_an_elevated_window_once_the_programs_shift_is_gone() {
     let mut sim = Sim::new();
     sim.other(keys::LSHIFT, true);
     sim.enter_elevated();

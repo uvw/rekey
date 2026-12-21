@@ -249,8 +249,8 @@ function Get-MinisignKeyArgs([string]$minisign) {
 # Builds rekey.exe with the install-test feature as each of $versions, from a copy of the
 # workspace whose version is changed, and returns a folder per version holding rekey.exe and
 # WebView2Loader.dll. The copies are the instance Use-TestInstance named, trust $publicKey,
-# and keep their files in $dataDir. Debug builds, which the feature requires; they share one
-# target folder.
+# and keep their files in $dataDir. They're debug builds, which the feature requires, and
+# they share one target folder.
 function Build-InstallTestRekey([string]$root, [string[]]$versions, [string]$publicKey, [string]$dataDir) {
   if (-not $installTestInstance) { throw "Call Use-TestInstance before Build-InstallTestRekey" }
   $target = Join-Path $root "cargo-target"
