@@ -145,15 +145,26 @@ jobs:
     name: Dependency licenses, bans, and sources
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    env:
+      CARGO_DENY_VERSION: 0.22.3
+      CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+      # cargo-deny reads the dependency graph with cargo metadata, which the
+      # runner's stable Rust does as well as the pinned one.
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.revision }}
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check
-          command-arguments: bans licenses sources
+      - name: Install cargo-deny, checked against its published hash
+        run: |
+          name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL --retry 3 -o cargo-deny.tar.gz \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/$name.tar.gz"
+          echo "${CARGO_DENY_SHA256}  cargo-deny.tar.gz" | sha256sum --check --strict
+          tar -xzf cargo-deny.tar.gz --strip-components=1 -C "$HOME/.cargo/bin" "$name/cargo-deny"
+          rm cargo-deny.tar.gz
+      - run: cargo deny --all-features check bans licenses sources
 
   # Linux renders the same file as Windows: about.toml pins the target, and
   # .gitattributes checks the file out with LF everywhere.
@@ -236,8 +247,19 @@ jobs:
         shell: pwsh
         env:
           PSSCRIPTANALYZER_VERSION: 1.25.0
+          PSSCRIPTANALYZER_SHA256: 14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60
         run: |
-          Install-PSResource PSScriptAnalyzer -Version $env:PSSCRIPTANALYZER_VERSION -Repository PSGallery -TrustRepository
+          # The PowerShell Gallery's package, checked against its pinned SHA-256,
+          # and loaded from where it's unpacked.
+          $nupkg = Join-Path $env:RUNNER_TEMP "PSScriptAnalyzer.zip"
+          curl.exe -fsSL --retry 3 -o $nupkg "https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$env:PSSCRIPTANALYZER_VERSION"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download PSScriptAnalyzer $env:PSSCRIPTANALYZER_VERSION"; exit 1 }
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne $env:PSSCRIPTANALYZER_SHA256) {
+            Write-Error "PSScriptAnalyzer $env:PSSCRIPTANALYZER_VERSION doesn't match its SHA-256"; exit 1
+          }
+          $module = Join-Path $env:RUNNER_TEMP "modules/PSScriptAnalyzer/$env:PSSCRIPTANALYZER_VERSION"
+          Expand-Archive $nupkg $module
+          Import-Module (Join-Path $module PSScriptAnalyzer.psd1)
           ./installer/test-packages.ps1
 
   zizmor:
