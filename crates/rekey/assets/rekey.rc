@@ -1,0 +1,39 @@
+// rekey.exe's resources. build.rs writes version.h and rekey.versioned.manifest, the
+// manifest with the version filled in, into OUT_DIR, which rc.exe searches.
+#include "version.h"
+
+// The settings window loads icon 1 for its title bar. The manifest turns on per-monitor DPI
+// and the current common controls, so message boxes look current.
+1 ICON "rekey.ico"
+1 24 "rekey.versioned.manifest"
+
+// The version resource. Explorer's Details tab and antivirus engines read it; an exe
+// without a publisher or version looks more like malware to the heuristics.
+1 VERSIONINFO
+FILEVERSION REKEY_VERSION
+PRODUCTVERSION REKEY_VERSION
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x0
+FILEOS 0x40004
+FILETYPE 0x1
+FILESUBTYPE 0x0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Rekey"
+            VALUE "FileDescription", "Rekey"
+            VALUE "FileVersion", REKEY_VERSION_TEXT
+            VALUE "InternalName", "rekey"
+            VALUE "LegalCopyright", "Copyright (c) 2026 Max Kostovetski"
+            VALUE "OriginalFilename", "rekey.exe"
+            VALUE "ProductName", "Rekey"
+            VALUE "ProductVersion", REKEY_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

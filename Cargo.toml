@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rekey-core", "crates/rekey-settings", "crates/rekey-update"]
+members = ["crates/rekey-core", "crates/rekey", "crates/rekey-settings", "crates/rekey-update"]
 
 [workspace.package]
 publish = false

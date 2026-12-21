@@ -1,0 +1,54 @@
+[package]
+name = "rekey"
+description = "Makes a Mac keyboard behave like macOS on Windows."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+rekey-core.workspace = true
+rekey-settings = { path = "../rekey-settings" }
+rekey-update.workspace = true
+
+[build-dependencies]
+embed-resource = "3"
+
+[dependencies.windows-sys]
+workspace = true
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_Console",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Kernel",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Ole",
+  "Win32_System_Recovery",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Shutdown",
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+]
+
+[features]
+# Lets REKEY_E2E_TYPED_TAG count the live check's injected keys as typed in a release
+# build. Debug builds always honor it.
+e2e = []
+
+[lints]
+workspace = true
