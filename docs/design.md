@@ -690,10 +690,14 @@ The Store package runs the same `rekey.exe`, with three differences:
 
 1. **Start with Windows** uses the package's startup task, not the `Run` value.
    Turning it off in Task Manager or Windows Settings can only be undone there.
-2. **Data folders.** Windows redirects a packaged app's writes under `AppData`,
-   so the config, logs, and `update.json` live under
-   `%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming\rekey` and
-   `...\LocalCache\Local\rekey`. "Open config file" opens that copy.
+2. **Data folders.** When `%APPDATA%\rekey` or `%LOCALAPPDATA%\rekey` doesn't
+   exist yet, Windows makes it in a private place for a packaged app:
+   `%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming\rekey` or
+   `...\LocalCache\Local\rekey`. Uninstalling the package deletes that. When a
+   GitHub copy already made the folder, the packaged one reads and writes the
+   real files, and they stay after an uninstall. "Open config file" opens
+   whichever copy is in use. This was measured with a probe package on Windows
+   11 build 26300, not with a Store install.
 3. **Updates** come from the Store. The updater does nothing, and settings and
    the tray offer no update. Rekey registers with Windows to restart after an
    update, so the Store can close it, replace it, and start it again.

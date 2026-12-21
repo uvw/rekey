@@ -30,9 +30,11 @@ every key to its log on your PC, and its tray tooltip says "key tracing on".
 | Start with Windows             | The registry, under `HKCU`      | The path of `rekey.exe`, while the switch is on                                                                 |
 | How Rekey was installed        | `HKCU\Software\Rekey`           | Whether the setup program or the MSI installed it, and where                                                    |
 
-The Microsoft Store edition keeps the same files under
+The Microsoft Store edition uses the same folders if a GitHub copy left them.
+Otherwise it keeps the same files under
 `%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache`,
-and uses its package's startup task for Start with Windows.
+which Windows deletes when you uninstall it. It uses its package's startup task
+for Start with Windows.
 
 Diagnostic logging is off unless you turn it on in settings. Its lines name
 programs and say what Rekey decided, never which keys you pressed. They record
