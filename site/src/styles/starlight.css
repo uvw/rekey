@@ -27,9 +27,9 @@
 }
 
 /* Docs layout. These rules sit outside Starlight's cascade layer, so they win over its own.
-   The sidebar is narrower, the table of contents keeps a fixed width from 80rem and folds into
-   the drop-down above the page below that. Everything in the content shares one column, centered
-   between the sidebar and the table of contents. */
+   From 80rem the table of contents keeps a fixed width. Below that, it folds into the drop-down
+   above the page. The content is one column, centered between the sidebar and the table of
+   contents. */
 :root {
   --sl-sidebar-width: 15rem;
   --sl-content-width: 66rem;

@@ -11,8 +11,8 @@ export const LATEST_RELEASE = `${REPO}/releases/latest`;
 export const ICON_FILE = "assets/icon.svg";
 export const ICON = `${BASE}${ICON_FILE}`;
 
-// Found from the working directory, which Astro sets to site/, since the built pages run from
-// site/dist/ and import.meta.url would point there.
+// From the working directory, which must be site/. The built pages run from site/dist/, so
+// import.meta.url would point there.
 export const repoRoot = resolve(process.cwd(), "..");
 if (!existsSync(join(repoRoot, "site", "astro.config.mjs"))) {
   throw new Error(`Run the site's scripts from site/, not ${process.cwd()}`);
@@ -39,7 +39,10 @@ function manifestVersion(): string | undefined {
   return typeof found === "string" ? found : undefined;
 }
 
-/** A release file, such as `Rekey_VERSION_x64-setup.exe`, or the release page when no version is known. */
+/**
+ * A release file, such as `Rekey_VERSION_x64-setup.exe`, or the release page when no version is
+ * known.
+ */
 export function releaseFile(name: string): string {
   if (!version) return LATEST_RELEASE;
   return `${REPO}/releases/download/v${version}/${name.replaceAll("VERSION", version)}`;
@@ -60,7 +63,7 @@ export interface DocPage {
   description: string;
   /** `##` sections the site leaves out, by heading. Each must exist. */
   omit?: string[];
-  /** `##` sections whose text the site replaces, by heading, keeping the heading. Each must exist. */
+  /** `##` sections whose body the site replaces, by heading. Each must exist. */
   replace?: Record<string, string>;
 }
 

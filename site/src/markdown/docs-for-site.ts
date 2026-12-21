@@ -54,8 +54,8 @@ function isDirectory(path: string): boolean {
 
 /**
  * Prepares the published files for the site. Starlight shows the page title
- * from the frontmatter, so the file's own top heading is dropped, and links are
- * rewritten with siteLink. Other Markdown passes through untouched.
+ * from the frontmatter, so this drops each file's top heading. It rewrites
+ * links with siteLink. Other Markdown passes through untouched.
  */
 export const docsForSite: MdastPluginEntry = ({ fileURL }) => {
   if (!fileURL) return null;
