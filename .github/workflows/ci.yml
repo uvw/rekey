@@ -127,6 +127,14 @@ jobs:
         with:
           node-version-file: tools/.nvmrc
           package-manager-cache: false
+      # A machine whose npm config names a private registry writes that
+      # registry into a lockfile, and the repository is public.
+      - name: The lockfiles resolve from the public npm registry
+        run: |
+          if git ls-files -z '*package-lock.json' | xargs -0 grep -n '"resolved": "' | grep -v '"https://registry.npmjs.org/'; then
+            echo "::error::a package-lock.json resolves packages outside registry.npmjs.org"
+            exit 1
+          fi
       - run: npm ci --prefix tools --ignore-scripts
       - run: tools/node_modules/.bin/prettier --check .
       # .markdownlint-cli2.yaml lists the files.
