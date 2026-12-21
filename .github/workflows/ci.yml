@@ -76,7 +76,7 @@ jobs:
     name: Rust
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 45
     env:
       # No debug info, which keeps the build and the cache small.
@@ -219,7 +219,7 @@ jobs:
     name: Chocolatey and Scoop packages
     needs: changes
     if: needs.changes.outputs.packages == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
