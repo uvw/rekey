@@ -648,22 +648,24 @@ holds it by chance. An elevated copy started without <code dir="auto">--relaunch
 meanwhile refuses the same way, so a relaunch that loses the marker can’t
 loop. A named instance or a copy with <code dir="auto">REKEY_DATA_DIR</code> refuses the same way,
 since the new copy gets Explorer’s environment.</li>
-<li><strong>With UAC off, Rekey runs as administrator.</strong> Rekey reads its token’s
-elevation type. An elevated token of type <code dir="auto">TokenElevationTypeDefault</code> has no
-unelevated token linked to it: UAC is off, or it’s the built-in
-Administrator account without Admin Approval Mode. LocalSystem’s token and a
-service account’s have no linked token either, so Rekey also checks the
-token’s user. An elevated token whose user isn’t a person’s account, local,
-domain, or Microsoft Entra ID, refuses like a relaunch that fails. For a
-person’s account, every program the user starts runs elevated, so the
-folders any of their programs can change give an elevated Rekey nothing new,
-and there’s no other user to relaunch as. Rekey runs as it is, logs it at
-each start, and shows once per data folder: “Rekey runs as administrator
-because User Account Control (UAC) is off. Its keyboard hook and settings
-window have administrator rights too.” An <code dir="auto">elevated-warned</code> file in the
-config folder marks the warning as shown. An elevated window then hides no
-keys from the hook, so Rekey doesn’t treat it as one, and the updater runs
-too.</li>
+<li><strong>With no standard-user token to switch to, Rekey runs as administrator.</strong>
+Rekey reads its token’s elevation type. An elevated token of type
+<code dir="auto">TokenElevationTypeDefault</code> has no unelevated token linked to it: UAC is
+off, it’s the built-in Administrator account without Admin Approval Mode, or
+the account signs in elevated with UAC on, as on GitHub’s Windows runners.
+LocalSystem’s token and a service account’s have no linked token either, so
+Rekey also checks the token’s user. An elevated token whose user isn’t a
+person’s account, local, domain, or Microsoft Entra ID, refuses like a
+relaunch that fails. For a person’s account, every program the user starts
+runs elevated, so the folders any of their programs can change give an
+elevated Rekey nothing new, and there’s no other user to relaunch as. Rekey
+runs as it is, logs it at each start, and shows once per data folder: “Rekey
+runs as administrator because Windows gave it no standard-user token to
+switch to, as happens when User Account Control (UAC) is off. Its keyboard
+hook and settings window have administrator rights too.” An
+<code dir="auto">elevated-warned</code> file in the config folder marks the warning as shown. An
+elevated window then hides no keys from the hook, so Rekey doesn’t treat it
+as one, and the updater runs too.</li>
 </ol>
 <div class="sl-heading-wrapper level-h3"><h3 id="config">Config</h3><a class="sl-anchor-link" href="#config"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Config”</span></a></div>
 <p>The config is a TOML file at <code dir="auto">%APPDATA%\rekey\config.toml</code>. The daemon creates
@@ -850,17 +852,25 @@ default. The name carries the version, so an older signed installer can’t
 pass as a newer one. Nothing is saved until both checks pass.</li>
 <li>Starts it silently: <code dir="auto">Rekey_&lt;version&gt;_x64-setup.exe /S /RELAUNCH</code>, or
 <code dir="auto">msiexec /i Rekey_&lt;version&gt;_x64.msi /passive /norestart REKEY_RELAUNCH=1</code>.
-The installer quits Rekey, replaces it, and starts it again. The setup
-program starts the old copy again itself when it fails. The MSI runs under a
-hidden <code dir="auto">cmd.exe</code> waiter, because the helper’s own <code dir="auto">rekey.exe</code> can’t be
-replaced while it waits. After <code dir="auto">msiexec</code> exits, the waiter always runs
-<code dir="auto">rekey.exe update restart</code>, which checks the installed version rather than
-the exit code. When the new version is in place, it records the success and
-leaves the start to the MSI. When the old one is still there, it records the
-failure and starts Rekey unless it’s already running.</li>
+The installer quits Rekey, replaces it, and starts it again. The MSI quits
+Rekey before its InstallValidate step: with Restart Manager off, Windows
+Installer’s own files-in-use check spends about a minute on a running
+<code dir="auto">rekey.exe</code>. It also sets <code dir="auto">MSIFASTINSTALL</code>, which skips the System Restore
+point that would take about 10 seconds. The setup program starts the old copy
+again itself when it fails. The MSI runs under a hidden <code dir="auto">cmd.exe</code> waiter,
+because the helper’s own <code dir="auto">rekey.exe</code> can’t be replaced while it waits. After
+<code dir="auto">msiexec</code> exits, the waiter always runs <code dir="auto">rekey.exe update restart</code>, which
+checks the installed version rather than the exit code. When the new version
+is in place, it records the success and leaves the start to the MSI. When the
+old one is still there, it records the failure and starts Rekey through the
+shell unless it’s already running.</li>
 </ol>
 <p>The downloaded installer waits in <code dir="auto">%TEMP%\rekey-update</code>. Each check deletes
-older ones there, and a successful install empties the folder.</p>
+older ones there, and a successful install empties the folder. The MSI’s waiter
+and <code dir="auto">update restart</code> keep the installer open until they exit, so for its first
+minute the daemon also tries every 2 seconds to empty the folder. It does so
+only while no helper runs and no install is pending, and only as the user’s own
+copy, since every instance shares the folder.</p>
 <p>Every request uses HTTPS through Windows’ own TLS. The proxy comes from the
 <code dir="auto">ALL_PROXY</code>, <code dir="auto">HTTPS_PROXY</code>, or <code dir="auto">HTTP_PROXY</code> environment variable, then from
 Windows’ proxy setting. A setup script (PAC), a list with one proxy per
