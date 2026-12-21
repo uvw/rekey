@@ -200,7 +200,7 @@
   "error.webview2Missing": "Microsoft Edge WebView2 ランタイムがないため、設定を開けません。次の場所からダウンロードしてください:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "設定を開けませんでした: {error}",
   "error.runsElevated": "Rekey は通常のアプリとして動作します。「管理者として実行」を使わずに起動してください。",
-  "warning.runsElevated": "ユーザー アカウント制御 (UAC) がオフのため、Rekey は管理者として実行されています。そのため、Rekey のキーボード フックと設定ウィンドウにも管理者権限があります。",
+  "warning.runsElevated": "Windows から切り替え先の標準ユーザー トークンが渡されなかったため、Rekey は管理者として実行されています。ユーザー アカウント制御 (UAC) がオフの場合などにこうなります。そのため、Rekey のキーボード フックと設定ウィンドウにも管理者権限があります。",
   "tray.pause": "一時停止",
   "tray.settings": "設定",
   "tray.openConfig": "構成ファイルを開く",

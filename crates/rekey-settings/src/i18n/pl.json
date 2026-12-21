@@ -203,7 +203,7 @@
   "error.webview2Missing": "Nie można otworzyć ustawień bez środowiska Microsoft Edge WebView2 Runtime. Pobierz je stąd:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "Nie można otworzyć ustawień: {error}",
   "error.runsElevated": "Rekey działa jako zwykła aplikacja. Uruchom go bez opcji „Uruchom jako administrator”.",
-  "warning.runsElevated": "Rekey działa jako administrator, ponieważ Kontrola konta użytkownika (UAC) jest wyłączona. Dlatego hak klawiatury i okno ustawień Rekey również mają uprawnienia administratora.",
+  "warning.runsElevated": "Rekey działa jako administrator, ponieważ Windows nie dał mu tokenu zwykłego użytkownika, na który mógłby się przełączyć, jak wtedy, gdy Kontrola konta użytkownika (UAC) jest wyłączona. Dlatego hak klawiatury i okno ustawień Rekey również mają uprawnienia administratora.",
   "tray.pause": "Wstrzymaj",
   "tray.settings": "Ustawienia",
   "tray.openConfig": "Otwórz plik konfiguracji",

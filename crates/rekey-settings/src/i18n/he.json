@@ -202,7 +202,7 @@
   "error.webview2Missing": "לא ניתן לפתוח את ההגדרות ללא Microsoft Edge WebView2 Runtime. ניתן להוריד אותו מכאן:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "לא ניתן לפתוח את ההגדרות: {error}",
   "error.runsElevated": "Rekey פועל כאפליקציה רגילה. הפעילו אותו בלי „הפעל כמנהל”.",
-  "warning.runsElevated": "Rekey פועל כמנהל מערכת כי בקרת חשבון משתמש (UAC) כבויה. לכן גם ל-hook של המקלדת ולחלון ההגדרות של Rekey יש הרשאות מנהל.",
+  "warning.runsElevated": "Rekey פועל כמנהל מערכת כי Windows לא סיפקה לו אסימון של משתמש רגיל לעבור אליו, כפי שקורה כשבקרת חשבון משתמש (UAC) כבויה. לכן גם ל-hook של המקלדת ולחלון ההגדרות של Rekey יש הרשאות מנהל.",
   "tray.pause": "השהיה",
   "tray.settings": "הגדרות",
   "tray.openConfig": "פתיחת קובץ התצורה",

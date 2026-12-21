@@ -205,7 +205,7 @@
   "error.webview2Missing": "يتعذّر فتح الإعدادات دون Microsoft Edge WebView2 Runtime. نزّله من:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "تعذّر فتح الإعدادات: {error}",
   "error.runsElevated": "يعمل Rekey كتطبيق عادي. شغّله دون «تشغيل كمسؤول».",
-  "warning.runsElevated": "يعمل Rekey كمسؤول لأن التحكم في حساب المستخدم (UAC) متوقف. لذلك يحصل خطاف لوحة المفاتيح ونافذة الإعدادات في Rekey على صلاحيات المسؤول أيضًا.",
+  "warning.runsElevated": "يعمل Rekey كمسؤول لأن Windows لم يمنحه رمز مستخدم عادي للتبديل إليه، كما يحدث عندما يكون التحكم في حساب المستخدم (UAC) متوقفًا. لذلك يحصل خطاف لوحة المفاتيح ونافذة الإعدادات في Rekey على صلاحيات المسؤول أيضًا.",
   "tray.pause": "إيقاف مؤقت",
   "tray.settings": "الإعدادات",
   "tray.openConfig": "فتح ملف التكوين",

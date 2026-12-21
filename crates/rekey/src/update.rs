@@ -38,6 +38,10 @@ pub const TIMER: usize = 3;
 const FIRST_TICK_MS: u32 = 2 * 60 * 1000;
 /// How often the daemon asks whether the daily check is due.
 const TICK_MS: u32 = 60 * 60 * 1000;
+/// How many of the daemon's 2-second polls after it starts try to empty the download folder.
+/// The MSI's waiter and `update restart` hold the installer open until they exit, a few
+/// seconds after the MSI started the new daemon.
+const CLEANUP_POLLS: u32 = 30;
 /// Where both installers record how they installed Rekey: `InstallKind` and `InstallDir`.
 #[cfg(not(feature = "install-test"))]
 const INSTALL_KEY: &str = r"Software\Rekey";
@@ -422,7 +426,8 @@ fn start_installer(
 /// Starts `msiexec` through a `cmd.exe` that waits for it, then runs
 /// `rekey.exe update restart`. A failed MSI rolls back and leaves rekey closed, and the
 /// helper can't wait itself: its own `rekey.exe` can't be replaced while it runs. The waiter
-/// inherits the installer's lock and holds it through the install.
+/// inherits the installer's lock and holds it through the install, and `update restart`
+/// inherits it too, so the daemon empties the download folder once both exit.
 fn start_msi(
     system: &Path,
     msiexec: &Path,
@@ -501,7 +506,8 @@ fn waiter(
 
 /// `update restart`, which the MSI's waiter runs once `msiexec` exits. The version now
 /// installed says whether the MSI worked, whatever its exit code. After a failure the old
-/// copy is back: it records the failure and starts again, unless it never quit.
+/// copy is back: it records the failure and starts again, unless it never quit. It starts
+/// the daemon through the shell, so the daemon doesn't inherit the installer's lock.
 fn restart() -> i32 {
     match settle_on_disk(true) {
         Settled::Failed if !daemon_running() => i32::from(!start_daemon()),
@@ -517,23 +523,36 @@ fn daemon_running() -> bool {
 
 /// Starts this copy's daemon, at the helper's normal integrity. Returns whether it started.
 fn start_daemon() -> bool {
-    let started = std::env::current_exe().and_then(|exe| {
-        std::process::Command::new(exe)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-    });
+    let started = std::env::current_exe()
+        .map_err(|error| error.to_string())
+        .and_then(|exe| launch(&exe, ""));
     match started {
-        Ok(_) => {
+        Ok(()) => {
             log!("started rekey again");
             true
         }
         Err(error) => {
-            crate::log::error("starting rekey again", &error);
+            log!("error: starting rekey again: {error}");
             false
         }
     }
+}
+
+/// Empties the download folder when no helper runs and no install is pending. Returns
+/// whether the folder is gone.
+fn clean_idle_downloads() -> bool {
+    let dir = download_dir();
+    if !dir.exists() {
+        return true;
+    }
+    let Some(_idle) = Mutex::acquire(&rekey_update::helper_mutex(&ipc::instance())) else {
+        return false;
+    };
+    if state::load(&state::path()).pending_install.is_some() {
+        return false;
+    }
+    rekey_update::clean_downloads(&dir, None);
+    !dir.exists()
 }
 
 /// Settles a pending install against the running version, logging the outcome.
@@ -708,6 +727,8 @@ pub struct Watch {
     available: Option<Version>,
     /// The `rekey.exe update` the daemon started, while it may still run.
     helper: Option<Child>,
+    /// Polls left to empty the download folder.
+    cleanup_polls: u32,
 }
 
 impl Watch {
@@ -721,13 +742,27 @@ impl Watch {
             modified: None,
             available: None,
             helper: None,
+            // Every instance shares %TEMP%\rekey-update, so only the user's own copy empties it.
+            cleanup_polls: if cfg!(feature = "install-test") || ipc::instance() == "default" {
+                CLEANUP_POLLS
+            } else {
+                0
+            },
         };
         settle_on_disk(true);
         watch
     }
 
     /// Rereads `update.json` when it changed. Returns whether the release on offer changed.
+    /// Soon after the daemon starts, it also empties the download folder an update left.
     pub fn poll(&mut self) -> bool {
+        if self.cleanup_polls > 0 {
+            self.cleanup_polls = if clean_idle_downloads() {
+                0
+            } else {
+                self.cleanup_polls - 1
+            };
+        }
         let path = state::path();
         let modified = std::fs::metadata(&path)
             .and_then(|meta| meta.modified())

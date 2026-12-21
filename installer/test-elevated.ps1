@@ -214,7 +214,7 @@ function Test-ElevatedStart([string]$what, [scriptblock]$start, [string]$elevati
   } elseif ($elevation -eq "Only") {
     if ($starter) { Check "$what`: it runs as the process that was started" ($daemon.Id -eq $starter.Id) }
     Check "$what`: it runs elevated" ($daemon.Elevation -eq "Only" -and $daemon.Integrity -ge 0x3000)
-    Check "$what`: it logs that it runs as administrator" (Wait-Until { (Log-Text) -match "warning: running as administrator because UAC is off" } 10)
+    Check "$what`: it logs that it runs as administrator" (Wait-Until { (Log-Text) -match "warning: running as administrator because Windows gave rekey no standard-user token" } 10)
     Check "$what`: it leaves the elevated-warned marker" (Test-Path (Join-Path $data "elevated-warned"))
   }
   Check "$what`: it logs its start as the $installTestInstance instance" (Wait-Until { (Log-Text) -match "started, instance $([regex]::Escape($installTestInstance))" } 10)
@@ -422,10 +422,10 @@ function Invoke-ElevatedTests($plan) {
     Check "rekey.exe quits from its window" (Stop-RekeyWindow $installTestDaemon)
     if ($elevation -eq "Only") {
       $marker = Get-Item (Join-Path $data "elevated-warned") -ErrorAction SilentlyContinue
-      $warnings = ([regex]::Matches((Log-Text), "running as administrator because UAC is off")).Count
+      $warnings = ([regex]::Matches((Log-Text), "running as administrator because Windows gave rekey no standard-user token")).Count
       Start-Process $plan.Exe
       Wait-Until { Get-TestDaemon } 45 | Out-Null
-      Wait-Until { ([regex]::Matches((Log-Text), "running as administrator because UAC is off")).Count -gt $warnings } 10 | Out-Null
+      Wait-Until { ([regex]::Matches((Log-Text), "running as administrator because Windows gave rekey no standard-user token")).Count -gt $warnings } 10 | Out-Null
       $again = Get-Item (Join-Path $data "elevated-warned") -ErrorAction SilentlyContinue
       Check "a second elevated start logs the warning again but keeps the marker it found" ($marker -and $again -and $again.LastWriteTimeUtc -eq $marker.LastWriteTimeUtc)
       Stop-RekeyWindow $installTestDaemon | Out-Null

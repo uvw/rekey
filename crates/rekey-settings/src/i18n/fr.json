@@ -202,7 +202,7 @@
   "error.webview2Missing": "Impossible d'ouvrir les paramètres sans le runtime Microsoft Edge WebView2. Téléchargez-le ici :\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "Impossible d'ouvrir les paramètres : {error}",
   "error.runsElevated": "Rekey s'exécute comme une app normale. Lancez-le sans « Exécuter en tant qu'administrateur ».",
-  "warning.runsElevated": "Rekey s’exécute en tant qu’administrateur, car le contrôle de compte d’utilisateur (UAC) est désactivé. Le hook clavier et la fenêtre des paramètres de Rekey ont donc aussi les droits d’administrateur.",
+  "warning.runsElevated": "Rekey s’exécute en tant qu’administrateur, car Windows ne lui a fourni aucun jeton d’utilisateur standard vers lequel basculer, comme lorsque le contrôle de compte d’utilisateur (UAC) est désactivé. Le hook clavier et la fenêtre des paramètres de Rekey ont donc aussi les droits d’administrateur.",
   "tray.pause": "Pause",
   "tray.settings": "Paramètres",
   "tray.openConfig": "Ouvrir le fichier de configuration",

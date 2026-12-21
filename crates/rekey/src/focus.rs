@@ -173,7 +173,8 @@ fn token_elevated(process: HANDLE) -> Result<bool, u32> {
     Ok(elevation.TokenIsElevated != 0)
 }
 
-/// Whether Rekey itself runs elevated, which it does only with UAC off.
+/// Whether Rekey itself runs elevated, which it does only with no standard-user token to
+/// switch to, as with UAC off.
 pub fn self_elevated() -> bool {
     // SAFETY: GetCurrentProcess returns a pseudo handle that needs no closing.
     token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false)

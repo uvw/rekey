@@ -29,6 +29,8 @@
     <Property Id="ARPNOMODIFY" Value="1" />
     <!-- CloseApplication quits Rekey instead; Restart Manager would ask first. -->
     <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <!-- A per-user app needs no System Restore point, which takes about 10 seconds. -->
+    <Property Id="MSIFASTINSTALL" Value="1" />
 
     <!-- Two installs in one folder would fight over the files. -->
     <Property Id="SETUPEXEINSTALL">
@@ -72,7 +74,12 @@
       <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
     </Component>
 
-    <!-- Sends WM_CLOSE to Rekey's windows before an update or uninstall replaces the exe. -->
+    <!--
+      Sends WM_CLOSE to Rekey's windows and waits for it to quit, before InstallValidate.
+      Without Restart Manager, InstallValidate's files-in-use check spends about a minute on a
+      running rekey.exe, which has no window with a title, and an update's
+      RemoveExistingProducts repeats it for the old version.
+    -->
     <util:CloseApplication Id="CloseRekey" Target="$(ExeName)" CloseMessage="yes"
                            RebootPrompt="no" />
 
@@ -106,6 +113,8 @@
                   Return="ignore" />
 
     <InstallExecuteSequence>
+      <Custom Action="override Wix4CloseApplications_$(sys.BUILDARCHSHORT)" Before="InstallValidate"
+              Condition="VersionNT &gt; 400" />
       <Custom Action="LaunchRekey" After="InstallFinalize"
               Condition="NOT Installed AND (UILevel &gt; 2 OR REKEY_RELAUNCH = 1)" />
       <Custom Action="RemoveRunValue" Before="InstallFinalize"

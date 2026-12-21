@@ -119,7 +119,8 @@ function Test-Update([string]$kind, [string]$exe, [scriptblock]$install, [script
   $code = Invoke-Hidden $exe @("update", "install") @{ REKEY_INSTALL_TEST_ORIGIN = $origin }
   Check "rekey.exe update install exits with 0" ($code -eq 0)
   Check "the update installs $new" (Wait-Until { (& $version) -eq $new } 400)
-  Write-Host ("      the install took {0:N0} seconds" -f ((Get-Date) - $clock).TotalSeconds)
+  $seconds = ((Get-Date) - $clock).TotalSeconds
+  Check ("the install takes under 30 seconds: {0:N1}" -f $seconds) ($seconds -lt 30)
   Check "the update quits $old" ($oldDaemon.WaitForExit(30000))
   $started = Wait-Until {
     $daemon = Get-WindowProcess $installTestDaemon
@@ -139,12 +140,8 @@ function Test-Update([string]$kind, [string]$exe, [scriptblock]$install, [script
   } 30
   Check "update.json has no pending install and no error" $settled
   Check "the log says it updated to $new" ((Log-Text) -match "updated to rekey $([regex]::Escape($new))")
-  # The MSI's waiter and `update restart` hold the installer open, so the next check
-  # deletes it instead.
-  if ($kind -eq "MSI") {
-    Invoke-Hidden $exe @("update", "check") @{ REKEY_INSTALL_TEST_ORIGIN = $origin } | Out-Null
-  }
-  Check "the download folder is emptied" (-not (Get-ChildItem (Join-Path $data "rekey-update") -ErrorAction SilentlyContinue))
+  # The new daemon empties it once nothing holds the installer, with no update check.
+  Check "the download folder is emptied" (Wait-Until { -not (Test-Path (Join-Path $data "rekey-update")) } 15)
   Check "$new quits from its window" (Stop-RekeyWindow $installTestDaemon)
 }
 

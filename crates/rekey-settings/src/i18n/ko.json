@@ -200,7 +200,7 @@
   "error.webview2Missing": "Microsoft Edge WebView2 런타임이 없으면 설정을 열 수 없습니다. 다음에서 다운로드하세요:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "설정을 열지 못했습니다: {error}",
   "error.runsElevated": "Rekey는 일반 앱으로 실행됩니다. \"관리자 권한으로 실행\"을 사용하지 말고 시작하세요.",
-  "warning.runsElevated": "사용자 계정 컨트롤(UAC)이 꺼져 있어 Rekey가 관리자 권한으로 실행됩니다. 따라서 Rekey의 키보드 후크와 설정 창도 관리자 권한을 가집니다.",
+  "warning.runsElevated": "Windows가 전환할 표준 사용자 토큰을 제공하지 않아 Rekey가 관리자 권한으로 실행됩니다. 사용자 계정 컨트롤(UAC)이 꺼져 있을 때 등에 이렇게 됩니다. 따라서 Rekey의 키보드 후크와 설정 창도 관리자 권한을 가집니다.",
   "tray.pause": "일시 중지",
   "tray.settings": "설정",
   "tray.openConfig": "구성 파일 열기",

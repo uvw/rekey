@@ -201,7 +201,7 @@
   "error.webview2Missing": "بدون Microsoft Edge WebView2 Runtime نمی‌توان تنظیمات را باز کرد. آن را از اینجا بارگیری کنید:\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
   "error.settingsOpen": "تنظیمات باز نشد: {error}",
   "error.runsElevated": "Rekey به‌صورت برنامهٔ عادی اجرا می‌شود. آن را بدون «اجرا به عنوان سرپرست» اجرا کنید.",
-  "warning.runsElevated": "Rekey با دسترسی مدیر اجرا می‌شود، چون کنترل حساب کاربری (UAC) خاموش است. بنابراین قلاب صفحه‌کلید و پنجرهٔ تنظیمات Rekey هم دسترسی مدیر دارند.",
+  "warning.runsElevated": "Rekey با دسترسی مدیر اجرا می‌شود، چون Windows توکن کاربر عادی‌ای برای جابه‌جایی به آن نداده است؛ مثلاً وقتی کنترل حساب کاربری (UAC) خاموش است. بنابراین قلاب صفحه‌کلید و پنجرهٔ تنظیمات Rekey هم دسترسی مدیر دارند.",
   "tray.pause": "توقف موقت",
   "tray.settings": "تنظیمات",
   "tray.openConfig": "باز کردن فایل پیکربندی",

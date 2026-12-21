@@ -341,15 +341,17 @@ fn check_first_run(instance: &str) -> bool {
 /// Marks a data folder whose user has seen the warning about running as administrator.
 const ELEVATED_MARKER: &str = "elevated-warned";
 
-/// Logs that Rekey runs as administrator, which it does only with UAC off, and says so once
-/// for each data folder. The message box waits on a thread of its own.
+/// Logs that Rekey runs as administrator, which it does only when its token has no
+/// standard-user token linked, as with UAC off, and says so once for each data folder. The
+/// message box waits on a thread of its own.
 fn warn_if_elevated(catalog: &Catalog) {
     if unelevate::elevation() != Elevation::Only {
         return;
     }
     log!(
-        "warning: running as administrator because UAC is off; the keyboard hook and the \
-         settings window have administrator rights"
+        "warning: running as administrator because Windows gave rekey no standard-user token to \
+         switch to, as with UAC off; the keyboard hook and the settings window have \
+         administrator rights"
     );
     if first_warning(&ipc::config_dir()) {
         let text = catalog.t("warning.runsElevated");
