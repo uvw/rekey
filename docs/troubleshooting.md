@@ -15,10 +15,10 @@ changes machines while you hold a key, or when the Ctrl+Alt+Delete screen or a
 UAC prompt takes the key's release.
 
 Tap the key that seems stuck: Cmd, Ctrl, Option, or Shift. Rekey also resets
-every key when you unlock the PC, come back from the Ctrl+Alt+Delete screen or a
-UAC prompt, wake the PC from sleep, or a keyboard connects or disconnects. Most
-KVM switches disconnect the keyboard when they change machines, so switching
-back resets the keys too.
+every key when you unlock the PC, wake it from sleep, or come back from the
+Ctrl+Alt+Delete screen or a UAC prompt. It does the same when a keyboard
+connects or disconnects. Most KVM switches disconnect the keyboard when they
+change machines, so switching back resets the keys too.
 
 If your KVM switch keeps the keyboard connected, release every key before you
 switch.
@@ -42,10 +42,10 @@ Search:
 
 1. Start PowerToys or Command Palette, or turn on **Run at startup** in
    PowerToys so it runs after you sign in.
-2. Check the launcher's own shortcut in its settings. A shortcut that opens the
-   Game Bar or the full screen experience (Win+G or Win+F11), Start (Ctrl+Esc),
-   or a mouse button is one Rekey never sends, and it opens Search instead. The
-   log then shows `Cmd+Space won't send`.
+2. Check the launcher's own shortcut in its settings. Rekey never sends a mouse
+   button, or a shortcut that opens the Game Bar, the full screen experience, or
+   Start (Win+G, Win+F11, or Ctrl+Esc). Cmd+Space then opens Search, and the log
+   shows `Cmd+Space won't send`.
 3. Pick **Command Palette or PowerToys Run** or **Custom shortcut** for
    **Cmd+Space opens** in settings to send one shortcut whatever runs.
 
@@ -92,10 +92,10 @@ administrator." and quits. Start it the usual way instead.
 
 With UAC off, or on the built-in Administrator account, every program runs as
 administrator, so Rekey does too, and admin windows get the Mac shortcuts. The
-first time, it says that it runs as administrator because Windows gave it no
-standard-user token to switch to, and that its keyboard hook and settings window
-have administrator rights. To run Rekey as a normal app, turn UAC back on in
-**Change User Account Control settings** and restart the PC.
+first time, a message says why: Windows gave it no standard-user token to switch
+to. It adds that the keyboard hook and settings window have administrator rights
+too. To run Rekey as a normal app, turn UAC back on in **Change User Account
+Control settings** and restart the PC.
 
 ## Narrator's Caps Lock commands don't work
 
@@ -130,9 +130,9 @@ arrives as Ctrl+E, so make it send Ctrl+Win+E instead.
 ## A mouse button's Windows-key shortcut does the wrong thing
 
 Logitech G Hub, Razer Synapse, and similar mouse software type through a virtual
-keyboard that looks like a real one to Rekey, so a button that sends a
-Windows-key shortcut gets the Mac mapping. G Hub's "Open Task View" sends
-Win+Tab, which arrives as Alt+Tab and opens the app switcher.
+keyboard that looks like a real one to Rekey. A button that sends a Windows-key
+shortcut then gets the Mac mapping. G Hub's "Open Task View" sends Win+Tab,
+which arrives as Alt+Tab and opens the app switcher.
 
 Bind the button to a keystroke with Ctrl added instead. Rekey turns Ctrl+Cmd + a
 key into the Windows key + that key, so Ctrl+Win+Tab opens Task View. That's

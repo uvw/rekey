@@ -14,11 +14,10 @@ Keyboards, and its website.
 Rekey reads each key to decide what to send instead, then forgets it. It never
 writes a key to disk or sends one anywhere.
 
-The one exception is key tracing, a debugging mode you turn on yourself by
-starting Rekey with the environment variable `REKEY_TRACE=1`. While it's on,
-Rekey writes every key to its log on your PC, and its tray tooltip says "key
-tracing on". [Troubleshooting](troubleshooting.md#logging-key-events) explains
-it.
+Key tracing is the exception: a debugging mode you turn on yourself by starting
+Rekey with the environment variable `REKEY_TRACE=1`. While it's on, Rekey writes
+every key to its log on your PC, and its tray tooltip says "key tracing on".
+[Troubleshooting](troubleshooting.md#logging-key-events) explains it.
 
 ## What Rekey stores on your PC
 
@@ -37,8 +36,8 @@ and uses its package's startup task for Start with Windows.
 
 Diagnostic logging is off unless you turn it on in settings. Its lines name
 programs and say what Rekey decided, never which keys you pressed. They record
-every command Rekey runs except the language switch, since Caps Lock fires one
-on every tap and their times would show when you typed in which language. Once a
+every command Rekey runs except the language switch. Caps Lock fires one on
+every tap, so their times would show when you typed in which language. Once a
 minute, a line gives the hook's event count and slowest callback. Nothing leaves
 your PC unless you copy it into a bug report yourself.
 
