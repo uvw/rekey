@@ -39,6 +39,19 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: .github/release-please-config.json
           manifest-file: .github/release-please-manifest.json
+      # release-please reads a refused tag (HTTP 422) as one that already
+      # exists and still makes the draft release. Failing here keeps the
+      # Release workflow from starting without its tag (docs/releasing.md).
+      - name: The release's tag exists
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
+            echo "::error::release-please made the draft release, but $TAG doesn't exist. Create the tag as an admin, then run release.yml with it (docs/releasing.md, What only a release can check)."
+            exit 1
+          fi
 
   # release-please writes the changelog with long lines, which the Markdown
   # checks refuse, so this job formats the release pull request's copy for the
@@ -85,7 +98,7 @@ jobs:
   # Copilot CLI writes docs/release-notes/vX.Y.Z.md for the release pull
   # request, and the publish job in release.yml puts it above the changelog
   # list (docs/releasing.md). Pull request bodies can come from anyone, so this
-  # job holds only the Copilot token and a read-only token, Copilot can create
+  # job names only the Copilot token and a read-only token, Copilot can create
   # only the one file, and the file is checked here and again before the push.
   # It leaves notes a person wrote, on main or in the pull request, and publish
   # checks those as it checks Copilot's. Notes on main replace the pull
