@@ -1,4 +1,4 @@
-//! Diagnostic logging: what rekey decided and why, when `[logging] diagnostics` is on.
+//! Diagnostic logging: what Rekey decided and why, when `[logging] diagnostics` is on.
 //!
 //! Every line comes from an [`Event`], and no event can hold a key code, scan code, or
 //! character, so these lines never record what was typed. The key trace that

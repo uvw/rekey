@@ -134,7 +134,7 @@ fn next_app_window() {
 }
 
 fn activate(target: HWND, current: HWND) {
-    // Windows only lets the program in focus move focus, so rekey joins its input queue
+    // Windows only lets the program in focus move focus, so Rekey joins its input queue
     // for the call.
     // SAFETY: plain calls on window handles and thread ids; the attach is undone below.
     unsafe {

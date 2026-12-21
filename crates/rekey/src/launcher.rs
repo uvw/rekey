@@ -199,8 +199,7 @@ impl<P: Processes> Watch<P> {
 
     /// The chord Cmd+Space should send, when it changed since the last call. `now` is a
     /// millisecond tick count. Rereads the `PowerToys` files only when the setting, a file's
-    /// modified time, or the running launchers changed. Runs on the daemon thread, and takes
-    /// a process snapshot only while looking for a launcher that started.
+    /// modified time, or the running launchers changed.
     pub fn poll(&mut self, setting: Launcher, now: u64) -> Option<Chord> {
         let local = local_app_data().unwrap_or_default();
         self.poll_in(setting, &local, now)
@@ -820,8 +819,8 @@ mod tests {
             (wall / f64::from(calls), (cpu_ms() - cpu) / f64::from(calls))
         }
 
-        /// Times a config tick's launcher work the old way, a snapshot every tick, against
-        /// the watch. Run with `cargo test -p rekey --release -- --ignored --nocapture
+        /// Times a config tick's launcher work with a snapshot every tick ("old") against the
+        /// watch ("new"). Run with `cargo test -p rekey --release -- --ignored --nocapture
         /// tick_cost`.
         #[test]
         #[ignore = "a measurement, not a check"]

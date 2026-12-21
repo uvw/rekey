@@ -1,4 +1,4 @@
-//! Crash handling: log why the daemon died and release the modifiers rekey held down, so no
+//! Crash handling: log why the daemon died and release the modifiers Rekey held down, so no
 //! Ctrl or Alt stays stuck after the process is gone.
 
 #![allow(unsafe_code)]
@@ -13,7 +13,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput,
 };
 
-/// The modifier keys rekey has sent down and not yet up, as `ModKeys` bits. The hook thread
+/// The modifier keys Rekey has sent down and not yet up, as `ModKeys` bits. The hook thread
 /// keeps it current; a crash reads it from whatever thread is dying.
 static INJECTED: AtomicU8 = AtomicU8::new(0);
 
@@ -36,7 +36,7 @@ fn bit(vk: u16) -> Option<u8> {
         .map(|(bit, _)| *bit)
 }
 
-/// Records a key rekey sent.
+/// Records a key Rekey sent.
 pub fn note(vk: u16, down: bool) {
     if let Some(bit) = bit(vk) {
         if down {
@@ -56,7 +56,7 @@ pub fn held(bits: u8) -> Vec<u16> {
         .collect()
 }
 
-/// Sends a key-up for every modifier rekey left down.
+/// Sends a key-up for every modifier Rekey left down.
 fn release_all() {
     let keys = held(INJECTED.swap(0, Ordering::Relaxed));
     let inputs: Vec<INPUT> = keys

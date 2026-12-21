@@ -162,7 +162,7 @@ macro_rules! log {
 }
 pub(crate) use log;
 
-/// Logs an I/O error with what rekey was doing.
+/// Logs an I/O error with what Rekey was doing.
 pub fn error(doing: &str, error: &io::Error) {
     write(format_args!("error: {doing}: {error}"));
 }

@@ -130,7 +130,7 @@ impl HookThread {
         self.sender.send(request);
     }
 
-    /// Releases what rekey injected, removes the hooks, and waits for the thread to end.
+    /// Releases what Rekey injected, removes the hooks, and waits for the thread to end.
     pub fn stop(mut self) {
         self.send(Request::Quit);
         if let Some(handle) = self.handle.take() {
@@ -229,7 +229,7 @@ pub enum Verdict {
 }
 
 /// Outputs held back until the hook callback returns. A `SendInput` of mouse events inside
-/// the mouse hook stalls on rekey's own busy hook until Windows times it out, so the mouse
+/// the mouse hook stalls on Rekey's own busy hook until Windows times it out, so the mouse
 /// hook queues instead. While anything waits here, or a batch with mouse events is still
 /// going out, later key and button events queue behind it, so nothing reaches Windows out of
 /// order.
@@ -311,7 +311,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 }
 
 fn module() -> windows_sys::Win32::Foundation::HINSTANCE {
-    // SAFETY: a null module name gives rekey's own module.
+    // SAFETY: a null module name gives Rekey's own module.
     unsafe { GetModuleHandleW(std::ptr::null()) }
 }
 
@@ -624,10 +624,9 @@ impl Drop for EventHandle {
 }
 
 /// A thread that sends the batches holding mouse events. `SendInput` of a mouse event can
-/// wait for the low-level mouse hooks, Rekey's own included, and the hook thread can't
-/// answer its own hook while it's inside that call. Now and then the call waited out
-/// Windows' hook timeout and the click never arrived. So the hook thread hands the batch
-/// over and keeps answering its hooks until the batch is out.
+/// wait for the low-level mouse hooks, Rekey's own included, which the hook thread can't
+/// answer from inside that call. The wait can outlast Windows' hook timeout and lose the
+/// click, so the hook thread hands the batch over and keeps answering its hooks meanwhile.
 #[derive(Debug)]
 struct MouseSender {
     /// Each batch goes with a number, which its report carries back.
@@ -1095,7 +1094,7 @@ unsafe fn mouse_event(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
             }
             if source != Source::Typed && with_state(|state| state.trace).unwrap_or(false) {
                 let from = if source == Source::Rekey {
-                    ", sent by Rekey"
+                    ", sent by rekey"
                 } else {
                     " from another program"
                 };

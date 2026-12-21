@@ -1,4 +1,4 @@
-//! The tray icon: the violet Cmd glyph with one loop turned into an arrow, gray while rekey is
+//! The tray icon: the violet Cmd glyph with one loop turned into an arrow, gray while Rekey is
 //! paused.
 
 #![allow(unsafe_code)]
@@ -145,7 +145,7 @@ fn make_icon(size: i32, color: u32, dim: bool) -> HICON {
     }
 }
 
-/// The small icon size at the taskbar's scale, which can differ from rekey's own.
+/// The small icon size at the taskbar's scale, which can differ from Rekey's own.
 fn icon_size() -> i32 {
     let class = wide("Shell_TrayWnd");
     // SAFETY: the class name is null-terminated; the calls only read values.

@@ -112,7 +112,7 @@ pub fn high_contrast_text() -> Option<u32> {
     Some(((bgr & 0xFF) << 16) | (bgr & 0xFF00) | ((bgr >> 16) & 0xFF))
 }
 
-/// Asks Windows not to slow rekey down to save power, which would delay the hook.
+/// Asks Windows not to slow Rekey down to save power, which would delay the hook.
 pub fn opt_out_of_power_throttling() {
     let state = PROCESS_POWER_THROTTLING_STATE {
         Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
@@ -193,7 +193,8 @@ pub fn low_word(value: isize) -> u32 {
     u32::from(value.cast_unsigned() as u16)
 }
 
-/// The signed x and y packed into a message parameter, as `GET_X_LPARAM` and `GET_Y_LPARAM` read them.
+/// The signed x and y packed into a message parameter, as `GET_X_LPARAM` and `GET_Y_LPARAM`
+/// read them.
 pub fn point_from(value: usize) -> (i32, i32) {
     #[allow(clippy::cast_possible_truncation)]
     let (x, y) = (value as u16, (value >> 16) as u16);
@@ -206,7 +207,7 @@ pub mod console {
         ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
     };
 
-    /// Prints a line to the console rekey was started from, or to redirected output.
+    /// Prints a line to the console Rekey was started from, or to redirected output.
     pub fn print(line: &str) {
         // SAFETY: both calls only look up or attach the parent's console.
         unsafe {

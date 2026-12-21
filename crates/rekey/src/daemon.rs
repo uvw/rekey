@@ -62,7 +62,7 @@ const MENU_AUTOSTART: usize = 4;
 const MENU_QUIT: usize = 5;
 const MENU_UPDATE: usize = 6;
 
-/// The registered messages rekey's processes send each other.
+/// The registered messages Rekey's processes send each other.
 struct Messages {
     state: u32,
     flags: u32,
@@ -239,7 +239,7 @@ impl Daemon {
             .watchdog
             .raw_key(now, hook_last, FOCUS_ELEVATED.load(Ordering::Relaxed))
         {
-            // SAFETY: a one-shot timer on rekey's own window.
+            // SAFETY: a one-shot timer on Rekey's own window.
             unsafe { SetTimer(self.hwnd, watchdog::TIMER, watchdog::CHECK_DELAY_MS, None) };
         }
     }
@@ -341,9 +341,9 @@ fn check_first_run(instance: &str) -> bool {
 /// Marks a data folder whose user has seen the warning about running as administrator.
 const ELEVATED_MARKER: &str = "elevated-warned";
 
-/// Logs that Rekey runs as administrator, which it does only when its token has no
-/// standard-user token linked, as with UAC off, and says so once for each data folder. The
-/// message box waits on a thread of its own.
+/// Logs that Rekey runs as administrator, which happens only when its token has no
+/// standard-user token linked, as with UAC off. Tells the user once per data folder, in a
+/// message box on a thread of its own.
 fn warn_if_elevated(catalog: &Catalog) {
     if unelevate::elevation() != Elevation::Only {
         return;
@@ -549,7 +549,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
 
 fn quit(hwnd: HWND) {
     with_daemon(Daemon::shut_down);
-    // SAFETY: destroys rekey's own window; WM_DESTROY then ends the message loop.
+    // SAFETY: destroys Rekey's own window; WM_DESTROY then ends the message loop.
     unsafe { DestroyWindow(hwnd) };
 }
 
@@ -584,7 +584,7 @@ unsafe extern "system" fn window_proc(
             with_daemon(Daemon::check_launcher);
         }
         WM_TIMER if wparam == watchdog::TIMER => {
-            // SAFETY: stops the one-shot check timer on rekey's own window.
+            // SAFETY: stops the one-shot check timer on Rekey's own window.
             unsafe { KillTimer(hwnd, watchdog::TIMER) };
             with_daemon(Daemon::check_hook);
         }
@@ -640,10 +640,10 @@ unsafe extern "system" fn window_proc(
         WM_ENDSESSION => {
             if wparam != 0 {
                 with_daemon(Daemon::shut_down);
-                log!("stopping: Windows is signing out, shutting down, or updating Rekey");
+                log!("stopping: Windows is signing out, shutting down, or updating rekey");
                 log::flush();
                 // A Store update waits for the process to end before it restarts Rekey.
-                // SAFETY: destroys rekey's own window; WM_DESTROY then ends the message loop.
+                // SAFETY: destroys Rekey's own window; WM_DESTROY then ends the message loop.
                 unsafe { DestroyWindow(hwnd) };
             }
         }
@@ -916,7 +916,7 @@ pub fn run(restarted: bool) -> i32 {
     if welcome {
         with_daemon(|daemon| daemon.open_settings(true));
     }
-    // SAFETY: registers rekey's own window for timer ticks and session changes.
+    // SAFETY: registers Rekey's own window for timer ticks and session changes.
     unsafe {
         SetTimer(hwnd, CONFIG_TIMER, CONFIG_INTERVAL_MS, None);
         if WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) == 0 {

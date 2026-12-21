@@ -50,11 +50,8 @@ fn main() {
     let (relaunched, args) = unelevate::strip_marker(&args);
     if runs_as_the_user(args) {
         // Started elevated, such as by a package manager: Explorer starts it again as the
-        // desktop's user. A copy Explorer started that is still elevated refuses, so an
-        // elevated shell can't start a loop, and so does a copy started while another
-        // relaunch is under way, in case Explorer dropped the marker. With UAC off there's no
-        // other user to be, and every program the user starts is elevated anyway, so Rekey
-        // runs as it is. LocalSystem and service accounts refuse.
+        // desktop's user. The guard refuses a copy started mid-relaunch, in case Explorer
+        // dropped the marker. With UAC off there's no other user to be, so Rekey runs as is.
         match unelevate::start(unelevate::elevation(), relaunched) {
             unelevate::Start::Run | unelevate::Start::RunElevated => {}
             unelevate::Start::Relaunch => {
