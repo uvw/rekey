@@ -54,7 +54,7 @@ jobs:
   # an unchecked commit into the build.
   eligibility:
     name: Release eligibility
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -99,7 +99,7 @@ jobs:
   build:
     name: Build
     needs: [eligibility, ci]
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 60
     permissions:
       contents: read
@@ -155,7 +155,7 @@ jobs:
     needs: eligibility
     if: ${{ !inputs.dry-run || inputs.test-signing }}
     environment: release-approval
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
     steps:
@@ -171,7 +171,7 @@ jobs:
     needs: [build, approve]
     if: ${{ !inputs.dry-run && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     environment: release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       actions: read # SignPath downloads the artifact to sign
@@ -198,7 +198,7 @@ jobs:
     name: Package
     needs: [eligibility, build, sign-exe]
     if: always() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-exe.result)
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 30
     permissions:
       contents: read
@@ -251,8 +251,8 @@ jobs:
         run: |
           Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
           ./installer/test-packages.ps1
-      # The windows-2025 image has no NSIS, so this fetches the pinned release
-      # and checks it against the SHA-256 SourceForge lists for it. curl, since
+      # The runner image has no NSIS, so this fetches the pinned release and
+      # checks it against the SHA-256 SourceForge lists for it. curl, since
       # SourceForge answers PowerShell's browser-like user agent with an HTML
       # download page instead of the file.
       - name: Install NSIS and WiX
@@ -308,7 +308,7 @@ jobs:
     needs: [package, approve]
     if: always() && !inputs.dry-run && needs.package.result == 'success' && needs.approve.result == 'success' && vars.SIGNPATH_ORGANIZATION_ID != ''
     environment: release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       actions: read # SignPath downloads the artifact to sign
@@ -338,7 +338,7 @@ jobs:
     needs: [eligibility, build, package, sign-installers, approve]
     if: always() && needs.package.result == 'success' && needs.approve.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-installers.result)
     environment: release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -386,7 +386,7 @@ jobs:
     name: Publish
     needs: [eligibility, package, sign-installers, sign]
     if: always() && needs.sign.result == 'success' && !inputs.dry-run
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write # to upload the files and publish the release
@@ -495,7 +495,7 @@ jobs:
     needs: [package, publish]
     if: always() && needs.publish.result == 'success' && vars.STORE_PRODUCT_ID != ''
     environment: release
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 30
     permissions:
       contents: read
@@ -551,7 +551,7 @@ jobs:
     needs: [eligibility, publish]
     if: always() && needs.publish.result == 'success' && vars.WINGET_ENABLED == 'true'
     environment: release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -575,7 +575,7 @@ jobs:
     needs: [eligibility, build, package, publish]
     if: always() && needs.publish.result == 'success' && vars.CHOCOLATEY_ENABLED == 'true'
     environment: release
-    runs-on: windows-2025
+    runs-on: windows-2025-vs2026
     timeout-minutes: 15
     permissions:
       contents: read

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   advisories:
     name: Dependency advisories
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -33,7 +33,7 @@ jobs:
 
   zizmor:
     name: Workflow audit, online (zizmor)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
