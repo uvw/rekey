@@ -264,9 +264,12 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    ```
 
 4. **A ruleset for `main`.** It requires a pull request that squash-merges, code
-   owner review, and the checks `CI (all green)` and `Pull request title`, and
-   blocks force pushes and deletion. It also blocks a pull request that brings
-   in a CodeQL security alert of high severity or worse. Code scanning's default
+   owner review, every review thread resolved, and the checks `CI (all green)`
+   and `Pull request title`, and blocks force pushes and deletion. Only GitHub
+   Actions, the app with ID 15368 (`gh api apps/github-actions --jq .id`), can
+   pass those checks, so a status that another app or a token posts under the
+   same name doesn't count. It also blocks a pull request that brings in a
+   CodeQL security alert of high severity or worse. Code scanning's default
    setup, from step 1, must have run once first. GitHub doesn't let you approve
    your own pull request, so admins may bypass it, but only by merging a pull
    request. Your own change to `.github/`, `AGENTS.md`, or `CLAUDE.md` can then
@@ -283,9 +286,10 @@ The rest needs a public repository. Do these in order, from a Bash shell with
      {"type":"pull_request","parameters":{"allowed_merge_methods":["squash"],
        "require_code_owner_review":true,"required_approving_review_count":0,
        "dismiss_stale_reviews_on_push":false,"require_last_push_approval":false,
-       "required_review_thread_resolution":false}},
+       "required_review_thread_resolution":true}},
      {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-       "required_status_checks":[{"context":"CI (all green)"},{"context":"Pull request title"}]}},
+       "required_status_checks":[{"context":"CI (all green)","integration_id":15368},
+         {"context":"Pull request title","integration_id":15368}]}},
      {"type":"code_scanning","parameters":{"code_scanning_tools":[{"tool":"CodeQL",
        "security_alerts_threshold":"high_or_higher","alerts_threshold":"none"}]}}
     ]}
@@ -332,14 +336,43 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    gh api -X POST repos/uvw/rekey/pages -f build_type=legacy -f 'source[branch]=gh-pages' -f 'source[path]=/'
    ```
 
-8. **Check the security policy.** The Security tab should show
-   `docs/security.md`. The first command prints `true`, and the second prints a
-   number above zero:
+8. **A ruleset for `gh-pages`.** Nobody can delete the branch or force-push it.
+   The Pages workflow commits each build on top of the branch and pushes without
+   force, so it needs no bypass.
 
    ```sh
-   gh api graphql -f query='{repository(owner:"uvw",name:"rekey"){isSecurityPolicyEnabled}}' --jq '.data.repository.isSecurityPolicyEnabled'
-   curl -fsS https://github.com/uvw/rekey/security/policy | grep -c 'docs/security.md'
+   gh api -X POST repos/uvw/rekey/rulesets --input - <<'EOF'
+   {"name":"gh-pages","target":"branch","enforcement":"active",
+    "conditions":{"ref_name":{"include":["refs/heads/gh-pages"],"exclude":[]}},
+    "bypass_actors":[],
+    "rules":[{"type":"deletion"},{"type":"non_fast_forward"}]}
+   EOF
    ```
+
+9. **Fork pull requests.** Actions asks you to approve the workflows of a
+   contributor's first pull request, and runs later ones on its own. Keep that
+   setting: a fork's run gets no secrets and a read-only token, runs on
+   GitHub-hosted runners, can't save the Rust cache, and can't reach the
+   Dependabot notices workflow. Requiring approval for every outside pull
+   request would add a click per push and stop nothing those limits don't.
+
+   ```sh
+   gh api -X PUT repos/uvw/rekey/actions/permissions/fork-pr-contributor-approval -f approval_policy=first_time_contributors
+   ```
+
+10. **Check the security policy.** The Security tab should show
+    `docs/security.md`. The first command prints `true`, and the second prints a
+    number above zero:
+
+    ```sh
+    gh api graphql -f query='{repository(owner:"uvw",name:"rekey"){isSecurityPolicyEnabled}}' --jq '.data.repository.isSecurityPolicyEnabled'
+    curl -fsS https://github.com/uvw/rekey/security/policy | grep -c 'docs/security.md'
+    ```
+
+GitHub offers push rulesets, which refuse a push that adds a file by its name or
+size, only for private and internal repositories, so this public one has none.
+Secret scanning's push protection, from step 1, and the `*.key` line in
+`.gitignore` guard against a committed key instead.
 
 ### The setup script
 
