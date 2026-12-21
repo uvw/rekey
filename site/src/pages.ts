@@ -122,7 +122,7 @@ export const guidePages: Record<string, GuidePage> = {
   },
   "site/src/guides/compare.md": {
     slug: "compare",
-    label: "Rekey and other remappers",
+    label: "Other remappers",
     description:
       "When to use Rekey, PowerToys Keyboard Manager, SharpKeys, or AutoHotkey to remap keys on Windows, with each tool's limits and links to its docs.",
   },
