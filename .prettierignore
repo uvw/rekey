@@ -2,6 +2,10 @@ target
 Cargo.lock
 tools/package-lock.json
 
+# release-please writes it compact, as {".":"1.0.0"}, and rewrites it on every
+# release
+.github/release-please-manifest.json
+
 # Agent worktrees and local-only docs
 .claude/worktrees
 docs/local
