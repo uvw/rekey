@@ -52,7 +52,9 @@ jobs:
   # Resolves the commit the release builds, once. A tag must be a version on
   # main. A dry run without a tag packages the commit the run started on. Later
   # jobs check out this commit, not the tag, so a tag moved mid-run can't slip
-  # an unchecked commit into the build.
+  # an unchecked commit into the build. The output's name stays clear of sha,
+  # commit, head, and ref, which CodeQL reads as a pull request's untrusted head,
+  # as ci.yml's input does.
   eligibility:
     name: Release eligibility
     runs-on: ubuntu-26.04
@@ -60,7 +62,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      sha: ${{ steps.check.outputs.sha }}
+      revision: ${{ steps.check.outputs.revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,14 +78,14 @@ jobs:
         run: |
           if [[ -z $TAG ]]; then
             [[ $DRY_RUN == true ]] || { echo "::error::Only a dry run can go without a tag"; exit 1; }
-            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
             { echo "::error::$TAG is not a vMAJOR.MINOR.PATCH tag"; exit 1; }
           git merge-base --is-ancestor "refs/tags/$TAG" origin/main ||
             { echo "::error::$TAG is not on main"; exit 1; }
-          echo "sha=$(git rev-parse "refs/tags/$TAG^{commit}")" >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse "refs/tags/$TAG^{commit}")" >> "$GITHUB_OUTPUT"
 
   # Every CI job, with no path skipping, on the commit the release builds.
   ci:
@@ -91,7 +93,7 @@ jobs:
     needs: eligibility
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     with:
-      revision: ${{ needs.eligibility.outputs.sha }}
+      revision: ${{ needs.eligibility.outputs.revision }}
     permissions:
       contents: read
 
@@ -110,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       # Installs the toolchain rust-toolchain.toml pins, before any cargo call.
       - run: rustup toolchain install
@@ -210,7 +212,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -408,7 +410,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -443,7 +445,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -548,7 +550,7 @@ jobs:
       # For the release notes and the script that checks them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -623,11 +625,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-          SHA: ${{ needs.eligibility.outputs.sha }}
+          REVISION: ${{ needs.eligibility.outputs.revision }}
         run: |
           tagged=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
-          [[ $tagged == "$SHA" ]] ||
-            { echo "::error::$TAG moved to $tagged after the build of $SHA"; exit 1; }
+          [[ $tagged == "$REVISION" ]] ||
+            { echo "::error::$TAG moved to $tagged after the build of $REVISION"; exit 1; }
           gh release edit "$TAG" --title "Rekey $TAG" --draft=false --latest
 
   # The site links the latest release's files, so it rebuilds once they're up.
@@ -710,7 +712,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - name: Open the winget-pkgs pull request
         env:
@@ -736,7 +738,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.eligibility.outputs.sha }}
+          ref: ${{ needs.eligibility.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

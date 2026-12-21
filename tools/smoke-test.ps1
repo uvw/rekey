@@ -8,9 +8,11 @@
   test copy remaps nothing, checks for no updates, and answers to its own instance name, so
   your own Rekey keeps running untouched. The settings window opens for a few seconds.
 
-  The settings page counts as open once its title is the one the config's language gives,
-  which takes WebView2, the page's script, and Rekey's answers to it. The title comes from
-  WebView2's debugging port, which the script turns on for this one window.
+  The settings page counts as open once the window shows it, as the live check judges from
+  a capture, and UI Automation finds a section's name in the config's language. That takes
+  WebView2, the page's script, and Rekey's answers to it. WebView2 ignores its WEBVIEW2_*
+  variables in an elevated process, as on a runner, so the script can't use its debugging
+  port.
 
   It presses no keys. cargo run -p rekey-e2e checks those.
 
@@ -38,8 +40,10 @@ $settingsClass = "rekey.settings.$instance"
 $data = Join-Path ([IO.Path]::GetTempPath()) "rekey-$instance"
 $config = Join-Path $data "config.toml"
 $log = Join-Path $data "rekey.log"
+# The page shows this once its script has the strings for the config's language. The HTML
+# has the English one.
 $strings = Get-Content -Raw (Join-Path $repoRoot "crates/rekey-settings/src/i18n/de.json") | ConvertFrom-Json -AsHashtable
-$title = $strings["page.title"]
+$section = $strings["nav.shortcuts"]
 $failures = 0
 
 function Check([string]$what, [bool]$ok) {
@@ -61,17 +65,57 @@ function Test-Log([string]$pattern, [int]$seconds = 10) {
   Wait-Until { (Get-Content -Raw $log -ErrorAction SilentlyContinue) -match $pattern } $seconds
 }
 
-# The settings page's title, or $null until the page is there.
-function Get-PageTitle() {
-  $port = Get-Content (Join-Path $data "WebView2.$instance/EBWebView/DevToolsActivePort") -ErrorAction SilentlyContinue |
-    Select-Object -First 1
-  if (-not $port) { return $null }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Namespace RekeySmoke -Name Capture -MemberDefinition @'
+[DllImport("user32")] static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+[DllImport("user32")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+[DllImport("gdi32")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+[DllImport("gdi32")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+[DllImport("gdi32")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
+[DllImport("gdi32")] static extern bool DeleteObject(IntPtr obj);
+[DllImport("gdi32")] static extern bool DeleteDC(IntPtr dc);
+struct RECT { public int Left, Top, Right, Bottom; }
+struct BITMAPINFOHEADER {
+  public uint Size; public int Width, Height; public ushort Planes, BitCount;
+  public uint Compression, SizeImage; public int XPels, YPels; public uint ClrUsed, ClrImportant;
+}
+
+// How many colors the window's client area shows, up to 1000, or -1 when it can't be drawn.
+// PW_CLIENTONLY | PW_RENDERFULLCONTENT takes in WebView2's composited content.
+public static int Colors(IntPtr hwnd) {
+  RECT rect;
+  if (!GetClientRect(hwnd, out rect) || rect.Right <= 0 || rect.Bottom <= 0) return -1;
+  var info = new BITMAPINFOHEADER { Size = 40, Width = rect.Right, Height = -rect.Bottom, Planes = 1, BitCount = 32 };
+  var dc = CreateCompatibleDC(IntPtr.Zero);
+  IntPtr bits;
+  var bitmap = CreateDIBSection(dc, ref info, 0, out bits, IntPtr.Zero, 0);
   try {
-    $pages = Invoke-RestMethod "http://127.0.0.1:$port/json/list" -TimeoutSec 2
-  } catch {
-    return $null
+    if (bitmap == IntPtr.Zero) return -1;
+    var old = SelectObject(dc, bitmap);
+    var drawn = PrintWindow(hwnd, dc, 3);
+    SelectObject(dc, old);
+    if (!drawn) return -1;
+    var pixels = new int[rect.Right * rect.Bottom];
+    Marshal.Copy(bits, pixels, 0, pixels.Length);
+    var seen = new System.Collections.Generic.HashSet<int>();
+    for (var i = 0; i < pixels.Length && seen.Count < 1000; i += 7) seen.Add(pixels[i] & 0xFFFFFF);
+    return seen.Count;
+  } finally {
+    if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
+    DeleteDC(dc);
   }
-  ($pages | Where-Object url -Like "https://rekey.invalid/*").title
+}
+'@
+
+function Get-Window([string]$class) { [RekeyTest.Win]::FindWindowW($class, [NullString]::Value) }
+
+# Whether UI Automation finds an element named $name in the window.
+function Find-Text([string]$class, [string]$name) {
+  $hwnd = Get-Window $class
+  if ($hwnd -eq [IntPtr]::Zero) { return $false }
+  $window = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
+  $named = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)
+  $null -ne $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $named)
 }
 
 # What this run started that still runs: the two rekey.exe processes, any helper they started,
@@ -99,12 +143,11 @@ try {
   Check "the keyboard hook installs" (Test-Log "hook installed")
   Check "its window is up" (Wait-Until { (Get-WindowProcess $daemonClass).Id -eq $daemon.Id } 10)
 
-  $settings = Start-Rekey @("settings") @{
-    REKEY_SETTINGS_DEVTOOLS = "1"
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=0"
-  }
+  $settings = Start-Rekey @("settings")
   Check "rekey.exe settings opens its window" (Wait-Until { (Get-WindowProcess $settingsClass).Id -eq $settings.Id } 15)
-  Check "the settings page loads in the config's language" (Wait-Until { (Get-PageTitle) -eq $title } 30)
+  # The window's background is one color until the page draws. A page brings dozens.
+  Check "the settings page draws" (Wait-Until { [RekeySmoke.Capture]::Colors((Get-Window $settingsClass)) -ge 16 } 30)
+  Check "the settings page loads in the config's language" (Wait-Until { Find-Text $settingsClass $section } 15)
   Check "the settings window quits with 0 when closed" ((Stop-RekeyWindow $settingsClass) -and $settings.HasExited -and $settings.ExitCode -eq 0)
 
   $good = Get-Content -Raw $config
