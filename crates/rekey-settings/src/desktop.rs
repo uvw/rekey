@@ -33,8 +33,8 @@ use crate::{autostart, registry, wide};
 
 const PERSONALIZE_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
 const ACCENT_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent";
-/// The page asks for the daemon's state every 2 seconds on the UI thread, so a hung daemon
-/// may stall the window only this long.
+/// The page asks for the daemon's state on the UI thread, so a hung daemon stalls the window
+/// at most this long per message.
 const REPLY_TIMEOUT_MS: u32 = 100;
 
 /// Whether apps use the dark theme.
@@ -87,8 +87,8 @@ fn processes() -> Vec<(u32, String)> {
     names
 }
 
-/// `PowerToys`' launcher settings, and which launchers run. Takes a process snapshot, so
-/// it belongs on a thread that may take a few milliseconds.
+/// `PowerToys`' launcher settings, and which launchers run. Takes a process snapshot, a few
+/// milliseconds of work.
 fn powertoys() -> PowerToys {
     let mut powertoys = std::env::var_os("LOCALAPPDATA").map_or_else(PowerToys::default, |local| {
         PowerToys::read(&PathBuf::from(local))

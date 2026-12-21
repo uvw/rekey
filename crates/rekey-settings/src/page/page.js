@@ -46,7 +46,7 @@ const GENERAL = [
   },
 ];
 
-// Stands for what Cmd+Space opens, which the state says.
+// Stands in for what Cmd+Space opens, which comes from the state.
 const LAUNCHER = "launcher";
 
 // From the most general group to the most specific; the page lays them out in this order.
@@ -407,8 +407,7 @@ function shortcut([mac, windows]) {
   );
 }
 
-// Key names for the virtual-key codes a launcher shortcut can use; letters, digits, and F
-// keys are worked out.
+// Names for the virtual-key codes `keyName` can't work out from the code itself.
 const VK_NAMES = {
   8: "Backspace",
   9: "Tab",
