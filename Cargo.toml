@@ -4,7 +4,7 @@ members = ["crates/rekey-core", "crates/rekey", "crates/rekey-settings", "crates
 
 [workspace.package]
 publish = false
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/uvw/rekey"
