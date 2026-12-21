@@ -89,7 +89,7 @@ export const docPages: Record<string, DocPage> = {
   "docs/privacy.md": {
     slug: "privacy",
     description:
-      "What Rekey stores on your PC, and why it sends nothing about you except its version to GitHub.",
+      "What Rekey stores on your PC and what it sends over the network: its version, and nothing about you.",
   },
 };
 

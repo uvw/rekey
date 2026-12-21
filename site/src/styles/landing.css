@@ -311,18 +311,6 @@ h3 {
   font-size: 0.96875rem;
 }
 
-.prose {
-  max-width: 44rem;
-}
-
-.prose p {
-  margin: 0 0 1rem;
-}
-
-.prose p:last-child {
-  margin-bottom: 0;
-}
-
 /* Download and install */
 
 .install {
