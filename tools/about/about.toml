@@ -25,3 +25,5 @@ private = { ignore = true }
 # License texts come only from the crate sources, so every machine renders the
 # same file.
 no-clearly-defined = true
+
+# CI check, never merged.
