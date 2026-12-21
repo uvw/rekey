@@ -10,6 +10,7 @@ compile_error!("the install-test feature is for the installer tests' debug build
 
 mod feed;
 mod http;
+mod lock;
 mod release;
 pub mod state;
 mod verify;
@@ -19,6 +20,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub use feed::{
     CHOCOLATEY_FEED, SCOOP_MANIFEST, offered_version, packaged_version, parse_chocolatey,
@@ -39,6 +41,8 @@ const MAX_TEXT: u64 = 64 * 1024;
 const MAX_RELEASE_JSON: u64 = 1024 * 1024;
 /// `FILE_SHARE_READ`: other programs may read a verified installer but not change or delete it.
 const SHARE_READ: u32 = 1;
+/// How long a download waits for another process to finish emptying its folder.
+const CLEANUP_WAIT: Duration = Duration::from_secs(10);
 
 /// The `rekey.exe update` helper's exit code when another helper already runs.
 pub const EXIT_BUSY: i32 = 3;
@@ -190,11 +194,21 @@ pub fn download(
 /// Writes `bytes` with no sharing, then reopens the file read-only and shared for reading
 /// only, and checks it still holds `bytes`. Reopening read-only lets the installer open the
 /// file while the lock keeps anything from swapping it.
+///
+/// The folder's [`lock::Lock`] covers the whole save, so [`clean_downloads`] in another
+/// process can't remove the folder before the file is created, or delete the file between
+/// the write and the reopen, when no handle holds it.
 fn save_locked(path: &Path, bytes: &[u8]) -> Result<Download, Error> {
     let io = |error: std::io::Error| Error::Io(error.to_string());
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(io)?;
-    }
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let _saving = lock::Lock::acquire(dir, CLEANUP_WAIT).ok_or_else(|| {
+        Error::Io(format!(
+            "another rekey kept {} busy for {} seconds",
+            dir.display(),
+            CLEANUP_WAIT.as_secs()
+        ))
+    })?;
+    fs::create_dir_all(dir).map_err(io)?;
     let _ = fs::remove_file(path);
     let mut file = OpenOptions::new()
         .write(true)
@@ -226,8 +240,12 @@ fn save_locked(path: &Path, bytes: &[u8]) -> Result<Download, Error> {
 }
 
 /// Deletes the installers in `dir`, except one named for the `keep` version, such as an
-/// install still running. Removes `dir` when it ends up empty.
+/// install still running. Removes `dir` when it ends up empty. Does nothing while another
+/// process saves a download there.
 pub fn clean_downloads(dir: &Path, keep: Option<&str>) {
+    let Some(_cleaning) = lock::Lock::try_acquire(dir) else {
+        return;
+    };
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -424,6 +442,39 @@ mod tests {
         clean_downloads(&dir, None);
         assert!(!dir.exists(), "an empty folder goes too");
         clean_downloads(&dir, None);
+    }
+
+    #[test]
+    fn cleaning_waits_for_a_download_being_saved() {
+        let dir = scratch("busy");
+        fs::create_dir_all(&dir).unwrap();
+        let installer = dir.join("Rekey_0.2.0_x64-setup.exe");
+        fs::write(&installer, b"x").unwrap();
+        let saving = lock::Lock::try_acquire(&dir).unwrap();
+        let cleaner = dir.clone();
+        std::thread::spawn(move || clean_downloads(&cleaner, None))
+            .join()
+            .unwrap();
+        assert!(installer.exists(), "a save in progress keeps the folder");
+        drop(saving);
+        clean_downloads(&dir, None);
+        assert!(!dir.exists());
+    }
+
+    #[test]
+    fn a_save_waits_for_a_cleanup() {
+        let dir = scratch("waits");
+        let path = dir.join("Rekey_0.2.0_x64-setup.exe");
+        let cleaning = lock::Lock::try_acquire(&dir).unwrap();
+        let saver = path.clone();
+        let save = std::thread::spawn(move || save_locked(&saver, b"installer").map(drop));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!save.is_finished(), "the save waits");
+        assert!(!dir.exists(), "and writes nothing yet");
+        drop(cleaning);
+        save.join().unwrap().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"installer");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

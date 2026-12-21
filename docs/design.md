@@ -654,7 +654,9 @@ older ones there, and a successful install empties the folder. The MSI's waiter
 and `update restart` keep the installer open until they exit, so for its first
 minute the daemon also tries every 2 seconds to empty the folder. It does so
 only while no helper runs and no install is pending, and only as the user's own
-copy, since every instance shares the folder.
+copy, since every instance shares the folder. A helper locks the folder while it
+saves an installer there, and emptying it skips its turn while the lock is held,
+so no instance deletes another's download halfway through.
 
 Every request uses HTTPS through Windows' own TLS. The proxy comes from the
 `ALL_PROXY`, `HTTPS_PROXY`, or `HTTP_PROXY` environment variable, then from
