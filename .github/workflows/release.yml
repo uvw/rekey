@@ -51,7 +51,7 @@ jobs:
   # write and no signing secret.
   build:
     name: Build
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 60
     permissions:
       contents: read
@@ -155,7 +155,7 @@ jobs:
     name: Package
     needs: [build, sign-exe]
     if: always() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.sign-exe.result)
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 30
     permissions:
       contents: read
@@ -192,7 +192,7 @@ jobs:
         run: |
           Install-PSResource PSScriptAnalyzer -Version 1.25.0 -Repository PSGallery -TrustRepository
           ./installer/test-packages.ps1
-      # The windows-latest image has no NSIS, so this fetches the pinned release
+      # The windows-2025 image has no NSIS, so this fetches the pinned release
       # and checks it against the SHA-256 SourceForge lists for it. curl, since
       # SourceForge answers PowerShell's browser-like user agent with an HTML
       # download page instead of the file.
@@ -431,7 +431,7 @@ jobs:
     needs: [package, publish]
     if: always() && needs.publish.result == 'success' && vars.STORE_PRODUCT_ID != ''
     environment: release
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 30
     permissions:
       contents: read
@@ -490,7 +490,7 @@ jobs:
     needs: [build, package, publish]
     if: always() && needs.publish.result == 'success' && vars.CHOCOLATEY_ENABLED == 'true'
     environment: release
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 15
     permissions:
       contents: read
