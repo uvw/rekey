@@ -25,7 +25,7 @@
     <summary>Makes a Mac keyboard behave like macOS on Windows.</summary>
     <description><![CDATA[Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd+C copies, Cmd+Q quits, and Caps Lock switches the input language. On a PC keyboard, Cmd is the Windows key and Option is left Alt. It's one small program with a tray icon.
 
-Rekey runs on 64-bit Windows 11 for the signed-in user, without administrator rights. The package starts it for the user at the desktop after an install, and again after an upgrade if it was running there. An upgrade stops Rekey for every user signed in to the PC; the others start it again themselves. Its settings window turns on Start with Windows. Rekey checks for new versions once a day and tells you to run `choco upgrade rekey` once Chocolatey has approved one.
+Rekey runs on 64-bit Windows 11 for the signed-in user, without administrator rights. The package starts it for the user at the desktop after an install, and again after an upgrade if it was running there. An upgrade stops Rekey for every user signed in to the PC; the others start it again themselves. Turn on Start with Windows in its settings. Rekey checks for new versions once a day and tells you to run `choco upgrade rekey` once Chocolatey has approved one.
 
 ## Package parameters
 
