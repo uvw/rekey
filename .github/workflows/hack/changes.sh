@@ -61,7 +61,8 @@ changes() {
   files=$(git diff --name-only "$base" HEAD)
   match() { if grep -qE "$2" <<<"$files"; then out "$1" true; else out "$1" false; fi; }
   local ci='\.github/workflows/(ci\.yml|hack/changes\.sh)$'
-  match rust "^(crates/|assets/|third_party/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|$ci)"
+  # A test compares the Store package's languages with the app's.
+  match rust "^(crates/|assets/|installer/msix/AppxManifest\.xml$|third_party/|\.cargo/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|rustfmt\.toml$|$ci)"
   match notices "^(crates/[^/]+/Cargo\.toml$|Cargo\.(toml|lock)$|rust-toolchain\.toml$|tools/about/|docs/third-party-notices\.md$|$ci)"
   # site/src/pages.ts lists the repository files the site reads.
   match site "^(site/|docs/(design|security|privacy)\.md$|tools/\.nvmrc$|\.github/release-please-manifest\.json$|\.github/workflows/pages\.yml$|$ci)"

@@ -355,6 +355,22 @@ mod tests {
     }
 
     #[test]
+    fn the_store_package_declares_every_language() {
+        let manifest = include_str!("../../../installer/msix/AppxManifest.xml");
+        let declared: Vec<&str> = manifest
+            .split("<Resource Language=\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect();
+        // The first language is the package's default.
+        let codes = FILES.iter().map(|(code, _)| *code);
+        let expected: Vec<&str> = std::iter::once("en-us")
+            .chain(codes.filter(|code| *code != "en"))
+            .collect();
+        assert_eq!(declared, expected);
+    }
+
+    #[test]
     fn product_and_key_names_stay() {
         for (code, table) in tables() {
             if *code == PSEUDO {

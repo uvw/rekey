@@ -9,8 +9,9 @@ Store submission, in the order Partner Center asks for them. The listing is
 identity, and the package build.
 
 Partner Center's limits are in brackets after each field, as Microsoft Learn
-gives them. Each section links the Learn page it follows. The listing is in
-English only, because the package declares only `en-us`.
+gives them or the live form shows them. Each section links the Learn page it
+follows. The package declares the app's 18 languages, and the listing is in
+English only.
 
 Start the submission under `Apps and games`, Rekey for Mac Keyboards,
 `Start your submission`. Partner Center saves each page as you go.
@@ -124,10 +125,14 @@ Source: [Upload app packages][upload-app-packages].
 
 2. Partner Center reads the architecture (x64) and the device family from the
    package. Its version ends in `.0`, which the Store requires.
-3. Device family availability: **Windows 10/11 Desktop** is checked and the
+3. The package's 18 languages come from `installer/msix/AppxManifest.xml`, with
+   `en-us` as the default. The Store page lists them as the app's languages. A
+   test in `crates/rekey-settings/src/i18n.rs` keeps them in step with the app's
+   translations.
+4. Device family availability: **Windows 10/11 Desktop** is checked and the
    others can't be. The package's minimum version, 10.0.22000.0, keeps it to
    Windows 11.
-4. Uncheck **Let Microsoft decide whether to make the app available to any
+5. Uncheck **Let Microsoft decide whether to make the app available to any
    future device families**. Rekey needs a desktop and a low-level keyboard
    hook, which a future device family may not have.
 
@@ -136,8 +141,11 @@ submission.
 
 ## Store listings
 
-Source: [Create Store listings][add-and-edit-store-listing-info]. Add one
-language, English (United States), and fill in its listing.
+Source: [Create Store listings][add-and-edit-store-listing-info]. Uploading the
+package adds a listing for each of its 18 languages, and each one left there
+needs its own description and screenshots. Under **Add/remove languages**,
+remove every language except English (United States), select **Save**, and fill
+in that listing. Removing a listing leaves the package's languages as they are.
 
 ### Product name
 
@@ -245,17 +253,16 @@ None.
 
 ### Supplemental fields
 
-| Field                          | Value                                                            |
-| ------------------------------ | ---------------------------------------------------------------- |
-| Short title [50]               | Rekey                                                            |
-| Sort title [255]               | Empty                                                            |
-| Voice title [255]              | Empty                                                            |
-| Short description [1,000]      | The text below                                                   |
-| Additional system requirements | Minimum: the text below. Recommended: empty.                     |
-| Keywords                       | The seven below                                                  |
-| Copyright and trademark [200]  | Copyright (c) 2026 Max Kostovetski. MIT license. (48 characters) |
-| Additional license terms       | `https://github.com/uvw/rekey/blob/main/LICENSE`                 |
-| Developed by [255]             | Max Kostovetski                                                  |
+| Field                         | Value                                                            |
+| ----------------------------- | ---------------------------------------------------------------- |
+| Short title [50]              | Rekey                                                            |
+| Sort title [255]              | Empty                                                            |
+| Voice title [255]             | Empty                                                            |
+| Short description [1,000]     | The text below                                                   |
+| Keywords                      | The seven below                                                  |
+| Copyright and trademark [200] | Copyright (c) 2026 Max Kostovetski. MIT license. (48 characters) |
+| Additional license terms      | `https://github.com/uvw/rekey/blob/main/LICENSE`                 |
+| Developed by [255]            | Max Kostovetski                                                  |
 
 Short description [1,000; keep it under 270] 185 characters:
 
@@ -263,12 +270,8 @@ Short description [1,000; keep it under 270] 185 characters:
 Mac shortcuts on Windows. Cmd+C copies, Cmd+Q quits, Option+arrows move by word, and Caps Lock switches the input language, for a Mac keyboard on a PC or a KVM switch shared with a Mac.
 ```
 
-Additional system requirements, Minimum hardware [11 items, 200 characters each]
-one item, 84 characters:
-
-```text
-A keyboard. A Mac keyboard fits best; on a PC keyboard, the Windows key acts as Cmd.
-```
+Learn also describes text fields for additional system requirements. The live
+form has none.
 
 Keywords [up to 7, 40 characters each, 21 words in all] 16 words. Store Policy
 10.1.3 rules out other products' titles, so none names macOS.
@@ -292,7 +295,8 @@ app passes certification, select **Publish now** at the moment you choose.
 
 ### Notes for certification
 
-[No limit given] Paste this:
+[6,000] These go on the **Additional Testing Information** page, in its
+description field. Paste this, then select **Save description**:
 
 ```text
 Rekey is a keyboard remapper for people who use a Mac keyboard, or Mac habits, on Windows 11. It has no main window: it runs in the notification area and changes what shortcuts do in every app until the user pauses or quits it.
