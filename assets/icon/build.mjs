@@ -1,5 +1,6 @@
 // Draws Rekey's icon at every size, then writes the SVGs beside this script, the site's copy,
-// crates/rekey/assets/rekey.ico, and the tray art in crates/rekey/src/tray/art.rs.
+// crates/rekey/assets/rekey.ico, the tray art in crates/rekey/src/tray/art.rs, and the Store
+// package's logos in installer/msix/Assets.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,20 @@ const root = join(here, "..", "..");
 const VIOLET = [0xa8, 0x55, 0xf7];
 const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
 const TRAY_SIZES = [16, 20, 24, 32, 40, 48];
+// The Store package's logos at scale 100, as [name, width, height, frame, top]: the icon's
+// 256-pixel frame drawn at `frame` pixels, centered across and `top` pixels down. Each is
+// written at every scale in MSIX_SCALES, and Square44x44Logo also at every target size, plated
+// and unplated, for the taskbar and Start.
+const MSIX_LOGOS = [
+  ["Square44x44Logo", 44, 44, 44, 0],
+  ["Square150x150Logo", 150, 150, 100, 25],
+  ["Wide310x150Logo", 310, 150, 100, 25],
+  ["StoreLogo", 50, 50, 50, 0],
+];
+const MSIX_SCALES = [100, 125, 150, 200, 400];
+const MSIX_TARGET_SIZES = [
+  16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256,
+];
 // Samples per pixel along each axis when measuring coverage.
 const SAMPLES = 16;
 
@@ -144,7 +159,12 @@ function glyph(size) {
   return loopCmd(128 * k, 132 * k, 26 * k, 24 * k, 22 * k, 20 * k, 44);
 }
 
+const measured = new Map();
 function measure(size) {
+  if (!measured.has(size)) measured.set(size, measureUncached(size));
+  return measured.get(size);
+}
+function measureUncached(size) {
   const shape = glyph(size);
   const out = [];
   for (let y = 0; y < size; y++) {
@@ -162,12 +182,15 @@ function measure(size) {
   return out;
 }
 
-// The app icon as straight-alpha RGBA: the glyph in violet.
-function appPixels(size) {
-  const rgba = Buffer.alloc(size * size * 4);
+// The app icon as straight-alpha RGBA: the glyph in violet, its `size` frame placed at
+// `left`, `top` on a clear `width` by `height` image.
+function appPixels(size, width = size, height = size, left = 0, top = 0) {
+  const rgba = Buffer.alloc(width * height * 4);
   measure(size).forEach((cover, i) => {
     if (cover === 0) return;
-    rgba.set([...VIOLET, Math.round(cover * 255)], i * 4);
+    const x = left + (i % size);
+    const y = top + Math.floor(i / size);
+    rgba.set([...VIOLET, Math.round(cover * 255)], (y * width + x) * 4);
   });
   return rgba;
 }
@@ -190,14 +213,15 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
   return Buffer.concat([head, data, crc]);
 }
-function png(size, rgba) {
+function png(size, rgba, height = size) {
+  const width = size;
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header.set([8, 6, 0, 0, 0], 8);
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y++)
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+  const raw = Buffer.alloc(height * (width * 4 + 1));
+  for (let y = 0; y < height; y++)
+    rgba.copy(raw, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
@@ -259,6 +283,31 @@ use super::Art;
 pub const ART: [Art; ${TRAY_SIZES.length}] = [\n${arts}];\n`;
 }
 
+// Names follow MRT's qualifiers, and installer/build.ps1 indexes them into resources.pri.
+function msixLogos() {
+  const logos = {};
+  for (const [name, width, height, frame, top] of MSIX_LOGOS) {
+    for (const scale of MSIX_SCALES) {
+      const k = scale / 100;
+      const [w, h, f] = [width, height, frame].map((n) => Math.round(n * k));
+      const pixels = appPixels(
+        f,
+        w,
+        h,
+        Math.floor((w - f) / 2),
+        Math.round(top * k),
+      );
+      logos[`${name}.scale-${scale}.png`] = png(w, pixels, h);
+    }
+  }
+  for (const size of MSIX_TARGET_SIZES) {
+    const data = png(size, appPixels(size));
+    for (const form of ["", "_altform-unplated", "_altform-lightunplated"])
+      logos[`Square44x44Logo.targetsize-${size}${form}.png`] = data;
+  }
+  return logos;
+}
+
 mkdirSync(join(root, "crates", "rekey", "src", "tray"), { recursive: true });
 for (const size of ICO_SIZES)
   writeFileSync(join(here, `app-${size}.svg`), appSvg(size));
@@ -276,3 +325,7 @@ writeFileSync(
   join(root, "crates", "rekey", "src", "tray", "art.rs"),
   trayArt(),
 );
+const msixAssets = join(root, "installer", "msix", "Assets");
+mkdirSync(msixAssets, { recursive: true });
+for (const [file, data] of Object.entries(msixLogos()))
+  writeFileSync(join(msixAssets, file), data);
