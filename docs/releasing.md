@@ -38,22 +38,27 @@ signs it, and Windows won't install an unsigned MSIX.
    and, with `COPILOT_TOKEN` set, writes the [release notes](#release-notes),
    then pushes both to the pull request. Merging it tags the version and makes a
    draft release, and then release-please calls the release workflow.
-2. **Build** compiles `rekey.exe`. Beside it, **Approve** asks for your
-   approval, the only one the release needs. Every job that reads a secret waits
-   for it.
-3. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
+2. **Release eligibility** checks that the tag is a `vX.Y.Z` version on `main`,
+   and resolves the commit it names. Every later job checks out that commit, not
+   the tag.
+3. **CI** runs every job of `ci.yml` on that commit, with none skipped for the
+   files a change touched. Beside it, **Approve** asks for your approval, the
+   only one the release needs. Every job that reads a secret waits for it.
+4. **Build** compiles `rekey.exe` once CI passes.
+5. **Sign the exe** sends `rekey.exe` to SignPath, so the copy inside every
    package is signed. It skips until SignPath is set up.
-4. **Package** makes the ZIP, the setup program, the MSI, and the MSIX.
-5. **Sign the installers** sends the setup program and the MSI to SignPath. It
+6. **Package** makes the ZIP, the setup program, the MSI, and the MSIX.
+7. **Sign the installers** sends the setup program and the MSI to SignPath. It
    skips until SignPath is set up.
-6. **Sign updates** signs the setup program and the MSI with the update key.
-7. **Publish** writes `checksums.txt`, uploads the files to the draft, puts the
+8. **Sign updates** signs the setup program and the MSI with the update key.
+9. **Publish** writes `checksums.txt`, uploads the files to the draft, puts the
    release notes above the changelog list, and only then publishes the release
-   as the latest. It refuses to touch a release that's already published.
-   Without SignPath, its title ends in "beta" and its notes open with a line
-   saying the downloads aren't code-signed yet.
-8. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
-   side by side.
+   as the latest. It refuses to touch a release that's already published, and to
+   publish when the tag no longer names the commit the jobs built. Without
+   SignPath, its title ends in "beta" and its notes open with a line saying the
+   downloads aren't code-signed yet.
+10. **Website**, **Microsoft Store**, **winget**, and **Chocolatey** then run
+    side by side.
 
 Approve runs in the `release-approval` environment, which has you as its
 reviewer. Each job that reads a secret runs in the `release` environment, which
@@ -659,8 +664,8 @@ bash tools/release-setup.sh --dry-run
 Pass:
 
 1. actionlint prints nothing. It runs shellcheck on every `run:` script.
-2. Each zizmor run says "No findings to report". Three findings stay ignored by
-   inline comments: both `self-repository` uses and `secrets-inherit` in
+2. Each zizmor run says "No findings to report". Four findings stay ignored by
+   inline comments: the three `self-repository` uses and `secrets-inherit` in
    `release-please.yml`.
 3. check-jsonschema prints `ok` for both.
 4. The setup script's dry run has no "would" line.
@@ -809,11 +814,13 @@ Each run below starts from `main`. None tags or publishes anything.
    gh run download "$run" -D "$TEMP/rekey-dry-run"
    ```
 
-   Pass: Build and Package succeed. Approve, both SignPath jobs, Sign updates,
-   Publish, Website, Microsoft Store, winget, and Chocolatey skip, so no job
-   reached an environment or a secret, and GitHub asked for no approval. The
-   download holds `exe`, `webview2-loader`, `portable`, `installers`, and
-   `msix`. Install the setup program and the MSI from it, and test the MSIX as
+   Pass: Release eligibility, Build, and Package succeed. Each job under CI,
+   listed as `CI / <job>`, passes, and only `CI / Cargo.lock is current` skips.
+   Approve, both SignPath jobs, Sign updates, Publish, Website, Microsoft Store,
+   winget, and Chocolatey skip, so no job reached an environment or a secret,
+   and GitHub asked for no approval. The download holds `exe`,
+   `webview2-loader`, `portable`, `installers`, and `msix`. Install the setup
+   program and the MSI from it, and test the MSIX as
    [Testing the Store package](#testing-the-store-package) describes.
 
 2. **A dry run that signs:** this tests `REKEY_UPDATE_SIGNING_KEY` the way a
@@ -842,7 +849,10 @@ Each run below starts from `main`. None tags or publishes anything.
    `-f state=rejected -f comment='Reject test'` in place of the approval. Pass:
    Approve fails as rejected, the signing jobs and Publish skip, and the run
    ends in failure. Build and Package still succeed.
-4. **The branch rule:**
+4. **A tag that doesn't exist:**
+   `gh workflow run release.yml --ref main -f dry-run=true -f tag=v0.0.0`. Pass:
+   Release eligibility fails, and every other job skips.
+5. **The branch rule:**
 
    ```sh
    gh workflow run release.yml --ref test/ci-rust -f dry-run=true -f test-signing=true
