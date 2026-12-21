@@ -215,4 +215,6 @@ jobs:
     # A called job can only narrow these.
     permissions:
       actions: read # the SignPath jobs read artifacts
+      attestations: write # Attest provenance stores the attestation
       contents: write # Publish uploads the files, and Website pushes gh-pages
+      id-token: write # Attest provenance signs the attestation
