@@ -91,10 +91,11 @@ The Microsoft Store edition, listed as Rekey for Mac Keyboards, is coming. It's
 the same Rekey, signed by the Store, so SmartScreen doesn't warn. It differs
 from the GitHub downloads in three ways:
 
-1. **Files.** Windows keeps a Store app's files apart, under
-   `%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache`.
-   `Roaming\rekey` there holds `config.toml`, and `Local\rekey` holds the logs.
-   **Open config file** in the tray menu opens the right file.
+1. **Files.** If a GitHub copy left the folders above, the Store edition uses
+   them and keeps your settings. Otherwise Windows keeps its files apart, under
+   `%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache`:
+   `config.toml` in `Roaming\rekey`, and the logs in `Local\rekey`. **Open
+   config file** in the tray menu opens the right file.
 2. **Start with Windows** turns the app's startup task on and off, not a `Run`
    value. If you turn it off in Task Manager's **Startup apps**, turn it back on
    there.
@@ -214,7 +215,9 @@ Windows entry.
 ### Microsoft Store edition
 
 Uninstall it from **Settings** > **Apps** > **Installed apps**, or right-click
-it in the Start menu. Windows deletes its settings and logs with it.
+it in the Start menu. Windows deletes its settings and logs with it. If it used
+the folders a GitHub copy left, they stay: delete `%APPDATA%\rekey` and
+`%LOCALAPPDATA%\rekey` yourself.
 
 ### Portable ZIP
 

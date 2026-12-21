@@ -540,8 +540,10 @@ one would only open its settings.
       apps**, and starts it at the next sign-in.
    5. **Open config file** opens the copy under
       `%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache\Roaming\rekey`,
-      and an edit there applies within 2 seconds.
-   6. The logs appear under `...\LocalCache\Local\rekey`.
+      and an edit there applies within 2 seconds. If `%APPDATA%\rekey` already
+      existed, it opens the file there instead.
+   6. The logs appear under `...\LocalCache\Local\rekey`, or in
+      `%LOCALAPPDATA%\rekey` if that already existed.
 4. Run the Windows App Certification Kit on the package. It needs an
    administrator, so the `Windows App Certification Kit` job in
    `.github/workflows/admin.yml` runs it. To run it yourself, run

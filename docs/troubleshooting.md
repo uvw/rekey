@@ -194,7 +194,8 @@ Each keeps the previous file, ending in `.1`. Paste `%LOCALAPPDATA%\rekey` into
 File Explorer's address bar to open the folder. The logs hold no keys you press.
 
 The Microsoft Store edition keeps its logs in
-`%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache\Local\rekey`.
+`%LOCALAPPDATA%\Packages\MaxKostovetski.RekeyforMacKeyboards_ze7n70vv5w8nm\LocalCache\Local\rekey`,
+unless a GitHub copy left the folder above. It then uses that one.
 
 For a problem with pausing, focus, or stuck keys, turn on **Diagnostic logging**
 in settings, reproduce the problem, and turn it off. The log then says which app
