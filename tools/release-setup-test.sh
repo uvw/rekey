@@ -65,7 +65,6 @@ case "$*" in
 "api -i user") printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: public_repo, repo, workflow\r\n\r\n{}\n' ;;
 *"--jq"*"deployment-branch-policies"* | *"deployment-branch-policies --jq"*)
   printf 'branch:main|1\n'
-  [[ $* == *release-please/* ]] || printf 'tag:v*|2\n'
   ;;
 "api repos/"*"/environments/release-approval --jq"*) echo "1|false|true" ;;
 "api repos/"*"/environments/"*" --jq"*) echo "|false|true" ;;

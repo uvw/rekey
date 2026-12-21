@@ -302,12 +302,12 @@ The rest needs a public repository. Do these in order, from a Bash shell with
    so it keeps only the rules it names.
 
 5. **A ruleset for release tags.** Only an admin can create a `v*` tag, and
-   nobody can move or delete one unless an admin overrides it. The `release`
-   environment admits `v*` tags, so a tag anyone else pushed could otherwise run
-   an edited `release.yml` with the signing key. release-please creates the tag
-   with `RELEASE_PLEASE_TOKEN`, your fine-grained token, which acts as you, so
-   the admin bypass covers it. Without that secret, release-please falls back to
-   `GITHUB_TOKEN`, which can't create the tag.
+   nobody can move or delete one unless an admin overrides it. A release is
+   built from the commit its tag names, so the tag has to stay on the one you
+   approved. release-please creates the tag with `RELEASE_PLEASE_TOKEN`, your
+   fine-grained token, which acts as you, so the admin bypass covers it. Without
+   that secret, release-please falls back to `GITHUB_TOKEN`, which can't create
+   the tag.
 
    ```sh
    gh api -X POST repos/uvw/rekey/rulesets --input - <<'EOF'
@@ -429,18 +429,20 @@ environment, which every job that reads a secret waits for. The
 
 1. Under `Settings, Environments`, add an environment named `release`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags**
-   and add the branch `main` and the tag pattern `v*`. release-please calls the
-   release workflow from `main`.
+   and add the branch `main` only. release-please calls the release workflow
+   from `main`, and a run by hand starts there too, with the tag as an input.
+   Don't add `v*` tags: a run started on a tag uses that tag's own
+   `release.yml`, so an old tag could skip a protection added since.
 3. Add every secret below to this environment, not to the repository:
    `gh secret set <name> --env release`. Leave it without reviewers, or each job
    that reads a secret asks for its own approval.
-4. Add an environment named `release-approval` with the same deployment branches
-   and tags. Under **Required reviewers**, add yourself and leave self-review
-   allowed. It holds no secrets.
-5. Add a third environment, `release-please`, with no reviewers and the branch
-   `main` only. It holds the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets,
-   so the jobs that run on every push to `main` stay apart from the signing
-   secrets. The Dependabot notices workflow also commits with
+4. Add an environment named `release-approval` with the same deployment branch.
+   Under **Required reviewers**, add yourself and leave self-review allowed. It
+   holds no secrets.
+5. Add a third environment, `release-please`, with no reviewers and the same
+   deployment branch. It holds the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN`
+   secrets, so the jobs that run on every push to `main` stay apart from the
+   signing secrets. The Dependabot notices workflow also commits with
    `RELEASE_PLEASE_TOKEN`, since a commit made with `GITHUB_TOKEN` would start
    no CI run.
 
