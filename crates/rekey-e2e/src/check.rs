@@ -3,7 +3,7 @@
 use crate::notation::{Event, Input, Origin};
 use rekey_core::keys;
 
-/// The `dwExtraInfo` on the events the harness injects as typing. The harness tells rekey to
+/// The `dwExtraInfo` on the events the harness injects as typing. The harness tells Rekey to
 /// treat it as physical input.
 pub const HARNESS_TAG: usize = 0xE2E0_0001;
 /// The `dwExtraInfo` on the key taps that win the foreground. The harness's hook lets them
@@ -12,7 +12,7 @@ pub const FOCUS_TAG: usize = 0xE2E0_0002;
 /// The `dwExtraInfo` on the events the harness injects as another program, such as a
 /// Stream Deck. Rekey passes them through, and the harness's hook swallows them.
 pub const PROGRAM_TAG: usize = 0xE2E0_0003;
-/// The `dwExtraInfo` on rekey's own events.
+/// The `dwExtraInfo` on Rekey's own events.
 pub const REKEY_MARKER: usize = rekey_core::engine::MARKER;
 
 /// The daemon's log lines the harness waits for.

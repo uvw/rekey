@@ -1,4 +1,4 @@
-//! The run's full report, written beside rekey's log so a failed run can be read afterwards.
+//! The run's full report, written beside Rekey's log so a failed run can be read afterwards.
 //! A failed case gets its injected steps and every event the hooks recorded, on one clock.
 
 use crate::check::{self, Raw, StepTiming};
@@ -136,7 +136,7 @@ pub fn tally(outcomes: &[Outcome]) -> Vec<(&'static str, usize, usize)> {
 }
 
 /// Every case's result, and for a failed case its problems, steps, recorded events, and the
-/// lines rekey logged meanwhile.
+/// lines Rekey logged meanwhile.
 pub fn render(outcomes: &[Outcome], stop: Option<&Stop>, total: usize, header: &str) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "{header}\n");

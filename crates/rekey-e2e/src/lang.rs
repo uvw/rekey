@@ -1,5 +1,5 @@
-//! The input language hot key from `HKCU\Keyboard Layout\Toggle`, which decides what rekey sends
-//! for `CapsLock`.
+//! The input language hot key from `HKCU\Keyboard Layout\Toggle`, which decides what Rekey sends
+//! for Caps Lock.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LangHotkey {
@@ -28,7 +28,7 @@ impl LangHotkey {
         }
     }
 
-    /// What a `CapsLock` press should produce: the stream rekey sends, and the dry-run command
+    /// What a Caps Lock press should produce: the stream Rekey sends, and the dry-run command
     /// it logs instead when no hot key is set.
     pub fn switch(self) -> (&'static str, Option<&'static str>) {
         match self {

@@ -1,4 +1,4 @@
-//! The scratch rekey the harness tests: its data folder, config, log, and process.
+//! The scratch Rekey the harness tests: its data folder, config, log, and process.
 
 use crate::win::Job;
 use rekey_core::{Config, ipc};
@@ -23,7 +23,7 @@ pub fn write_config(dir: &Path, config: &Config) -> Result<(), String> {
 #[derive(Debug)]
 pub struct Instance {
     child: Child,
-    /// Kills rekey if the harness dies without cleaning up.
+    /// Kills Rekey if the harness dies without cleaning up.
     job: Job,
     log: PathBuf,
 }
@@ -117,7 +117,7 @@ impl Instance {
         Ok(child)
     }
 
-    /// Pauses or resumes rekey the way its tray menu does, and waits for the log to say so.
+    /// Pauses or resumes Rekey the way its tray menu does, and waits for the log to say so.
     pub fn set_paused(&mut self, paused: bool) -> Result<(), String> {
         let offset = self.log_len();
         crate::win::send_registered(
@@ -133,7 +133,7 @@ impl Instance {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    /// Asks rekey to quit, and kills it if it hasn't within two seconds.
+    /// Asks Rekey to quit, and kills it if it hasn't within two seconds.
     pub fn stop(&mut self) {
         if !self.running() {
             return;

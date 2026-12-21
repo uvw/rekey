@@ -2,8 +2,8 @@
 //!
 //! `+LWin` presses a key and `-LWin` releases it. An `o` prefix on a step injects it as
 //! another program would, rather than as typing. In a recorded stream a `p` prefix marks an
-//! event rekey passed through, `s` one rekey sent, `o` one the harness sent as another program
-//! that rekey passed through, and `?` one from outside the harness.
+//! event Rekey passed through, `s` one Rekey sent, `o` one the harness sent as another program
+//! that Rekey passed through, and `?` one from outside the harness.
 
 use rekey_core::keys::{self, letter};
 use std::fmt;
@@ -19,7 +19,7 @@ pub enum Input {
 pub enum Origin {
     Passed,
     Sent,
-    /// The harness sent it as another program, and rekey passed it through.
+    /// The harness sent it as another program, and Rekey passed it through.
     Program,
     Other,
 }
