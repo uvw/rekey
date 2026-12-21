@@ -267,16 +267,19 @@ jobs:
       # The runner image has no NSIS, so this fetches the pinned release and
       # checks it against the SHA-256 SourceForge lists for it. curl, since
       # SourceForge answers PowerShell's browser-like user agent with an HTML
-      # download page instead of the file. WiX installs from its nuget.org
-      # package, checked against its pinned SHA-256, with that package's folder
-      # as the only source.
+      # download page instead of the file. WiX and its Util extension install
+      # from their nuget.org packages, checked against their pinned SHA-256s,
+      # with those packages' folder as the only source. build.ps1 keeps the
+      # cached extension and accepts WiX 7's OSMF EULA, which the maintainer
+      # accepted: https://github.com/wixtoolset/wix/blob/main/OSMFEULA.txt
       - name: Install NSIS and WiX
         shell: pwsh
         env:
           NSIS_VERSION: "3.13"
           NSIS_SHA256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
-          WIX_VERSION: 6.0.2
-          WIX_SHA256: 13caed0aa86898c9952eb8ba82c6ac6b43d1575bb731ac848e5edf5490a10428
+          WIX_VERSION: 7.0.1
+          WIX_SHA256: 25209a1f73b20106621f11abe5e1a4e87c1d9f5c596795d246de7bb64446df17
+          WIX_UTIL_SHA256: e654f578e0a7d433819fe4cc343f9e37cb14f600fa061a6480857ba51334a075
         run: |
           $name = "nsis-$env:NSIS_VERSION"
           $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
@@ -288,18 +291,28 @@ jobs:
           Expand-Archive $zip $env:RUNNER_TEMP
           Join-Path $env:RUNNER_TEMP $name | Out-File -Append $env:GITHUB_PATH
           $source = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP wix-source)
-          $wix = Join-Path $source "wix.$env:WIX_VERSION.nupkg"
-          curl.exe -fsSL --retry 3 -o $wix "https://api.nuget.org/v3-flatcontainer/wix/$env:WIX_VERSION/wix.$env:WIX_VERSION.nupkg"
-          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download WiX $env:WIX_VERSION"; exit 1 }
-          if ((Get-FileHash $wix -Algorithm SHA256).Hash -ne $env:WIX_SHA256) {
-            Write-Error "WiX $env:WIX_VERSION doesn't match its SHA-256"; exit 1
+          $packages = @{ "wix" = $env:WIX_SHA256; "wixtoolset.util.wixext" = $env:WIX_UTIL_SHA256 }
+          foreach ($id in $packages.Keys) {
+            $nupkg = Join-Path $source "$id.$env:WIX_VERSION.nupkg"
+            curl.exe -fsSL --retry 3 -o $nupkg "https://api.nuget.org/v3-flatcontainer/$id/$env:WIX_VERSION/$id.$env:WIX_VERSION.nupkg"
+            if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download $id $env:WIX_VERSION"; exit 1 }
+            if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne $packages[$id]) {
+              Write-Error "$id $env:WIX_VERSION doesn't match its SHA-256"; exit 1
+            }
           }
-          $config = Join-Path $env:RUNNER_TEMP wix-nuget.config
+          # wix extension add reads nuget.config from its working folder.
+          $configDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP wix-config)
+          $config = Join-Path $configDir nuget.config
           "<configuration><packageSources><clear /><add key=`"wix`" value=`"$source`" /></packageSources></configuration>" |
             Out-File -Encoding utf8 $config
           dotnet tool install --global wix --version $env:WIX_VERSION --configfile $config
           if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't install WiX $env:WIX_VERSION"; exit 1 }
-          Join-Path $env:USERPROFILE ".dotnet\tools" | Out-File -Append $env:GITHUB_PATH
+          $tools = Join-Path $env:USERPROFILE ".dotnet\tools"
+          Push-Location $configDir
+          & (Join-Path $tools wix.exe) extension add -g -acceptEula wix7 "WixToolset.Util.wixext/$env:WIX_VERSION"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't add WixToolset.Util.wixext $env:WIX_VERSION"; exit 1 }
+          Pop-Location
+          $tools | Out-File -Append $env:GITHUB_PATH
       # The Store identity defaults to the one Partner Center gave the app;
       # repository variables override it.
       - name: Make the setup program, the MSI, and the MSIX

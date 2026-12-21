@@ -45,11 +45,16 @@ events while debugging; never leave it on.
 
 `installer/` holds the setup program, an NSIS script, and the MSI, a WiX source.
 Both install per user into `%LOCALAPPDATA%\Programs\Rekey` with no admin prompt.
-Building them needs [NSIS](https://nsis.sourceforge.io) 3 and the WiX .NET tool.
-NSIS can live in any folder: unzip its ZIP and pass `-Makensis`.
+Building them needs [NSIS](https://nsis.sourceforge.io) 3 and the WiX .NET
+tool 7. NSIS can live in any folder: unzip its ZIP and pass `-Makensis`. WiX 7
+runs only under its [Open Source Maintenance Fee EULA][osmf], which the
+maintainer accepted for Rekey, so `build.ps1` passes `-acceptEula wix7` to each
+`wix` command.
+
+[osmf]: https://github.com/wixtoolset/wix/blob/main/OSMFEULA.txt
 
 ```powershell
-dotnet tool install --global wix --version 6.0.2
+dotnet tool install --global wix --version 7.0.1
 cargo build --release --locked -p rekey
 pwsh installer/build.ps1 -Makensis <nsis folder>\makensis.exe
 pwsh installer/test.ps1 -Makensis <nsis folder>\makensis.exe

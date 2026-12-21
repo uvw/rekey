@@ -23,12 +23,9 @@ cd "$(dirname "$0")/../../.."
 
 # Each pin: the tool, where its releases are, the key that holds the version,
 # the action whose step holds that key (or - for a key anywhere in the file),
-# and a checksum pinned beside the version (or -). A source is a GitHub
-# repository, nuget:PACKAGE, or sourceforge:PROJECT/FOLDER. nuget:PACKAGE@N
-# compares only with major version N.
-#
-# WiX stays on 6: WiX 7's builds require accepting the Open Source Maintenance
-# Fee EULA, and the maintainer chose not to (docs/releasing.md).
+# and the checksums pinned beside the version, separated by commas (or -). A
+# source is a GitHub repository, nuget:PACKAGE, or sourceforge:PROJECT/FOLDER.
+# nuget:PACKAGE@N compares only with major version N.
 pins=(
   "gitleaks gitleaks/gitleaks GITLEAKS_VERSION - GITLEAKS_SHA256"
   "cargo-about EmbarkStudios/cargo-about CARGO_ABOUT_VERSION - CARGO_ABOUT_SHA256"
@@ -36,7 +33,7 @@ pins=(
   "komac russellbanks/Komac komac_version - komac_sha256"
   "msstore microsoft/msstore-cli MSSTORE_VERSION - MSSTORE_SHA256"
   "PSScriptAnalyzer PowerShell/PSScriptAnalyzer PSSCRIPTANALYZER_VERSION - PSSCRIPTANALYZER_SHA256"
-  "WiX nuget:wix@6 WIX_VERSION - WIX_SHA256"
+  "WiX nuget:wix WIX_VERSION - WIX_SHA256,WIX_UTIL_SHA256"
   "cargo-deny EmbarkStudios/cargo-deny CARGO_DENY_VERSION - CARGO_DENY_SHA256"
   "NSIS sourceforge:nsis/NSIS%203 NSIS_VERSION - NSIS_SHA256"
   "minisign jedisct1/minisign MINISIGN_VERSION - MINISIGN_SHA256"
@@ -111,7 +108,7 @@ for pin in "${pins[@]}"; do
       wanted=${newest#v}
       [[ $current != v* ]] || wanted=v$wanted
       where="\`$file:$line\`"
-      [[ $checksum == - ]] || where="$where, with \`$checksum\`"
+      [[ $checksum == - ]] || where="$where, with \`${checksum//,/\` and \`}\`"
       while IFS= read -r also; do
         [[ -z $also ]] || where="$where, \`$also\`"
       done < <(mentions "$tool" "${current#v}")
