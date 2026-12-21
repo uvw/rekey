@@ -12,15 +12,16 @@ it links.
 
 ## Which one to use
 
-| You want to                                               | Use                                                                            |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Turn one or two keys into others                          | SharpKeys, or PowerToys if you don't want to sign out                          |
-| Change a few shortcuts, or give one app its own           | PowerToys                                                                      |
-| Type text or start an app with a shortcut                 | PowerToys                                                                      |
-| Write macros, or rules with conditions                    | AutoHotkey                                                                     |
-| Remap keys in administrator windows                       | SharpKeys, PowerToys run as administrator, or AutoHotkey with UI access        |
-| Remap keys on Windows 10                                  | [PowerToys][pt-install], [SharpKeys][sk-windows], or [AutoHotkey][ahk-program] |
-| Use a Mac's shortcuts on Windows 11 without building them | Rekey                                                                          |
+| You want to                                               | Use                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Turn one or two keys into others                          | SharpKeys, or PowerToys if you don't want to sign out                           |
+| Change a few shortcuts, or give one app its own           | PowerToys                                                                       |
+| Type text or start an app with a shortcut                 | PowerToys                                                                       |
+| Write macros, or rules with conditions                    | AutoHotkey                                                                      |
+| Remap keys in administrator windows                       | SharpKeys, PowerToys run as administrator, or AutoHotkey with UI access         |
+| Remap keys on Windows 10                                  | [PowerToys][pt-install], [SharpKeys][sk-windows], or [AutoHotkey][ahk-program]  |
+| Keep your remaps on a PC you play online games on         | Rekey, which pauses itself in games, or SharpKeys, which leaves nothing running |
+| Use a Mac's shortcuts on Windows 11 without building them | Rekey                                                                           |
 
 ## PowerToys Keyboard Manager
 
@@ -65,6 +66,11 @@ two][sk-will].
 and mouse buttons][ahk-remap], send text, run programs, and act differently in
 each window. It can do most of what Rekey does, if you write it.
 
+- **Anti-cheat software doesn't like it.** A script can automate play, so some
+  games refuse to run beside it. AutoHotkey's docs say there's [a high chance it
+  won't work][ahk-games] with a game that has cheat prevention. Battlefield 6
+  [shows a warning at startup][ea-bf6] that AutoHotkey can't be used at the same
+  time as the game. Close your scripts before you play.
 - **You write and maintain the script.** Remapping one key takes one line. A
   full Mac set, with app switching and text navigation, takes many.
 - **Administrator windows need an extra step.** Run the script [with UI
@@ -81,6 +87,10 @@ the input language. In File Explorer and Windows Terminal, a few shortcuts
 follow Finder and the Mac's Terminal. [Shortcuts](/rekey/shortcuts/) lists them
 all.
 
+- **It steps aside in games.** In a full-screen game from Steam, Epic, GOG, or
+  Xbox, it pauses its shortcuts by itself. It has no scripts or macros, so it
+  can't automate play. [Games and anti-cheat](#games-and-anti-cheat) has the
+  details and the limits.
 - **No remaps of your own.** You can switch groups of shortcuts off, and that's
   all.
 - **Windows 11 on x64 only.**
@@ -96,12 +106,10 @@ all.
 Online games set their own rules for software that sends key presses, and some
 refuse to run beside it.
 
-- **AutoHotkey** can automate input. Its docs say there's [a high chance it
-  won't work][ahk-games] with a game that uses an anti-cheat such as GameGuard.
-  EA's [August 2026 post about Battlefield 6][ea-bf6] shows a startup warning
-  that AutoHotkey can't be used at the same time as the game. The post also
-  lists kinds of remapping software that game prohibits, such as software that
-  emulates input devices to get around anti-cheat checks.
+- **AutoHotkey** can automate play, and some games don't allow it, as
+  [its section](#autohotkey) says. EA's [August 2026 post about Battlefield
+  6][ea-bf6] also lists kinds of remapping software that game prohibits, such as
+  software that emulates input devices to get around anti-cheat checks.
 - **SharpKeys** leaves nothing running while you play.
 - **Rekey** was designed with online games in mind. It has no kernel driver,
   virtual input device, scripts, or macros, and needs no admin rights. In a
