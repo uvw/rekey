@@ -83,6 +83,17 @@ the key file `REKEY_INSTALL_TEST_KEY` names, and asks the server
 `REKEY_INSTALL_TEST_ORIGIN` names instead of GitHub. A release build with it
 fails to compile, and a test in `rekey-core` checks that no build turns it on.
 
+`pwsh installer/test-elevated.ps1` starts `installtest` copies as administrator,
+behind one UAC prompt: `rekey.exe` itself, the MSIX signed with a throwaway
+certificate and sideloaded, and, when Chocolatey is installed, a local package
+that it installs, upgrades twice, and uninstalls, with the portable ZIP served
+from 127.0.0.1. With UAC on, each copy must start itself again through Explorer
+with `--relaunched` at medium integrity. With an elevated token that has no
+linked token, as with UAC off, it must run as it is and warn once. The script
+removes everything it made and writes `target\elevatedtest\report.txt`.
+`-DryRun` builds and prepares everything without elevating. The Admin workflow
+runs it on a hosted runner, whose job token is elevated with no linked token.
+
 ### Checking the Chocolatey and Scoop packages
 
 `installer/test-packages.ps1` checks the Chocolatey package and the Scoop
