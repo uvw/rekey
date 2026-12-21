@@ -143,3 +143,5 @@ export function headingSlug(heading: string): string {
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
     .replace(/\s/g, "-");
 }
+
+// CI check, never merged.
