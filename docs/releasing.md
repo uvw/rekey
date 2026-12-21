@@ -792,6 +792,10 @@ pin that's behind with every doc and script that names the same version, and
 closes it once none are. A pull request that changes `.github/` gets a dry run
 instead, which fails when a pin moved where the check can't find it.
 
+WiX stays on 6, and the check compares it only with WiX 6 releases. WiX 7's
+builds require accepting the Open Source Maintenance Fee EULA, and the
+maintainer chose not to.
+
 ```sh
 gh workflow run tool-pins.yml
 run=$(last_run tool-pins.yml); gh run watch "$run" --exit-status; run_jobs "$run"
