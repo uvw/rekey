@@ -26,7 +26,7 @@ jobs:
           # reran the checks.
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          pattern='^(feat|fix|docs|test|refactor|ci|chore)(\([a-z0-9-]+\))?!?: [a-z].*[^.]$'
+          pattern='^(feat|fix|perf|docs|test|refactor|ci|chore)(\([a-z0-9-]+\))?!?: [a-z].*[^.]$'
           [[ "$TITLE" =~ $pattern ]] && exit 0
           # Dependabot writes "Bump" with a capital, and has no setting to change it.
           dependabot='^(fix|chore|ci)\(deps(-dev)?\): Bump '
