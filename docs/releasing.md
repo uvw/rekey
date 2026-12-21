@@ -8,11 +8,10 @@ the Microsoft Store, winget, and Chocolatey. Each route needs a one-time setup
 first, listed below. A route that isn't set up yet skips itself, so a release
 still goes out with what is.
 
-The order chosen in
-[Signing and antivirus](research/signing-and-antivirus.md#decision): the
-Microsoft Store edition first, with unsigned GitHub downloads that SmartScreen
-warns about on first launch. SignPath signing and winget come once Rekey has
-users, and Chocolatey and Scoop once SignPath signs the releases.
+[Signing and antivirus](research/signing-and-antivirus.md#decision) sets the
+order: the Microsoft Store edition first, with unsigned GitHub downloads that
+SmartScreen warns about on first launch. SignPath signing and winget come once
+Rekey has users, and Chocolatey and Scoop once SignPath signs the releases.
 
 ## Release files
 
@@ -94,15 +93,14 @@ To release an existing tag by hand, run the workflow from the Actions tab with
 the tag as its input. It makes the draft release if there isn't one.
 
 To try the build and the installers without releasing, run it with **dry-run**
-checked. It runs Release eligibility, every CI job, Build, and Package, so
+checked. It runs only Release eligibility, every CI job, Build, and Package, so
 nothing is signed or published, and the run keeps the ZIP, the installers, and
 the MSIX as artifacts. A dry run can leave the tag empty to package the branch
-you run it on. Check **test-signing** as well to also run Approve and Sign
-updates, which keeps the signatures as an artifact too. Publish and everything
-after it still skip. Run it from `main`, since the environments take no other
-branch. A dry run never runs the SignPath jobs, with or without
-**test-signing**: their policy is for releases, and each request uses up an
-approval. The first release tests them.
+you run it on. Also check **test-signing** to run Approve and Sign updates and
+keep the signatures as an artifact. Publish and everything after it still skip.
+Run it from `main`, since the environments take no other branch. A dry run never
+runs the SignPath jobs, with or without **test-signing**: their policy is for
+releases, and each request uses up an approval. The first release tests them.
 
 A dry run with **test-signing** signs with the real update key, the same key
 every installed Rekey trusts. Its installers and their signatures are a valid
@@ -156,7 +154,7 @@ untrusted:
 5. The push job accepts only `CHANGELOG.md` and the notes for the release pull
    request's version.
 
-Notes are optional, and never hold up a release. Without the `COPILOT_TOKEN`
+Notes are optional and never hold up a release. Without the `COPILOT_TOKEN`
 secret the job skips itself with a notice. A failed run doesn't fail the
 workflow, and the formatted changelog still goes out. Without a notes file at
 the tag, or with one that fails its check, the release keeps release-please's
@@ -211,8 +209,8 @@ While the GitHub downloads are unsigned:
 The first submission to Microsoft, on 2026-12-20, came back with no detection
 and no telemetry indicators, and closed with no action. A clean build needs no
 submission. The Store package needs neither step, because Microsoft signs it.
-Once SignPath signs the releases, their publisher reputation carries over, so
-flags should become rare.
+Once SignPath signs the releases, SignPath's publisher reputation carries over,
+so flags should become rare.
 
 ## One-time setup
 
@@ -369,10 +367,10 @@ The rest needs a public repository. Do these in order, from a Bash shell with
     curl -fsS https://github.com/uvw/rekey/security/policy | grep -c 'docs/security.md'
     ```
 
-GitHub offers push rulesets, which refuse a push that adds a file by its name or
-size, only for private and internal repositories, so this public one has none.
-Secret scanning's push protection, from step 1, and the `*.key` line in
-`.gitignore` guard against a committed key instead.
+A push ruleset refuses a push that adds a file by its name or size. GitHub
+offers push rulesets only for private and internal repositories, so this public
+one has none. Secret scanning's push protection, from step 1, and the `*.key`
+line in `.gitignore` guard against a committed key instead.
 
 ### The setup script
 
@@ -438,8 +436,8 @@ environment, which every job that reads a secret waits for. The
    and tags. Under **Required reviewers**, add yourself and leave self-review
    allowed. It holds no secrets.
 5. Add a third environment, `release-please`, with no reviewers and the branch
-   `main` only, for the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets, so
-   the jobs that run on every push to `main` stay apart from the signing
+   `main` only. It holds the `RELEASE_PLEASE_TOKEN` and `COPILOT_TOKEN` secrets,
+   so the jobs that run on every push to `main` stay apart from the signing
    secrets. The Dependabot notices workflow also commits with
    `RELEASE_PLEASE_TOKEN`, since a commit made with `GITHUB_TOKEN` would start
    no CI run.
@@ -544,9 +542,10 @@ one would only open its settings.
    6. The logs appear under `...\LocalCache\Local\rekey`.
 4. Run the Windows App Certification Kit on the package. It needs an
    administrator, so the `Windows App Certification Kit` job in
-   `.github/workflows/admin.yml` runs it, or run `pwsh installer/wack.ps1` in an
-   admin PowerShell after `cargo build --release --locked -p rekey`. Store
-   certification runs similar tests.
+   `.github/workflows/admin.yml` runs it. To run it yourself, run
+   `pwsh installer/wack.ps1` in an admin PowerShell after
+   `cargo build --release --locked -p rekey`. Store certification runs similar
+   tests.
 5. Quit Rekey from its tray menu, then remove the package and the certificate,
    from the PowerShell that made it:
 
@@ -560,7 +559,7 @@ one would only open its settings.
 
 ### Update key
 
-The updater only installs files signed with the update key. Add the
+The updater installs only files signed with the update key. Add the
 `REKEY_UPDATE_SIGNING_KEY` secret to the `release` environment with
 `bash tools/release-setup.sh REKEY_UPDATE_SIGNING_KEY`, as
 [Contributing](contributing.md#release-signing) describes.
@@ -570,8 +569,8 @@ The updater only installs files signed with the update key. Add the
 SignPath Foundation signs open-source projects for free, but only public ones
 that are already released and have users. Until it's set up, both signing jobs
 skip, and each GitHub release goes out unsigned, so SmartScreen warns on first
-launch. It's a normal release, not a pre-release, because the updater reads only
-GitHub's latest release.
+launch. Each one is a normal release, not a pre-release, because the updater
+reads only GitHub's latest release.
 
 1. Apply at <https://signpath.org/apply> once Rekey has users.
 2. Add the [code signing policy](#code-signing-policy) to the README and the
@@ -668,12 +667,12 @@ a Start menu shortcut for all users. Then it starts Rekey, unless the install
 ran with `--params "/NoStart"` or without a desktop, such as one run as SYSTEM.
 Before an upgrade or uninstall, `chocolateybeforemodify.ps1` quits every
 `rekey.exe` that runs from the package, and an upgrade starts Rekey again only
-when it was running. Uninstalling removes the shortcut, and the Start with
-Windows value only when the account that uninstalls is the one signed in at the
-desktop.
+when it was running. Uninstalling removes the shortcut. It removes the Start
+with Windows value only when the account that uninstalls is the one signed in at
+the desktop.
 
-Chocolatey runs elevated and Rekey doesn't, so the script starts `rekey.exe`
-elevated and Rekey starts itself again through Explorer as the signed-in user,
+Chocolatey runs elevated and Rekey doesn't. The script starts `rekey.exe`
+elevated, and Rekey starts itself again through Explorer as the signed-in user,
 as [Run as administrator](design.md#windows-side) describes. With
 over-the-shoulder elevation, where another account approved the prompt, Rekey
 still starts for the person at the keyboard. The install script never writes
@@ -710,9 +709,9 @@ moderator's questions arrive by email.
 
 `installer/scoop/rekey.json` is the manifest for Scoop's
 [Extras bucket](https://github.com/ScoopInstaller/Extras). It writes
-`rekey.managed` before installing, adds a Start menu shortcut, has no `bin`,
-since Rekey is a tray app, and persists nothing, since the config lives in
-`%APPDATA%`. Before an uninstall it quits Rekey. Scoop won't update an app
+`rekey.managed` before installing and adds a Start menu shortcut. It has no
+`bin`, since Rekey is a tray app, and persists nothing, since the config lives
+in `%APPDATA%`. Before an uninstall it quits Rekey. Scoop won't update an app
 that's running, so Rekey's Updates card asks Scoop users to quit it first.
 
 It needs no workflow job. Extras takes a new manifest only through a pull
@@ -724,7 +723,7 @@ Extras turns down pull requests that only bump the version. To submit it:
 1. Open a "Package Request" issue on ScoopInstaller/Extras and wait for a
    maintainer to accept it. Its criteria ask for a project that's "reasonably
    well-known and widely used", which for a GitHub project means at least 100
-   stars or 50 forks, so wait for that. Its answers:
+   stars or 50 forks, so wait for that. The issue's answers:
 
    | Field                                | Answer                                                                                                                                        |
    | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1072,7 +1071,7 @@ Self-update has its own tests in `crates/rekey/src/update.rs`, from the check to
 the installer's quiet command, and `installer/test-update.ps1` runs the real
 setup program and MSI through `rekey.exe update install` against a fake release
 signed by a throwaway key. Neither checks the release key or GitHub's download
-redirects. So for the first release after 1.0.0, before you announce it, install
+redirects. For the first release after 1.0.0, before you announce it, install
 1.0.0 with the setup program, select **Install** in settings, and check that
 Rekey comes back on the new version with no error in settings. Then uninstall it
 and do the same with the MSI.
