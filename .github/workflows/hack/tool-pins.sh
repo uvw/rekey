@@ -35,8 +35,9 @@ pins=(
   "zizmor zizmorcore/zizmor version zizmorcore/zizmor-action -"
   "komac russellbanks/Komac komac_version - komac_sha256"
   "msstore microsoft/msstore-cli MSSTORE_VERSION - MSSTORE_SHA256"
-  "PSScriptAnalyzer PowerShell/PSScriptAnalyzer PSSCRIPTANALYZER_VERSION - -"
-  "WiX nuget:wix@6 WIX_VERSION - -"
+  "PSScriptAnalyzer PowerShell/PSScriptAnalyzer PSSCRIPTANALYZER_VERSION - PSSCRIPTANALYZER_SHA256"
+  "WiX nuget:wix@6 WIX_VERSION - WIX_SHA256"
+  "cargo-deny EmbarkStudios/cargo-deny CARGO_DENY_VERSION - CARGO_DENY_SHA256"
   "NSIS sourceforge:nsis/NSIS%203 NSIS_VERSION - NSIS_SHA256"
   "minisign jedisct1/minisign MINISIGN_VERSION - MINISIGN_SHA256"
 )

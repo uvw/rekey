@@ -841,12 +841,13 @@ fault.
 ### Tool pins
 
 Dependabot can't see the tools the workflows download or pass to an action:
-gitleaks, cargo-about, zizmor, komac, the Microsoft Store CLI, PSScriptAnalyzer,
-WiX, NSIS, and minisign. `tool-pins.yml` checks each against its latest stable
-release every week. It keeps one issue labeled `tool-pins` open, listing each
-pin that's behind with every doc and script that names the same version, and
-closes it once none are. A pull request that changes `.github/` gets a dry run
-instead, which fails when a pin moved where the check can't find it.
+gitleaks, cargo-about, cargo-deny, zizmor, komac, the Microsoft Store CLI,
+PSScriptAnalyzer, WiX, NSIS, and minisign. `tool-pins.yml` checks each against
+its latest stable release every week. It keeps one issue labeled `tool-pins`
+open, listing each pin that's behind with every doc and script that names the
+same version, and closes it once none are. A pull request that changes
+`.github/` gets a dry run instead, which fails when a pin moved where the check
+can't find it.
 
 WiX stays on 6, and the check compares it only with WiX 6 releases. WiX 7's
 builds require accepting the Open Source Maintenance Fee EULA, and the

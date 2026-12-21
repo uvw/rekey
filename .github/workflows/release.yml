@@ -250,19 +250,33 @@ jobs:
         shell: pwsh
         env:
           PSSCRIPTANALYZER_VERSION: 1.25.0
+          PSSCRIPTANALYZER_SHA256: 14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60
         run: |
-          Install-PSResource PSScriptAnalyzer -Version $env:PSSCRIPTANALYZER_VERSION -Repository PSGallery -TrustRepository
+          # The PowerShell Gallery's package, checked against its pinned SHA-256,
+          # and loaded from where it's unpacked.
+          $nupkg = Join-Path $env:RUNNER_TEMP "PSScriptAnalyzer.zip"
+          curl.exe -fsSL --retry 3 -o $nupkg "https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$env:PSSCRIPTANALYZER_VERSION"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download PSScriptAnalyzer $env:PSSCRIPTANALYZER_VERSION"; exit 1 }
+          if ((Get-FileHash $nupkg -Algorithm SHA256).Hash -ne $env:PSSCRIPTANALYZER_SHA256) {
+            Write-Error "PSScriptAnalyzer $env:PSSCRIPTANALYZER_VERSION doesn't match its SHA-256"; exit 1
+          }
+          $module = Join-Path $env:RUNNER_TEMP "modules/PSScriptAnalyzer/$env:PSSCRIPTANALYZER_VERSION"
+          Expand-Archive $nupkg $module
+          Import-Module (Join-Path $module PSScriptAnalyzer.psd1)
           ./installer/test-packages.ps1
       # The runner image has no NSIS, so this fetches the pinned release and
       # checks it against the SHA-256 SourceForge lists for it. curl, since
       # SourceForge answers PowerShell's browser-like user agent with an HTML
-      # download page instead of the file.
+      # download page instead of the file. WiX installs from its nuget.org
+      # package, checked against its pinned SHA-256, with that package's folder
+      # as the only source.
       - name: Install NSIS and WiX
         shell: pwsh
         env:
           NSIS_VERSION: "3.13"
           NSIS_SHA256: ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8
           WIX_VERSION: 6.0.2
+          WIX_SHA256: 13caed0aa86898c9952eb8ba82c6ac6b43d1575bb731ac848e5edf5490a10428
         run: |
           $name = "nsis-$env:NSIS_VERSION"
           $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
@@ -273,7 +287,17 @@ jobs:
           }
           Expand-Archive $zip $env:RUNNER_TEMP
           Join-Path $env:RUNNER_TEMP $name | Out-File -Append $env:GITHUB_PATH
-          dotnet tool install --global wix --version $env:WIX_VERSION
+          $source = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP wix-source)
+          $wix = Join-Path $source "wix.$env:WIX_VERSION.nupkg"
+          curl.exe -fsSL --retry 3 -o $wix "https://api.nuget.org/v3-flatcontainer/wix/$env:WIX_VERSION/wix.$env:WIX_VERSION.nupkg"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't download WiX $env:WIX_VERSION"; exit 1 }
+          if ((Get-FileHash $wix -Algorithm SHA256).Hash -ne $env:WIX_SHA256) {
+            Write-Error "WiX $env:WIX_VERSION doesn't match its SHA-256"; exit 1
+          }
+          $config = Join-Path $env:RUNNER_TEMP wix-nuget.config
+          "<configuration><packageSources><clear /><add key=`"wix`" value=`"$source`" /></packageSources></configuration>" |
+            Out-File -Encoding utf8 $config
+          dotnet tool install --global wix --version $env:WIX_VERSION --configfile $config
           if ($LASTEXITCODE -ne 0) { Write-Error "Couldn't install WiX $env:WIX_VERSION"; exit 1 }
           Join-Path $env:USERPROFILE ".dotnet\tools" | Out-File -Append $env:GITHUB_PATH
       # The Store identity defaults to the one Partner Center gave the app;
