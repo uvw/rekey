@@ -773,7 +773,7 @@ mod tests {
 
         #[test]
         fn watching_processes_leaks_no_handles() {
-            const ROUNDS: u32 = 20;
+            const ROUNDS: u32 = 100;
             let hwnd = window();
             let mut system = System::new(hwnd);
             // The thread pool starts its threads on the first rounds.
@@ -786,7 +786,8 @@ mod tests {
             }
             let after = handles();
             // Other tests run in this process meanwhile and open their own handles, so the
-            // check allows some drift. A leak adds at least one handle a round.
+            // check allows some drift, which reached 22 handles on a CI runner. A leak adds at
+            // least one handle a round, so 100 rounds put it well past the drift.
             assert!(
                 after < before + ROUNDS / 2,
                 "{before} handles before, {after} after {ROUNDS} rounds"
