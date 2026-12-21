@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rekey: Mac shortcuts on Windows</title>
+    <meta name="description" content="Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, Caps Lock for the input language, and a pause for games. Free and open source.">
+    <link rel="canonical" href="https://uvw.github.io/rekey/">
+    <link rel="sitemap" href="/rekey/sitemap-index.xml">
+    <link rel="icon" href="/rekey/assets/icon.svg" type="image/svg+xml">
+
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Rekey">
+    <meta property="og:title" content="Rekey: Mac shortcuts on Windows">
+    <meta property="og:description" content="Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, Caps Lock for the input language, and a pause for games. Free and open source.">
+    <meta property="og:url" content="https://uvw.github.io/rekey/">
+    <meta property="og:image" content="https://uvw.github.io/rekey/_astro/settings-dark.ezuH_re0.png">
+    <meta property="og:image:width" content="1482">
+    <meta property="og:image:height" content="709">
+    <meta property="og:image:alt" content="Rekey's settings window in dark mode, on its Shortcuts page. Rekey is running, and each shortcut group, from Cmd as Ctrl to Copy in Terminal, has its own switch.">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Rekey: Mac shortcuts on Windows">
+    <meta name="twitter:description" content="Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, Caps Lock for the input language, and a pause for games. Free and open source.">
+    <meta name="twitter:image" content="https://uvw.github.io/rekey/_astro/settings-dark.ezuH_re0.png">
+    <meta name="twitter:image:alt" content="Rekey's settings window in dark mode, on its Shortcuts page. Rekey is running, and each shortcut group, from Cmd as Ctrl to Copy in Terminal, has its own switch.">
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Rekey","description":"Rekey makes a Mac keyboard on Windows work the way it does on a Mac: Cmd shortcuts, Caps Lock for the input language, and a pause for games. Free and open source.","url":"https://uvw.github.io/rekey/","image":"https://uvw.github.io/rekey/_astro/settings-dark.ezuH_re0.png","screenshot":"https://uvw.github.io/rekey/_astro/settings-dark.ezuH_re0.png","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 11","downloadUrl":"https://github.com/uvw/rekey/releases/latest","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":"https://github.com/uvw/rekey"}</script>
+    <script>
+      try {
+        const theme = localStorage.getItem("starlight-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+  <style>.keys[data-astro-cid-fcj2qg7l]{line-height:2.1;display:inline}.combo[data-astro-cid-fcj2qg7l]{vertical-align:baseline;white-space:nowrap;gap:.25rem;display:inline-flex}.key[data-astro-cid-fcj2qg7l]{border:1px solid var(--key-edge);background:var(--key);min-width:1.75em;height:1.75em;box-shadow:0 1.5px 0 var(--key-shadow);color:var(--key-text);font-family:var(--font);border-radius:.375em;place-items:center;padding:0 .45em;font-size:.875em;font-weight:600;line-height:1;display:inline-grid}.windows[data-astro-cid-fcj2qg7l] .key[data-astro-cid-fcj2qg7l]{box-shadow:none;background:0 0;border-style:dashed;font-weight:500}.key-name[data-astro-cid-fcj2qg7l]{clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;position:absolute;overflow:hidden}
+.brand-lockup[data-astro-cid-6xnqtudh]{color:var(--text);align-items:center;gap:.6rem;font-size:1.2rem;font-weight:700;display:inline-flex}img[data-astro-cid-6xnqtudh]{display:block}.site-footer[data-astro-cid-nns7i3if]{border-top:1px solid var(--line);padding-block:2rem;font-size:.9375rem;line-height:1.6}.site-footer[data-astro-cid-nns7i3if].docs{margin-top:2rem}.site-footer[data-astro-cid-nns7i3if] p[data-astro-cid-nns7i3if]{margin:0}.footer-grid[data-astro-cid-nns7i3if]{gap:1.25rem;display:grid}@media (width>=48rem){.footer-grid[data-astro-cid-nns7i3if]{grid-template-columns:1fr auto;align-items:start}}.brand[data-astro-cid-nns7i3if]{text-decoration:none}.site-footer[data-astro-cid-nns7i3if] [data-astro-cid-nns7i3if]:is(.footer-text,.legal){color:var(--dim);margin-top:.75rem}.footer-text[data-astro-cid-nns7i3if] a[data-astro-cid-nns7i3if]{color:inherit}.footer-links[data-astro-cid-nns7i3if]{flex-wrap:wrap;gap:.5rem 1.25rem;margin:0;padding:0;list-style:none;display:flex}.footer-links[data-astro-cid-nns7i3if] a[data-astro-cid-nns7i3if]{color:var(--text)}.legal[data-astro-cid-nns7i3if]{grid-column:1/-1;font-size:.8125rem}.site-header[data-astro-cid-fzpbxy5g].home{border-bottom:1px solid var(--line)}.site-header[data-astro-cid-fzpbxy5g].docs,.docs[data-astro-cid-fzpbxy5g] .header-row[data-astro-cid-fzpbxy5g]{height:100%}.header-row[data-astro-cid-fzpbxy5g]{justify-content:space-between;align-items:center;gap:1rem;min-height:3.5rem;display:flex}.brand[data-astro-cid-fzpbxy5g]{flex-shrink:0;text-decoration:none;display:inline-flex}.nav-list[data-astro-cid-fzpbxy5g]{flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0;padding:0;list-style:none;display:flex}.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g]{color:var(--dim);white-space:nowrap;align-items:center;gap:.4rem;font-size:.9375rem;text-decoration:none;display:inline-flex}.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g]:hover,.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g][aria-current=page]{color:var(--text)}.nav-github[data-astro-cid-fzpbxy5g] svg{display:block}@media (width<=47.99rem){.home[data-astro-cid-fzpbxy5g] .nav-section[data-astro-cid-fzpbxy5g]{display:none}}@media (width<=71.99rem){.docs[data-astro-cid-fzpbxy5g] .nav-section[data-astro-cid-fzpbxy5g]{display:none}}@media (width<=49.99rem){.docs[data-astro-cid-fzpbxy5g] .nav-github-item[data-astro-cid-fzpbxy5g]{display:none}}
+</style>
+<link rel="stylesheet" href="/rekey/_astro/landing.W8dyaUoO.css"><script type="module" src="/rekey/_astro/page.cNngjUgL.js"></script></head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header data-astro-cid-fzpbxy5g="true" class="site-header home">
+  <div class="header-row wrap" data-astro-cid-fzpbxy5g>
+    <a class="brand" href="/rekey/" aria-label="Rekey home" data-astro-cid-fzpbxy5g>
+      <span class="brand-lockup" data-astro-cid-6xnqtudh>
+  <img src="/rekey/assets/icon.svg" alt="" width="28" height="28" data-astro-cid-6xnqtudh>
+  <span data-astro-cid-6xnqtudh>Rekey</span>
+</span>
+    </a>
+    
+    <nav aria-label="Sections" data-astro-cid-fzpbxy5g>
+      <ul class="nav-list" data-astro-cid-fzpbxy5g>
+        <li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/shortcuts/" data-astro-cid-fzpbxy5g>
+                Shortcuts
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/#download" data-astro-cid-fzpbxy5g>
+                Download
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/design/" data-astro-cid-fzpbxy5g>
+                Design
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/security/" data-astro-cid-fzpbxy5g>
+                Security
+              </a>
+            </li>
+        <li class="nav-github-item" data-astro-cid-fzpbxy5g>
+          <a class="nav-github" href="https://github.com/uvw/rekey" data-astro-cid-fzpbxy5g>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+  <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path>
+</svg>
+            GitHub
+          </a>
+        </li>
+      </ul>
+    </nav>
+    
+  </div>
+</header>
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <p class="eyebrow">For a Mac keyboard on Windows</p>
+          <h1 id="hero-title">Mac shortcuts on Windows</h1>
+          <p class="lead">
+            Rekey makes Cmd, Option, and Caps Lock do what they do on a Mac. Share one keyboard
+            between a MacBook and a PC through a KVM switch, and every shortcut stays where your
+            hands expect it. On a PC keyboard, the Windows key is Cmd and left Alt is Option, so
+            Win+C copies.
+          </p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/uvw/rekey/releases/latest">Download Rekey</a>
+            <a class="button" href="/rekey/shortcuts/">Every shortcut</a>
+          </div>
+          <p class="facts">Free and open source · MIT license · Windows 11</p>
+        </div>
+        <figure class="shot">
+          <img src="/rekey/_astro/settings-dark.ezuH_re0.png" width="1482" height="709" alt="Rekey's settings window in dark mode, on its Shortcuts page. Rekey is running, and each shortcut group, from Cmd as Ctrl to Copy in Terminal, has its own switch." fetchpriority="high">
+        </figure>
+      </section>
+
+      <section id="shortcuts" class="section wrap" aria-labelledby="shortcuts-title">
+        <div class="section-head">
+          <h2 id="shortcuts-title">Shortcuts</h2>
+          <p>
+            Cmd plus any key sends Ctrl plus that key. Where a Mac does something else, Rekey
+            sends what Windows needs for the same result.
+          </p>
+        </div>
+        <ul class="keymap">
+          <li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>C</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>V</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Z</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Copy, paste, undo</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Ctrl</kbd><kbd class="key" data-astro-cid-fcj2qg7l>C</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Ctrl</kbd><kbd class="key" data-astro-cid-fcj2qg7l>V</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Ctrl</kbd><kbd class="key" data-astro-cid-fcj2qg7l>Z</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Q</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Quit the app</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Alt</kbd><kbd class="key" data-astro-cid-fcj2qg7l>F4</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Tab</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" title="Shift" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⇧</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Shift</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Tab</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">App switcher</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Alt</kbd><kbd class="key" data-astro-cid-fcj2qg7l>Tab</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, held while </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Cmd</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l> is</span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Space</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Spotlight</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Win</kbd><kbd class="key" data-astro-cid-fcj2qg7l>S</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" title="Left" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>←</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Left</span>
+              </kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" title="Right" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>→</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Right</span>
+              </kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Line start, line end</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Home</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>End</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Option" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌥</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Option</span>
+              </kbd><kbd class="key" title="Left" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>←</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Left</span>
+              </kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Option" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌥</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Option</span>
+              </kbd><kbd class="key" title="Right" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>→</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Right</span>
+              </kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Word left, word right</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Ctrl</kbd><kbd class="key" title="Left" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>←</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Left</span>
+              </kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Ctrl</kbd><kbd class="key" title="Right" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>→</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Right</span>
+              </kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" title="Shift" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⇧</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Shift</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>4</kbd>
+        </span><span class="keys-text" data-astro-cid-fcj2qg7l>, </span><span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" title="Shift" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⇧</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Shift</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>5</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Screenshot of an area</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Win</kbd><kbd class="key" data-astro-cid-fcj2qg7l>Shift</kbd><kbd class="key" data-astro-cid-fcj2qg7l>S</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Ctrl" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌃</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Ctrl</span>
+              </kbd><kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>Q</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Lock screen</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="keys-text" data-astro-cid-fcj2qg7l>Locks the PC</span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" title="Ctrl" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌃</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Ctrl</span>
+              </kbd><kbd class="key" title="Cmd" data-astro-cid-fcj2qg7l>
+                <span aria-hidden="true" data-astro-cid-fcj2qg7l>⌘</span>
+                <span class="key-name" data-astro-cid-fcj2qg7l>Cmd</span>
+              </kbd><kbd class="key" data-astro-cid-fcj2qg7l>R</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Run, like any Win+key</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Win</kbd><kbd class="key" data-astro-cid-fcj2qg7l>R</kbd>
+        </span>
+</span>
+                </span>
+              </li><li>
+                <span class="keymap-mac">
+                  <span class="keys mac" data-astro-cid-fcj2qg7l>
+  <span class="combo" data-astro-cid-fcj2qg7l>
+          <kbd class="key" data-astro-cid-fcj2qg7l>Caps Lock</kbd>
+        </span>
+</span>
+                </span>
+                <span class="keymap-does">Next input language</span>
+                <span class="keymap-sends">
+                  <span class="arrow" aria-label="sends">
+                    →
+                  </span>
+                  <span class="keys windows" data-astro-cid-fcj2qg7l>
+  <span class="keys-text" data-astro-cid-fcj2qg7l>Your language hot key</span>
+</span>
+                </span>
+              </li>
+        </ul>
+        <p class="more"><a href="/rekey/shortcuts/">Every shortcut and the rules behind them</a></p>
+      </section>
+
+      <section id="features" class="section wrap" aria-labelledby="features-title">
+        <h2 id="features-title">Features</h2>
+        <ul class="features">
+          <li>
+                <h3>Cmd is Cmd</h3>
+                <p>Both Windows keys act as Mac Cmd. Tapping Cmd alone does nothing, so the Start menu never opens by accident.</p>
+              </li><li>
+                <h3>Windows shortcuts stay</h3>
+                <p>Ctrl+Cmd+key sends Win+key. Ctrl+Cmd+V opens clipboard history, and Ctrl+Cmd+arrows snap windows.</p>
+              </li><li>
+                <h3>Caps Lock switches the language</h3>
+                <p>It sends the input language hot key Windows has set. Ctrl+Caps Lock toggles Caps Lock, which never turns on by itself.</p>
+              </li><li>
+                <h3>Games pause it</h3>
+                <p>In a full-screen game from Steam, Epic, GOG, or Xbox, every key but Caps Lock passes through unchanged, and Caps Lock still switches the language for chat. Add any other game to Excluded apps.</p>
+              </li><li>
+                <h3>Typography on Option</h3>
+                <p>Either Option key reaches the Birman layouts&#39; typography layer, as on a Mac. Right Alt is never touched.</p>
+              </li><li>
+                <h3>Small</h3>
+                <p>A few MB of memory while it runs. The settings window and the daily update check run as separate processes that exit when they&#39;re done.</p>
+              </li><li>
+                <h3>Keys stay on your PC</h3>
+                <p>Rekey writes no key it sees to disk, except in a debugging trace you turn on yourself. It goes online only to check GitHub for updates, and sends only its version: once a day while Updates is on, or when you select Check for updates or Install.</p>
+              </li><li>
+                <h3>Switch off what you don&#39;t want</h3>
+                <p>Each group of shortcuts has its own switch. The config is a TOML file you can edit by hand, and changes apply within 2 seconds.</p>
+              </li>
+        </ul>
+      </section>
+
+      <section id="why" class="section wrap" aria-labelledby="why-title">
+        <h2 id="why-title">Why Rekey</h2>
+        <div class="prose">
+          <p>
+            Your hands already know the Mac shortcuts. With Rekey they work on Windows too: Cmd+C
+            copies, Cmd+Tab switches apps, and Option+Left moves back a word.
+          </p>
+          <p>
+            Put one keyboard on a KVM switch between a MacBook and a PC. When you switch machines,
+            every shortcut stays where it was.
+          </p>
+          <p>
+            Rekey is one small tray app that uses a few MB of memory. It needs no driver and no admin
+            rights. It pauses in full-screen games from Steam, Epic, GOG, and Xbox, and in any app
+            you exclude.
+          </p>
+        </div>
+      </section>
+
+      <section id="download" class="section wrap" aria-labelledby="download-title">
+        <h2 id="download-title">Download and install</h2>
+        <div class="install">
+          <div>
+            <a class="button button-primary" href="https://github.com/uvw/rekey/releases/latest">Download the installer</a>
+            <ol class="steps">
+              <li>
+                Run the installer. It installs Rekey for your account only, so it needs no admin
+                rights, and adds Rekey to the Start menu.
+              </li>
+              <li>Choose whether Rekey starts with Windows. You can change this later in settings.</li>
+              <li>
+                Rekey starts and opens its settings with a welcome note. Its icon stays in the
+                notification area; select it to open settings again.
+              </li>
+            </ol>
+            <p class="smartscreen">
+              These downloads are a beta while they aren't code-signed, so Windows may show "Windows
+              protected your PC." Select <strong>More info</strong>, then <strong>Run anyway</strong>.
+              A Microsoft Store edition is coming.
+            </p>
+          </div>
+          <div class="install-side">
+            <h3>Other downloads</h3>
+            <ul class="other-downloads">
+              <li>
+                <a href="https://github.com/uvw/rekey/releases/latest">MSI package</a>
+                <p>
+                  Installs for your account only, with no options. Turn on Start with Windows in
+                  settings.
+                </p>
+              </li>
+              <li>
+                <a href="https://github.com/uvw/rekey/releases/latest">Portable ZIP</a>
+                <p>
+                  Runs from any folder. Unzip it, keep <code>WebView2Loader.dll</code> next to
+                  <code>rekey.exe</code>, and run <code>rekey.exe</code>.
+                </p>
+              </li>
+            </ul>
+            <dl class="install-notes">
+              <div>
+                <dt>Needs</dt>
+                <dd>Windows 11 on x64. No admin rights.</dd>
+              </div>
+              <div>
+                <dt>Check the download</dt>
+                <dd>
+                  Compare its SHA-256 with the release's <code>checksums.txt</code>. The
+                  <a href="/rekey/security/#checking-a-download">security page</a> shows how.
+                </dd>
+              </div>
+              <div>
+                <dt>Uninstall</dt>
+                <dd>
+                  Go to Settings &gt; Apps &gt; Installed apps, open the menu next to Rekey, and
+                  select Uninstall. Your settings and log stay for a reinstall unless you check
+                  <strong>Also delete my settings and log</strong>. The MSI always keeps them. For
+                  the portable ZIP, turn off Start with Windows, quit from the tray menu, and delete
+                  the folder.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section id="docs" class="section wrap" aria-labelledby="docs-title">
+        <h2 id="docs-title">Docs</h2>
+        <ul class="docs">
+          <li>
+                <a href="/rekey/shortcuts/">Shortcuts</a>
+                <p>Every shortcut Rekey changes, the rules behind them, and the groups.</p>
+              </li><li>
+                <a href="/rekey/design/">Design</a>
+                <p>How Rekey works: the key rules, game pausing, the engine, the Windows side, the config, and the limits.</p>
+              </li><li>
+                <a href="/rekey/security/">Security</a>
+                <p>How to report a vulnerability in Rekey, what it sends over the network, and how to check a download.</p>
+              </li><li>
+                <a href="/rekey/privacy/">Privacy</a>
+                <p>What Rekey stores on your PC, and why it sends nothing about you except its version to GitHub.</p>
+              </li><li>
+                <a href="https://github.com/uvw/rekey/blob/main/docs/contributing.md">Contributing</a>
+                <p>Build Rekey from source, run the checks, and send a change.</p>
+              </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer home" data-astro-cid-nns7i3if>
+  <div class="footer-grid wrap" data-astro-cid-nns7i3if>
+    <div data-astro-cid-nns7i3if>
+      <a class="brand" href="/rekey/" data-astro-cid-nns7i3if><span class="brand-lockup" data-astro-cid-6xnqtudh>
+  <img src="/rekey/assets/icon.svg" alt="" width="28" height="28" data-astro-cid-6xnqtudh>
+  <span data-astro-cid-6xnqtudh>Rekey</span>
+</span></a>
+      <p class="footer-text" data-astro-cid-nns7i3if>
+        Free and open source under the <a href="https://github.com/uvw/rekey/blob/main/LICENSE" data-astro-cid-nns7i3if>MIT license</a>.
+      </p>
+    </div>
+    <nav aria-label="Project links" data-astro-cid-nns7i3if>
+      <ul class="footer-links" data-astro-cid-nns7i3if>
+        <li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey" data-astro-cid-nns7i3if>GitHub</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/releases/latest" data-astro-cid-nns7i3if>Releases</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/discussions" data-astro-cid-nns7i3if>Questions and ideas</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/issues" data-astro-cid-nns7i3if>Report a problem</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/blob/main/docs/contributing.md" data-astro-cid-nns7i3if>Contributing</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="/rekey/privacy/" data-astro-cid-nns7i3if>Privacy</a>
+            </li>
+      </ul>
+    </nav>
+    <p class="legal" data-astro-cid-nns7i3if>
+      Rekey isn't affiliated with Apple or Microsoft.
+    </p>
+  </div>
+</footer>
+  </body>
+</html>

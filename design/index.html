@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz>
+	<head>
+		<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Design · Rekey</title><link rel="canonical" href="https://uvw.github.io/rekey/design/"/><link rel="sitemap" href="/rekey/sitemap-index.xml"/><link rel="shortcut icon" href="/rekey/assets/icon.svg" type="image/svg+xml"/><meta name="generator" content="Astro v7.4.13"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Design"/><meta property="og:type" content="article"/><meta property="og:url" content="https://uvw.github.io/rekey/design/"/><meta property="og:locale" content="en"/><meta property="og:description" content="How Rekey works: the key rules, game pausing, the engine, the Windows side, the config, and the limits."/><meta property="og:site_name" content="Rekey"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="How Rekey works: the key rules, game pausing, the engine, the Windows side, the config, and the limits."/>
+		
+		
+<script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script>
+		<link rel="stylesheet" href="/rekey/_astro/print.C9eyqPGL.css" media="print">
+	<link rel="stylesheet" href="/rekey/_astro/middleware.pB-ckzMG.css">
+<style>.brand-lockup[data-astro-cid-6xnqtudh]{color:var(--text);align-items:center;gap:.6rem;font-size:1.2rem;font-weight:700;display:inline-flex}img[data-astro-cid-6xnqtudh]{display:block}.site-footer[data-astro-cid-nns7i3if]{border-top:1px solid var(--line);padding-block:2rem;font-size:.9375rem;line-height:1.6}.site-footer[data-astro-cid-nns7i3if].docs{margin-top:2rem}.site-footer[data-astro-cid-nns7i3if] p[data-astro-cid-nns7i3if]{margin:0}.footer-grid[data-astro-cid-nns7i3if]{gap:1.25rem;display:grid}@media (width>=48rem){.footer-grid[data-astro-cid-nns7i3if]{grid-template-columns:1fr auto;align-items:start}}.brand[data-astro-cid-nns7i3if]{text-decoration:none}.site-footer[data-astro-cid-nns7i3if] [data-astro-cid-nns7i3if]:is(.footer-text,.legal){color:var(--dim);margin-top:.75rem}.footer-text[data-astro-cid-nns7i3if] a[data-astro-cid-nns7i3if]{color:inherit}.footer-links[data-astro-cid-nns7i3if]{flex-wrap:wrap;gap:.5rem 1.25rem;margin:0;padding:0;list-style:none;display:flex}.footer-links[data-astro-cid-nns7i3if] a[data-astro-cid-nns7i3if]{color:var(--text)}.legal[data-astro-cid-nns7i3if]{grid-column:1/-1;font-size:.8125rem}.site-header[data-astro-cid-fzpbxy5g].home{border-bottom:1px solid var(--line)}.site-header[data-astro-cid-fzpbxy5g].docs,.docs[data-astro-cid-fzpbxy5g] .header-row[data-astro-cid-fzpbxy5g]{height:100%}.header-row[data-astro-cid-fzpbxy5g]{justify-content:space-between;align-items:center;gap:1rem;min-height:3.5rem;display:flex}.brand[data-astro-cid-fzpbxy5g]{flex-shrink:0;text-decoration:none;display:inline-flex}.nav-list[data-astro-cid-fzpbxy5g]{flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0;padding:0;list-style:none;display:flex}.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g]{color:var(--dim);white-space:nowrap;align-items:center;gap:.4rem;font-size:.9375rem;text-decoration:none;display:inline-flex}.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g]:hover,.nav-list[data-astro-cid-fzpbxy5g] a[data-astro-cid-fzpbxy5g][aria-current=page]{color:var(--text)}.nav-github[data-astro-cid-fzpbxy5g] svg{display:block}@media (width<=47.99rem){.home[data-astro-cid-fzpbxy5g] .nav-section[data-astro-cid-fzpbxy5g]{display:none}}@media (width<=71.99rem){.docs[data-astro-cid-fzpbxy5g] .nav-section[data-astro-cid-fzpbxy5g]{display:none}}@media (width<=49.99rem){.docs[data-astro-cid-fzpbxy5g] .nav-github-item[data-astro-cid-fzpbxy5g]{display:none}}
+</style><script type="module" src="/rekey/_astro/page.cNngjUgL.js"></script></head>
+	<body data-astro-cid-g5ptsecz>
+		<a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a>
+		<div class="page sl-flex" data-astro-cid-yntsjkba>
+	<header class="header" data-astro-cid-yntsjkba><script type="module" src="/rekey/_astro/Search.astro_astro_type_script_index_0_lang.CdBKKUpG.js"></script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><div data-astro-cid-fzpbxy5g="true" class="site-header docs">
+  <div class="header-row" data-astro-cid-fzpbxy5g>
+    <a class="brand" href="/rekey/" aria-label="Rekey home" data-astro-cid-fzpbxy5g>
+      <span class="brand-lockup" data-astro-cid-6xnqtudh>
+  <img src="/rekey/assets/icon.svg" alt="" width="28" height="28" data-astro-cid-6xnqtudh>
+  <span data-astro-cid-6xnqtudh>Rekey</span>
+</span>
+    </a>
+    <div class="site-search" data-astro-cid-ktgj4fl6><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true">
+	<button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o>
+		<svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg>
+		<span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span>
+		<kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o>
+			<kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd>
+		</kbd>
+	</button>
+
+	<dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o>
+		<div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o>
+			
+			<button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>
+				Cancel
+			</button>
+			<div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div>
+		</div>
+	</dialog>
+</site-search>
+
+
+<script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script>
+
+</div>
+    <nav aria-label="Sections" data-astro-cid-fzpbxy5g>
+      <ul class="nav-list" data-astro-cid-fzpbxy5g>
+        <li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/shortcuts/" data-astro-cid-fzpbxy5g>
+                Shortcuts
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/#download" data-astro-cid-fzpbxy5g>
+                Download
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/design/" aria-current="page" data-astro-cid-fzpbxy5g>
+                Design
+              </a>
+            </li><li class="nav-section" data-astro-cid-fzpbxy5g>
+              <a href="/rekey/security/" data-astro-cid-fzpbxy5g>
+                Security
+              </a>
+            </li>
+        <li class="nav-github-item" data-astro-cid-fzpbxy5g>
+          <a class="nav-github" href="https://github.com/uvw/rekey" data-astro-cid-fzpbxy5g>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+  <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path>
+</svg>
+            GitHub
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="site-theme" data-astro-cid-ktgj4fl6><starlight-theme-select data-astro-cid-smhvfpqh="true">
+	
+	<label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb>
+	<span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span>
+	<span class="icon label-icon" data-astro-cid-2z5xp7gb>
+		
+			<svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg>
+			<svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg>
+			<svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg>
+		
+	</span>
+	<select autocomplete="off" data-astro-cid-2z5xp7gb>
+		<option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option>
+	</select>
+	<svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg>
+</label>
+</starlight-theme-select>
+
+
+<script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script>
+
+
+
+</div>
+  </div>
+</div></header>
+	<nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba>
+		<button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg>
+	<svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg>
+	<svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg>
+	<span class="sr-only" data-astro-cid-r2osgdlg>Menu</span>
+</button>
+		<script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script>
+		<script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true">
+			<div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0daf7g4" data-astro-cid-ipdry5cl="true">
+	<script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script>
+
+	<ul class="top-level" data-astro-cid-rmhv4bp6>
+	<li data-astro-cid-rmhv4bp6>
+		<a href="/rekey/#download" class="large" data-astro-cid-rmhv4bp6>
+				<span data-astro-cid-rmhv4bp6>Download and install</span>
+				
+			</a>
+	</li><li data-astro-cid-rmhv4bp6>
+		<a href="/rekey/shortcuts/" class="large" data-astro-cid-rmhv4bp6>
+				<span data-astro-cid-rmhv4bp6>Shortcuts</span>
+				
+			</a>
+	</li><li data-astro-cid-rmhv4bp6>
+		<a href="/rekey/design/" aria-current="page" class="large" data-astro-cid-rmhv4bp6>
+				<span data-astro-cid-rmhv4bp6>Design</span>
+				
+			</a>
+	</li><li data-astro-cid-rmhv4bp6>
+		<a href="/rekey/security/" class="large" data-astro-cid-rmhv4bp6>
+				<span data-astro-cid-rmhv4bp6>Security</span>
+				
+			</a>
+	</li>
+</ul>
+
+	<script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script>
+</sl-sidebar-state-persist>
+
+<div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh>
+	<div class="social-icons" data-astro-cid-p4azlveh>
+		<a href="https://github.com/uvw/rekey" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq>
+			<span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span>
+			<svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg>
+		</a>
+	</div>
+	<starlight-theme-select data-astro-cid-smhvfpqh="true">
+	
+	<label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb>
+	<span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span>
+	<span class="icon label-icon" data-astro-cid-2z5xp7gb>
+		
+			<svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg>
+			<svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg>
+			<svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg>
+		
+	</span>
+	<select autocomplete="off" data-astro-cid-2z5xp7gb>
+		<option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option>
+	</select>
+	<svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg>
+</label>
+</starlight-theme-select>
+
+
+<script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script>
+
+
+
+
+	
+
+
+</div></div></div>
+		</sl-sidebar-pane>
+	</nav>
+	<div class="main-frame" data-astro-cid-yntsjkba>
+			
+			<script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script>
+			<div class="lg:sl-flex" data-astro-cid-lrzkfocr>
+	<aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr>
+		<div class="right-sidebar" data-astro-cid-lrzkfocr>
+		<div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true">
+	<nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze>
+		<details id="starlight__mobile-toc" data-astro-cid-66cqc7ze>
+			<summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze>
+				<span class="toggle sl-flex" data-astro-cid-66cqc7ze>
+					On this page
+					<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg>
+				</span>
+				<span class="display-current" data-astro-cid-66cqc7ze></span>
+			</summary>
+			<div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#summary" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Summary</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#non-goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Non-goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#anti-goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Anti-goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#keys" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Keys</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#games" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Games</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#architecture" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Architecture</span></a>
+		<ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#crates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Crates</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#the-key-engine" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The key engine</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#windows-side" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Windows side</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#config" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Config</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#tray" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Tray</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#settings-window" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Settings window</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#updates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Updates</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#logs" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Logs</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#microsoft-store-copy" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Microsoft Store copy</span></a>
+		
+	</li>
+</ul>
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#limits" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Limits</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#later" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Later</span></a>
+		<ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#running-as-administrator-at-sign-in" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Running as administrator at sign-in</span></a>
+		
+	</li>
+</ul>
+	</li>
+</ul></div>
+		</details>
+	</nav>
+</mobile-starlight-toc>
+
+
+
+<script type="module" src="/rekey/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div>
+		<div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx>
+			<div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3">
+	<nav aria-labelledby="starlight__on-this-page">
+		<h2 id="starlight__on-this-page">On this page</h2>
+		<ul style="--depth: 0;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#summary" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Summary</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#non-goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Non-goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#anti-goals" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Anti-goals</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#keys" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Keys</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#games" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Games</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#architecture" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Architecture</span></a>
+		<ul style="--depth: 1;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#crates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Crates</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#the-key-engine" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The key engine</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#windows-side" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Windows side</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#config" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Config</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#tray" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Tray</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#settings-window" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Settings window</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#updates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Updates</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#logs" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Logs</span></a>
+		
+	</li><li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#microsoft-store-copy" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Microsoft Store copy</span></a>
+		
+	</li>
+</ul>
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#limits" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Limits</span></a>
+		
+	</li><li style="--depth: 0;" data-astro-cid-jugkfwgx>
+		<a href="#later" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Later</span></a>
+		<ul style="--depth: 1;" data-astro-cid-jugkfwgx>
+	<li style="--depth: 1;" data-astro-cid-jugkfwgx>
+		<a href="#running-as-administrator-at-sign-in" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Running as administrator at sign-in</span></a>
+		
+	</li>
+</ul>
+	</li>
+</ul>
+	</nav>
+</starlight-toc>
+
+<script type="module" src="/rekey/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div>
+		</div>
+	</div>
+	</aside>
+	<div class="main-pane" data-astro-cid-lrzkfocr>
+				
+				<main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz>
+					
+					
+					
+							<div class="content-panel" data-astro-cid-a7po4psb>
+	<div class="sl-container" data-astro-cid-a7po4psb>
+								<h1 id="_top" data-astro-cid-bebwqqxs>Design</h1>
+								</div>
+</div>
+							<div class="content-panel" data-astro-cid-a7po4psb>
+	<div class="sl-container" data-astro-cid-a7po4psb>
+								<div class="sl-markdown-content"><div class="sl-heading-wrapper level-h2"><h2 id="summary">Summary</h2><a class="sl-anchor-link" href="#summary"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Summary”</span></a></div>
+<p>Rekey makes a Mac keyboard on Windows behave the way it does on macOS: Cmd+C
+copies, Cmd+Q quits, Option+arrows move by word, and Caps Lock switches the
+input language. It suits a Mac keyboard on a KVM switch shared between a Mac and
+a Windows PC, where switching machines shouldn’t change what your hands do.
+Wherever macOS and Windows disagree, macOS wins.</p>
+<p>Rekey works through a low-level keyboard hook and synthetic key presses, the
+technique PowerToys Keyboard Manager uses too. It needs no driver, no admin
+rights, and no restart. It’s one small Rust program with a tray icon, and its
+settings window opens on demand and exits when closed.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="goals">Goals</h2><a class="sl-anchor-link" href="#goals"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Goals”</span></a></div>
+<ol>
+<li>Mac shortcuts work on Windows with the same keys: Cmd+C, Cmd+Q, Cmd+Tab,
+Cmd+arrows, Option+arrows, and the rest of the tables below.</li>
+<li>Windows’ own Win+key shortcuts stay reachable through one consistent chord:
+Ctrl+Cmd+key.</li>
+<li>Caps Lock switches the input language, and Ctrl+Caps Lock toggles Caps Lock.</li>
+<li>Left Option types the Birman typography characters, as on the Mac.</li>
+<li>Games keep working. Rekey pauses in full-screen games from the big game
+stores and in apps the user excludes, and it uses only the keyboard hook
+technique that Easy Anti-Cheat tolerates.</li>
+<li>The program that’s always running stays small: a few MB of memory and no
+background work beyond the keyboard hook. A daily update check runs in a
+separate process that exits when done.</li>
+</ol>
+<div class="sl-heading-wrapper level-h2"><h2 id="non-goals">Non-goals</h2><a class="sl-anchor-link" href="#non-goals"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Non-goals”</span></a></div>
+<ol>
+<li>A general-purpose remapper. Rekey ships one opinionated set. Each group of
+shortcuts can be switched off, but there’s no editor for arbitrary remaps.</li>
+<li>Natural scrolling. Windows 11 has it built in: Settings, Bluetooth &amp; devices,
+Mouse, Scrolling direction.</li>
+<li>Shortcuts inside elevated (administrator) windows. Rekey runs unelevated. See
+<a href="#limits">Limits</a> and <a href="#later">Later</a>.</li>
+<li>macOS or Linux. Rekey is Windows-only.</li>
+</ol>
+<div class="sl-heading-wrapper level-h2"><h2 id="anti-goals">Anti-goals</h2><a class="sl-anchor-link" href="#anti-goals"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Anti-goals”</span></a></div>
+<ol>
+<li>A kernel driver or anything that installs below Windows’ input stack.
+Anti-cheat software flags input drivers such as Interception.</li>
+<li>A program that logs keystrokes. Rekey never writes a key it sees to disk
+unless a developer turns on tracing for a debugging session.</li>
+<li>A resident browser engine. The settings window’s WebView2 processes exist
+only while the window is open.</li>
+</ol>
+<div class="sl-heading-wrapper level-h2"><h2 id="keys">Keys</h2><a class="sl-anchor-link" href="#keys"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Keys”</span></a></div>
+<p>The <a href="/rekey/shortcuts/">Shortcuts</a> page lists every key rule, shortcut, and group.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="games">Games</h2><a class="sl-anchor-link" href="#games"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Games”</span></a></div>
+<p>Easy Anti-Cheat tolerates programs like PowerToys that use a low-level keyboard
+hook and synthetic key presses. Rekey uses the same hook for everything, Caps
+Lock included, and needs no registry key remap, no admin rights, and no restart.</p>
+<p>Games still need care, because Rekey changes what Option does and holds Cmd
+back. While a game is in focus, Rekey pauses its shortcuts and passes every key
+through unchanged except Caps Lock, which keeps switching the language, so chat
+in both languages still works.</p>
+<p>Rekey recognizes a game by its folder, not by what it is. Games from Riot,
+Battle.net, EA, Ubisoft, or any other launcher pause Rekey only once the user
+adds them to “Excluded apps”.</p>
+<p>“Pause for games and excluded apps” (<code dir="auto">exclusions.enabled</code>, on by default)
+switches all pausing for apps on or off. While it’s on, Rekey treats the window
+in focus as excluded when any of these hold:</p>
+<ol>
+<li>Its program lives under a game library folder (<code dir="auto">steamapps\common</code>,
+<code dir="auto">Epic Games</code>, <code dir="auto">GOG Games</code>, or <code dir="auto">XboxGames</code>), and its window covers its
+monitor, full screen or borderless. A launcher or a windowed tool in those
+folders, such as the Epic launcher or Blender from Steam, keeps the
+shortcuts. On by default (<code dir="auto">exclusions.game_libraries</code>).</li>
+<li>Its program is in “Excluded apps” (<code dir="auto">exclusions.apps</code>), named by file name,
+full path, or folder, with or without a trailing backslash. Entries match
+ignoring letter case and slash direction. A listed app pauses Rekey whatever
+its window size.</li>
+<li>Its window covers its monitor, when “Pause in any full-screen app”
+(<code dir="auto">exclusions.full_screen</code>) is on. Off by default, because a full-screen
+browser video would count too.</li>
+</ol>
+<p>Rekey checks a window’s size when the window gets focus. See <a href="#limits">Limits</a>.</p>
+<p>The tray icon shows when Rekey is paused, whether by hand or for an excluded
+app.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="architecture">Architecture</h2><a class="sl-anchor-link" href="#architecture"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Architecture”</span></a></div>
+<p>Rekey is one <code dir="auto">rekey.exe</code> that runs in one of three modes.</p>
+<ol>
+<li><strong>The daemon</strong> (<code dir="auto">rekey.exe</code>, no arguments) installs the keyboard hook, owns
+the tray icon, and watches the config file. It’s the part that’s always
+running.</li>
+<li><strong>The settings window</strong> (<code dir="auto">rekey.exe settings</code>) is a separate process the
+daemon starts from the tray. It shows a plain HTML page in WebView2 and exits
+when the window closes, which also ends WebView2’s browser processes.</li>
+<li><strong>The updater</strong> (<code dir="auto">rekey.exe update check|install|restart</code>) is a short-lived
+process the daemon and the settings window start. It’s the only part of Rekey
+that uses the network. See <a href="#updates">Updates</a>.</li>
+</ol>
+<p>A second <code dir="auto">rekey.exe</code> with no arguments asks the running daemon to open settings,
+then exits. A second <code dir="auto">rekey.exe settings</code> brings the open window to the front.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="crates">Crates</h3><a class="sl-anchor-link" href="#crates"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Crates”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">crates/rekey-core</code></td>
+<td>The key engine and the config. Pure Rust, no Windows calls, no <code dir="auto">unsafe</code>, tested on any platform.</td>
+</tr>
+<tr>
+<td><code dir="auto">crates/rekey</code></td>
+<td><code dir="auto">rekey.exe</code>: the hook, key injection, tray, and startup. It opens the settings window from <code dir="auto">rekey-settings</code>.</td>
+</tr>
+<tr>
+<td><code dir="auto">crates/rekey-settings</code></td>
+<td>The settings window: one HTML page in WebView2, served from memory.</td>
+</tr>
+<tr>
+<td><code dir="auto">crates/rekey-update</code></td>
+<td>The updater: asks GitHub for the latest release, picks the installer, and checks its SHA-256 and signature.</td>
+</tr>
+<tr>
+<td><code dir="auto">crates/rekey-e2e</code></td>
+<td>A dev-only program that checks a running Rekey end to end.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-key-engine">The key engine</h3><a class="sl-anchor-link" href="#the-key-engine"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The key engine”</span></a></div>
+<p>The engine is a state machine. The hook hands it each key event and the current
+context: the program in focus, whether Rekey is paused, and the config. It
+answers with one decision: pass the event through, or swallow it and send a list
+of outputs instead. An output is a key press or release, or a command the
+Windows side carries out, such as “lock the PC” or “minimize the window in
+focus”.</p>
+<p>The engine tracks two sets of modifiers: the ones physically held, and the ones
+Windows currently believes are held. To send Ctrl+C for Cmd+C, it moves Windows’
+modifiers to the set the target needs (here, adding Ctrl), then presses the key.
+Injected modifiers stay down while Cmd is held, so Cmd+C then Cmd+V in one hold
+works, and Cmd+Tab keeps the app switcher open. When Cmd comes up, Windows’
+modifiers go back to what’s physically held, even with Option down, so Cmd+Tab,
+then Option, then releasing Cmd picks the app in the switcher.</p>
+<ol>
+<li><strong>Cmd is held back.</strong> A Cmd press is swallowed and never reaches Windows.
+That stops the Start menu and Windows’ own Win+key shortcuts, including
+Win+L, which a hook can’t block once Windows sees the Windows key.</li>
+<li><strong>Option goes through at once</strong>, so games and apps that watch Alt being held
+still see it. When Option combines with a mapped key, the engine releases Alt
+and presses what the target needs. Before it releases Alt or the Windows key,
+it presses an unassigned key code (0xE8), so Windows doesn’t treat the
+release as a tap that opens the menu bar or the Start menu. The Ctrl+Cmd tap
+is the one Windows key tap sent without it.</li>
+<li><strong>Ctrl and Shift go through at once</strong> and are only adjusted when a target
+needs them gone. When a target needs Ctrl or Shift back, the engine presses
+the one the user holds, right or left. When it pressed a left one in place of
+a right one, releasing the right one releases the left one too.</li>
+<li><strong>Every key Rekey sends carries a marker</strong>, a fixed value in the event’s
+extra information. The hook passes marked events straight through, so Rekey
+never remaps its own output.</li>
+<li><strong>A Cmd held from a game or a pause becomes Cmd again.</strong> While paused, Cmd
+reaches Windows as the Windows key. If it’s still held when focus returns to
+an ordinary app, the first key after that releases the Windows key behind the
+unassigned key code and treats Cmd as Cmd: no Start menu, and Cmd+L sends
+Ctrl+L.</li>
+<li><strong>Other programs’ input passes through.</strong> Windows flags a key or click that a
+program sends with <code dir="auto">SendInput</code> as injected. The hook passes an injected event
+without Rekey’s marker straight through, and the engine never counts it as
+held, so another program’s Windows key never becomes Cmd. When such a key
+releases a modifier Rekey or the user holds, Windows lets go of it, and the
+engine presses it again for the next key that needs it. When the program
+presses that modifier back, as <code dir="auto">AutoHotkey</code>’s <code dir="auto">Send</code> does, Windows holds it
+again, and the user’s release or the end of the Cmd layer lets go of it. The
+engine forgets the program took the key once the user lets go of it, or at
+the user’s next key press or release while no Cmd layer is up and the user
+doesn’t hold that key. A modifier the program presses after that stays the
+program’s. Another program’s key or click, a wheel turn, and an X button each
+keep a Ctrl+Cmd hold from counting as a tap. With <code dir="auto">remap_other_programs</code> on,
+injected events count as typed.</li>
+</ol>
+<div class="sl-heading-wrapper level-h3"><h3 id="windows-side">Windows side</h3><a class="sl-anchor-link" href="#windows-side"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Windows side”</span></a></div>
+<ol>
+<li><strong>The hook</strong> runs on its own thread with its own message loop, and does no
+slow work inside the callback. Windows silently removes a low-level hook that
+takes too long.</li>
+<li><strong>A worker thread</strong> does everything slow or able to block. It watches focus
+and desktop switches through <code dir="auto">SetWinEventHook</code>, looks up the program in focus
+and caches it, and runs commands such as locking. The hook only reads the
+cache.</li>
+<li><strong>Cmd+click</strong> installs a low-level mouse hook only while Cmd is held, so
+Rekey adds nothing to mouse input the rest of the time, which matters for
+high-polling gaming mice. A click, a wheel turn, or an X button also keeps a
+Ctrl+Cmd hold from counting as a tap that opens Start. The Ctrl+click it
+sends goes out from a thread of its own, while the hook thread keeps
+answering its hooks: sent from the hook thread, the click could wait on
+Rekey’s own mouse hook and get lost.</li>
+<li><strong>The language switch</strong> sends the chord set in Windows’ “Input language hot
+keys” (<code dir="auto">HKCU\Keyboard Layout\Toggle</code>): Ctrl+Shift or Left Alt+Shift. When no
+hot key is set, or a modifier is down, it asks the window in focus to switch
+with <code dir="auto">WM_INPUTLANGCHANGEREQUEST</code>. That includes a modifier another program
+holds, such as the On-Screen Keyboard’s Shift: Windows keeps one state per
+key, so the hot key’s own release would let go of the program’s key too.</li>
+<li><strong>Locking</strong> calls <code dir="auto">LockWorkStation</code>, and minimizing posts <code dir="auto">SC_MINIMIZE</code> to
+the window in focus.</li>
+<li><strong>Held keys reset</strong> when the screen unlocks, after another desktop such as
+the Ctrl+Alt+Delete screen or a UAC prompt, on resume from sleep, and when a
+keyboard connects or disconnects, as on a KVM switch. The engine forgets what
+it thought was held and releases any modifier it injected, so no key sticks
+when a key’s release went somewhere else.</li>
+<li><strong>A watchdog</strong> notices when Windows drops the hook. The daemon window gets
+every key through raw input whether or not the hook runs. When keys keep
+arriving there and the hook has seen none, the daemon installs the hook
+again. Nothing is injected to test it.</li>
+<li><strong>A crash</strong> logs its reason and releases the modifiers Rekey held down, so no
+Ctrl or Alt stays stuck after the process is gone.</li>
+<li><strong>The daemon needs no file beside it.</strong> The C runtime links statically, so no
+Visual C++ Redistributable is needed, and <code dir="auto">WebView2Loader.dll</code> loads only
+when the settings window opens. Load-time DLLs come only from System32, and
+later loads only from <code dir="auto">rekey.exe</code>’s folder and System32.</li>
+<li><strong>Start failures</strong> show a “Rekey couldn’t start” message with the reason, as
+well as a log line.</li>
+<li><strong>Run as administrator</strong> starts Rekey again without it. An elevated daemon
+or settings window asks the desktop’s Explorer to start <code dir="auto">rekey.exe</code> with the
+same arguments, then exits before it reads or writes any file. The config
+and logs sit in folders any of the user’s programs can change. Explorer
+starts the copy as the signed-in user at normal integrity, so an elevated
+package manager such as Chocolatey starts Rekey for the person at the
+keyboard, even when another account approved the elevation. The call goes
+through the desktop’s <code dir="auto">IShellDispatch2::ShellExecute</code>, reached from
+<code dir="auto">IShellWindows::FindWindowSW</code>. A copy from a package, such as the Microsoft
+Store’s, starts as <code dir="auto">shell:AppsFolder\&lt;package family&gt;!Rekey</code>, so it keeps
+its package identity. Arguments are quoted the way <code dir="auto">CommandLineToArgvW</code>
+splits them. The copy Explorer starts carries <code dir="auto">--relaunched</code>. When that copy
+is still elevated, as under an elevated Explorer, or when Explorer can’t
+take the request, such as with no desktop in the session, Rekey shows “Rekey
+runs as a normal app. Start it without Run as administrator.” and exits. The
+copy that asked Explorer holds a named event in the session for 10 seconds
+before it exits. The event’s name ends in a fixed GUID, so no other program
+holds it by chance. An elevated copy started without <code dir="auto">--relaunched</code>
+meanwhile refuses the same way, so a relaunch that loses the marker can’t
+loop. A named instance or a copy with <code dir="auto">REKEY_DATA_DIR</code> refuses the same way,
+since the new copy gets Explorer’s environment.</li>
+<li><strong>With UAC off, Rekey runs as administrator.</strong> Rekey reads its token’s
+elevation type. An elevated token of type <code dir="auto">TokenElevationTypeDefault</code> has no
+unelevated token linked to it: UAC is off, or it’s the built-in
+Administrator account without Admin Approval Mode. LocalSystem’s token and a
+service account’s have no linked token either, so Rekey also checks the
+token’s user. An elevated token whose user isn’t a person’s account, local,
+domain, or Microsoft Entra ID, refuses like a relaunch that fails. For a
+person’s account, every program the user starts runs elevated, so the
+folders any of their programs can change give an elevated Rekey nothing new,
+and there’s no other user to relaunch as. Rekey runs as it is, logs it at
+each start, and shows once per data folder: “Rekey runs as administrator
+because User Account Control (UAC) is off. Its keyboard hook and settings
+window have administrator rights too.” An <code dir="auto">elevated-warned</code> file in the
+config folder marks the warning as shown. An elevated window then hides no
+keys from the hook, so Rekey doesn’t treat it as one, and the updater runs
+too.</li>
+</ol>
+<div class="sl-heading-wrapper level-h3"><h3 id="config">Config</h3><a class="sl-anchor-link" href="#config"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Config”</span></a></div>
+<p>The config is a TOML file at <code dir="auto">%APPDATA%\rekey\config.toml</code>. The daemon creates
+it with the defaults on first run and rereads it when the file changes; it
+checks the file’s modified time every 2 seconds. The settings window edits the
+same file, so a change made there applies within 2 seconds, and so does a change
+made by hand. A save from the settings window changes only the values it sets,
+so comments, key order, and keys from a newer Rekey survive.</p>
+<p>Each setting with its default and what it does. The file the daemon creates
+holds the same values, without the comments under the first line.</p>
+<div class="expressive-code"><link rel="stylesheet" href="/rekey/_astro/ec.w36nc.css"><script type="module" src="/rekey/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="toml"><code><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Rekey config. The settings window edits this file too.</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[groups]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">cmd_as_ctrl</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">text_navigation</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">apps_windows</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">system</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">win_key_chord</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">typography</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">language_switch</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">finder_keys</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">terminal_copy</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[exclusions]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Pause for games and excluded apps. Off turns every rule below off.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">enabled</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Full-screen or borderless apps under a game library folder.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">game_libraries</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Any app whose window covers its monitor.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">full_screen</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">false</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Excluded apps, which pause Rekey whatever their window size: a file name</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># such as "cs2.exe", a full path, or a folder.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">apps</span><span style="--0:#D6DEEB;--1:#403F53"> = []</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[launcher]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># What Cmd+Space opens: "auto", "search", "powertoys", or "custom". Auto picks</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># PowerToys' launcher when it's on, otherwise Windows Search.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">cmd_space</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">auto</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># The shortcut for "custom", such as Ctrl+Alt+K. The code is a virtual-key code.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># custom = { ctrl = true, alt = true, code = 75 }</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[input]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Remap keys and clicks that other programs send, as from a software KVM such</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># as Mouse Without Borders or Deskflow. Off passes them through unchanged.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">remap_other_programs</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">false</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[logging]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Diagnostic logging: what Rekey decides and why, never the keys pressed.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">diagnostics</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">false</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[updates]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Check GitHub for a new release once a day.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">enabled</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#FF6A83;--1:#A24848">true</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">[ui]</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># The language of the settings window, tray, and message boxes: "system" or a</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># language code such as "de" or "pt-BR".</span></div></div><div class="ec-line"><div class="code"><span style="--0:#C5E478;--1:#3B61B0">language</span><span style="--0:#D6DEEB;--1:#403F53"> = </span><span style="--0:#D9F5DD;--1:#111111">"</span><span style="--0:#ECC48D;--1:#984E4D">system</span><span style="--0:#D9F5DD;--1:#111111">"</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="# Rekey config. The settings window edits this file too.[groups]cmd_as_ctrl = truetext_navigation = trueapps_windows = truesystem = truewin_key_chord = truetypography = truelanguage_switch = truefinder_keys = trueterminal_copy = true[exclusions]# Pause for games and excluded apps. Off turns every rule below off.enabled = true# Full-screen or borderless apps under a game library folder.game_libraries = true# Any app whose window covers its monitor.full_screen = false# Excluded apps, which pause Rekey whatever their window size: a file name# such as &quot;cs2.exe&quot;, a full path, or a folder.apps = [][launcher]# What Cmd+Space opens: &quot;auto&quot;, &quot;search&quot;, &quot;powertoys&quot;, or &quot;custom&quot;. Auto picks# PowerToys&#x27; launcher when it&#x27;s on, otherwise Windows Search.cmd_space = &quot;auto&quot;# The shortcut for &quot;custom&quot;, such as Ctrl+Alt+K. The code is a virtual-key code.# custom = { ctrl = true, alt = true, code = 75 }[input]# Remap keys and clicks that other programs send, as from a software KVM such# as Mouse Without Borders or Deskflow. Off passes them through unchanged.remap_other_programs = false[logging]# Diagnostic logging: what Rekey decides and why, never the keys pressed.diagnostics = false[updates]# Check GitHub for a new release once a day.enabled = true[ui]# The language of the settings window, tray, and message boxes: &quot;system&quot; or a# language code such as &quot;de&quot; or &quot;pt-BR&quot;.language = &quot;system&quot;"><div></div></button></div></figure></div>
+<p>Rekey also reads a <code dir="auto">[games]</code> table with <code dir="auto">pause_in_game_libraries</code>,
+<code dir="auto">pause_in_full_screen</code>, and <code dir="auto">programs</code>, and the settings window renames it to
+<code dir="auto">[exclusions]</code> when it next saves.</p>
+<p>Starting with Windows isn’t in the config. It’s the <code dir="auto">rekey</code> value under
+<code dir="auto">HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>, which the settings window
+and tray menu switch on and off. The switch reads as off when Task Manager has
+disabled the value, and the settings window flags a value that points at another
+copy of <code dir="auto">rekey.exe</code>. A Microsoft Store copy starts through its package’s startup
+task instead, which the same switch turns on and off.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="tray">Tray</h3><a class="sl-anchor-link" href="#tray"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Tray”</span></a></div>
+<p>The tray icon is the app icon: a violet Cmd symbol with one loop turned into an
+arrow. It’s a deeper violet on a light taskbar and gray while paused. Its art is
+drawn to the pixel grid at 16, 20, 24, 32, 40, and 48 pixels, and Rekey picks
+the largest size that fits the taskbar’s DPI. High contrast themes color it with
+their text color, dimmed while paused. Clicking it opens settings. Its tooltip
+is “Rekey”, with notes in parentheses when they apply: “paused”, “paused for an
+excluded app”, and “key tracing on”, such as “Rekey (paused, key tracing on)”.
+The tooltip, the menu, and Rekey’s message boxes use the settings window’s
+language. Its menu holds:</p>
+<ol>
+<li>A grayed “Rekey” header</li>
+<li>“Install Rekey 0.2.0”, “Download Rekey 0.2.0” for the portable ZIP, or
+“Update to 0.2.0: choco upgrade rekey” for a package manager’s copy, which
+opens settings, only while a newer release is out</li>
+<li>Pause (checked while paused by hand)</li>
+<li>Settings</li>
+<li>Open config file</li>
+<li>Start with Windows (checked when on)</li>
+<li>Quit</li>
+</ol>
+<p>The menu is Windows’ own popup menu, so it matches the system theme.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="settings-window">Settings window</h3><a class="sl-anchor-link" href="#settings-window"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Settings window”</span></a></div>
+<p>The settings window is one HTML page compiled into <code dir="auto">rekey.exe</code>, laid out like
+the Windows 11 Settings app. It follows the system’s light or dark mode and
+opens at 1200 by 800 pixels.</p>
+<p>The left pane holds Rekey’s icon and name, which open the website, its state
+(running, paused, paused for an excluded app, or not running), a Pause, Resume,
+or Start Rekey button, and three sections:</p>
+<ol>
+<li><strong>General</strong>: Start with Windows, Pause for games and excluded apps, Pause in
+game libraries, Pause in any full-screen app, Remap keys from other apps,
+Updates, Language, and Diagnostic logging. Under Updates, a card shows the
+update status, when the last check ran, a “Check for updates” button, and
+“Install” or “Download” while a release is out. A package manager’s copy
+shows its update command with a Copy button instead. Under Start with
+Windows, “Turned off in Task Manager’s Startup apps. Switch on to start with
+Windows again.” or “Points at another copy: <code dir="auto">&lt;path&gt;</code>. Switch on to start this
+one.”</li>
+<li><strong>Shortcuts</strong>: one switch per group, each with its shortcuts as aligned Mac
+to Windows rows.</li>
+<li><strong>Excluded apps</strong>: the list, with add and remove.</li>
+</ol>
+<p>On the first start of the default instance, the daemon opens settings on General
+with a welcome banner the user can dismiss. It says Rekey lives in the
+notification area and how to pin its icon to the taskbar, and that the Windows
+key now works as Cmd, with Ctrl+Cmd+R as the example of a Windows shortcut and
+Ctrl+Cmd on its own opening Start. A first start is one with no config file yet,
+so a reinstall that kept the old settings doesn’t show it. The banner takes
+focus once the page shows, so a screen reader reads it. Named instances never
+show it.</p>
+<p>An “Open config file” link and the version sit at the bottom of the pane. The
+version opens its release page on GitHub. In a narrow window, the pane becomes a
+top bar with the sections as tabs.</p>
+<p>A yellow notice shows while PowerToys Keyboard Manager or an AutoHotkey script
+is running: “Turn off PowerToys Keyboard Manager so it doesn’t fight Rekey.”,
+“Quit AutoHotkey so it doesn’t fight Rekey.”, or, for a compiled script, “Quit
+<code dir="auto">&lt;name&gt;.exe</code>, an AutoHotkey script, so it doesn’t fight Rekey.” Another notice
+shows while key tracing is on.</p>
+<p>The page talks to Rust through requests to <code dir="auto">https://rekey.invalid/api/...</code>,
+which the host answers from memory through WebView2’s resource-request event.
+The page itself is served the same way, so it has one origin and makes no
+network requests. WebView2 keeps its profile in <code dir="auto">%LOCALAPPDATA%\rekey\WebView2</code>.</p>
+<p>Measured with a throwaway build on 2026-12-19: the window was ready 249 ms after
+launch, used about 155 MB of private memory across seven processes while open,
+and left no process behind after closing.</p>
+<div class="sl-heading-wrapper level-h4"><h4 id="languages">Languages</h4><a class="sl-anchor-link" href="#languages"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Languages”</span></a></div>
+<p>The settings page, the tray tooltip and menu, and Rekey’s message boxes come in
+18 languages. <code dir="auto">[ui] language</code> picks one by code. Its default, <code dir="auto">system</code>, follows
+the display languages in Windows’ order of preference and falls back to English
+when Rekey has none of them. Arabic, Persian, and Hebrew lay the page out right
+to left.</p>
+<p>English and Russian have been reviewed by a person. Under the Language setting,
+every other language shows a note that a machine translated it, with a “Suggest
+a correction” link that opens a GitHub issue.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="updates">Updates</h3><a class="sl-anchor-link" href="#updates"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Updates”</span></a></div>
+<p>Rekey checks GitHub for a new release 2 minutes after it starts, then every hour
+until a check succeeds, and once a day after that. The daemon starts
+<code dir="auto">rekey.exe update check --auto</code>, which asks
+<code dir="auto">api.github.com/repos/uvw/rekey/releases/latest</code> for the latest release,
+compares its version with the running one, writes the result to
+<code dir="auto">%LOCALAPPDATA%\rekey\update.json</code>, and exits. The daemon reads that file with
+the config, every 2 seconds.</p>
+<p><code dir="auto">--auto</code> marks the daily check, which skips:</p>
+<ol>
+<li>When Updates is off (<code dir="auto">[updates] enabled = false</code>), or when <code dir="auto">config.toml</code>
+exists but can’t be read or parsed, so a typo can’t turn checks back on.</li>
+<li>When the last successful check, <code dir="auto">lastCheck</code> in <code dir="auto">update.json</code>, was under 24
+hours ago. A check counts when GitHub answered with a release or with none.</li>
+<li>For a named instance, a copy with <code dir="auto">REKEY_DATA_DIR</code>, or a debug build.</li>
+</ol>
+<p>A plain <code dir="auto">rekey.exe update check</code>, which the settings window’s “Check for
+updates” button runs, ignores the Updates switch and the 24 hours. Only one
+helper runs at a time; a second one exits at once as busy.</p>
+<p>The helper never runs as administrator, since it downloads into and runs from
+folders any of the user’s programs can write.</p>
+<p>A Microsoft Store copy never checks or installs, because the Store updates it.
+Rekey knows it by its package identity, not by its folder. Settings hides
+Updates, and the tray offers no update.</p>
+<p>A copy that Chocolatey or Scoop installed is managed. The package installs the
+portable ZIP and leaves <code dir="auto">rekey.managed</code> beside <code dir="auto">rekey.exe</code>, holding <code dir="auto">chocolatey</code>
+or <code dir="auto">scoop</code>. Rekey ignores a marker with any other content and tells the copy as
+it would without one, as below. A managed copy checks and notifies like any
+other, but never downloads or runs an installer: <code dir="auto">rekey.exe update install</code>
+refuses and records the error. Settings shows the command that updates it,
+<code dir="auto">choco upgrade rekey</code> or <code dir="auto">scoop update rekey</code>, with a Copy button in place of
+Install. Scoop skips an app while it runs, so for a Scoop copy the card says to
+quit Rekey from its tray menu first and start it again afterward. The Chocolatey
+package quits Rekey itself and starts it again. Its upgrade stops every user’s
+copy, since the files are shared, but starts Rekey again only in its own
+session, and only if it ran there. The tray item says “Update to 0.2.0: choco
+upgrade rekey” and opens settings.</p>
+<p>A managed copy offers only a version its package manager has. When GitHub’s
+latest release is newer than the running copy, the helper asks the package
+manager, through the same HTTP client, proxy, and limits:</p>
+<ol>
+<li>Chocolatey: the community repository’s feed,
+<code dir="auto">community.chocolatey.org/api/v2/Packages()</code>, filtered to the latest listed
+<code dir="auto">rekey</code>. Its status must be <code dir="auto">Approved</code>, or <code dir="auto">Exempted</code> for a package a
+moderator exempted from review. The feed leaves out a version waiting for
+moderation, and an unlisted one shows as published in 1900, so neither
+counts. A package fix, such as <code dir="auto">1.2.0.20261220</code>, repackages the same
+<code dir="auto">rekey.exe</code>, so it counts as 1.2.0 and is offered only to a copy older than
+that.</li>
+<li>Scoop: <code dir="auto">bucket/rekey.json</code> in Scoop’s Extras bucket, from
+<code dir="auto">raw.githubusercontent.com</code>, and its <code dir="auto">version</code>.</li>
+</ol>
+<p>It offers the older of that version and GitHub’s, when it’s newer than the
+running one. A 404, which is the answer until the package exists, a network
+error, or an answer it can’t read means no offer, and the log says why. The
+check still counts, so the next one comes a day later. No other copy asks either
+server.</p>
+<p>winget isn’t managed. It runs the setup program or the MSI, and both record the
+installed version in Add/Remove Programs: the setup program as <code dir="auto">DisplayVersion</code>,
+the MSI as its product version. winget reads the installed version from there,
+so after Rekey updates itself, winget sees the new version and offers no
+upgrade.</p>
+<p>When a newer release is out, the tray tooltip gains a second line, “Update
+available: v0.2.0”, and the tray menu gains an install item under its header.
+Settings shows the same under General. Nothing installs until the user clicks.
+Installing runs <code dir="auto">rekey.exe update install</code>, which checks again first. When
+nothing newer is out any more, it clears the offer, so a pulled release stops
+showing. Otherwise it:</p>
+<ol>
+<li>Picks the installer that matches this copy. The setup program and the MSI
+record <code dir="auto">InstallKind</code> (<code dir="auto">setup</code> or <code dir="auto">msi</code>) and <code dir="auto">InstallDir</code> under
+<code dir="auto">HKCU\Software\Rekey</code>. When <code dir="auto">InstallDir</code> names <code dir="auto">rekey.exe</code>’s folder, that
+kind’s installer downloads. A managed copy stops here. Any other copy is
+portable and gets the release page instead.</li>
+<li>Downloads it from <code dir="auto">github.com/uvw/rekey/releases/download/...</code>, which
+redirects to GitHub’s release asset host.</li>
+<li>Checks the download’s SHA-256 against the release’s <code dir="auto">checksums.txt</code>, and its
+minisign signature against the update key compiled into <code dir="auto">rekey.exe</code>. The
+signature’s trusted comment must be the file’s name, or hold a tab-separated
+<code dir="auto">file:&lt;name&gt;</code> field, as both <code dir="auto">minisign -S</code> and <code dir="auto">tauri signer sign</code> write by
+default. The name carries the version, so an older signed installer can’t
+pass as a newer one. Nothing is saved until both checks pass.</li>
+<li>Starts it silently: <code dir="auto">Rekey_&lt;version&gt;_x64-setup.exe /S /RELAUNCH</code>, or
+<code dir="auto">msiexec /i Rekey_&lt;version&gt;_x64.msi /passive /norestart REKEY_RELAUNCH=1</code>.
+The installer quits Rekey, replaces it, and starts it again. The setup
+program starts the old copy again itself when it fails. The MSI runs under a
+hidden <code dir="auto">cmd.exe</code> waiter, because the helper’s own <code dir="auto">rekey.exe</code> can’t be
+replaced while it waits. After <code dir="auto">msiexec</code> exits, the waiter always runs
+<code dir="auto">rekey.exe update restart</code>, which checks the installed version rather than
+the exit code. When the new version is in place, it records the success and
+leaves the start to the MSI. When the old one is still there, it records the
+failure and starts Rekey unless it’s already running.</li>
+</ol>
+<p>The downloaded installer waits in <code dir="auto">%TEMP%\rekey-update</code>. Each check deletes
+older ones there, and a successful install empties the folder.</p>
+<p>Every request uses HTTPS through Windows’ own TLS. The proxy comes from the
+<code dir="auto">ALL_PROXY</code>, <code dir="auto">HTTPS_PROXY</code>, or <code dir="auto">HTTP_PROXY</code> environment variable, then from
+Windows’ proxy setting. A setup script (PAC), a list with one proxy per
+protocol, and a proxy that asks for a password don’t work.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="logs">Logs</h3><a class="sl-anchor-link" href="#logs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Logs”</span></a></div>
+<p>The daemon writes start, stop, config reloads, key resets, hook reinstalls,
+crashes, and errors to <code dir="auto">%LOCALAPPDATA%\rekey\rekey.log</code>. The settings window
+writes its own <code dir="auto">rekey-settings.log</code> beside it, and the updater writes
+<code dir="auto">rekey-update.log</code>. Each keeps one previous file, ending in <code dir="auto">.1</code>. A logger
+thread does the writing, so no caller waits on the disk.</p>
+<p>“Diagnostic logging” in General (<code dir="auto">logging.diagnostics</code>, off by default) adds a
+line for each decision: focus changes and which rule paused Rekey, pause and
+resume, key resets and their cause, every command Rekey runs except the language
+switch, watchdog checks, config reloads, and once a minute the hook’s event
+count and slowest callback. Language switches stay out because Caps Lock fires
+one on every tap, so their times would show when the user typed in which
+language. A line can name a program’s file name but never a key, scan code, or
+character.</p>
+<p>Key events are never logged, except with the environment variable
+<code dir="auto">REKEY_TRACE=1</code>, which is for debugging only. The tray tooltip says “key tracing
+on” while it is.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="microsoft-store-copy">Microsoft Store copy</h3><a class="sl-anchor-link" href="#microsoft-store-copy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Microsoft Store copy”</span></a></div>
+<p>The Store package runs the same <code dir="auto">rekey.exe</code>, with three differences:</p>
+<ol>
+<li><strong>Start with Windows</strong> uses the package’s startup task, not the <code dir="auto">Run</code> value.
+Turning it off in Task Manager or Windows Settings can only be undone there.</li>
+<li><strong>Data folders.</strong> Windows redirects a packaged app’s writes under <code dir="auto">AppData</code>,
+so the config, logs, and <code dir="auto">update.json</code> live under
+<code dir="auto">%LOCALAPPDATA%\Packages\&lt;family&gt;\LocalCache\Roaming\rekey</code> and
+<code dir="auto">...\LocalCache\Local\rekey</code>. “Open config file” opens that copy.</li>
+<li><strong>Updates</strong> come from the Store. The updater does nothing, and settings and
+the tray offer no update. Rekey registers with Windows to restart after an
+update, so the Store can close it, replace it, and start it again.</li>
+</ol>
+<div class="sl-heading-wrapper level-h2"><h2 id="limits">Limits</h2><a class="sl-anchor-link" href="#limits"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Limits”</span></a></div>
+<ol>
+<li><strong>Elevated windows.</strong> Windows doesn’t show a normal program’s low-level hook
+the keys typed into an elevated (administrator) window, and blocks the keys
+it sends there. In such a window Rekey sees no keys, so they arrive as if
+Rekey weren’t running: Cmd acts as the Windows key (a tap opens Start, and
+Cmd+L locks the PC), Option is Alt, and Caps Lock toggles caps. When focus
+leaves the window, Rekey rebuilds which modifiers are held from raw input and
+Windows’ key state, and releases any it left down. A key still held from the
+admin window counts as passed through, so it comes up cleanly when its repeat
+turns into a shortcut. A left Ctrl that Windows holds for a held AltGr stays
+down, since raw input reports only the keys the keyboard sends. When Rekey
+itself had pressed a left Ctrl, it can’t tell its own from AltGr’s, so it
+lets go of it, and AltGr acts as right Alt until it comes up. Use the Ctrl
+shortcuts in admin windows.</li>
+<li><strong>The secure desktop.</strong> The sign-in screen, the lock screen, and UAC prompts
+don’t run hooks. Mac shortcuts don’t work there.</li>
+<li><strong>Hook removal.</strong> Windows drops a low-level hook whose callback takes too
+long, without telling the program. Rekey keeps the callback short, and its
+watchdog reinstalls the hook. Keys typed between the drop and the reinstall
+reach Windows unmapped.</li>
+<li><strong>More than one keyboard.</strong> A low-level hook can’t tell which keyboard a key
+came from, so every keyboard on the PC gets the Mac mapping. On a laptop, the
+built-in keyboard’s Windows key acts as Cmd and stops opening Start.</li>
+<li><strong>Narrator.</strong> Narrator’s default modifier is Caps Lock, which the language
+switch takes, so Narrator’s Caps Lock commands don’t work. Switching off
+<code dir="auto">language_switch</code>, or making Insert the Narrator key, avoids the clash.</li>
+<li><strong>Remote Desktop.</strong> Microsoft’s Windows App on a Mac turns Cmd+C, X, V, A, Z,
+F, and W into Ctrl shortcuts before they reach Windows. Rekey sees plain Ctrl
+for those, so its Ctrl+Cmd chords on those keys don’t work in the session. In
+the app’s Unicode keyboard mode, keys arrive as characters Rekey can’t remap.
+With Rekey on both ends of a connection, the far one remaps the near one’s
+output again.</li>
+<li><strong>Full-screen detection.</strong> Rekey checks whether a window covers its monitor
+when the window gets focus, for game library apps and for “Pause in any
+full-screen app”. A window that goes full screen while in focus pauses Rekey
+only after focus leaves it and comes back.</li>
+<li><strong>Keys from other programs.</strong> Rekey remaps only keys Windows doesn’t flag as
+injected, so keys that the On-Screen Keyboard, a Stream Deck, or an
+AutoHotkey <code dir="auto">Send</code> inject pass through unchanged. A software KVM such as Mouse
+Without Borders or Deskflow injects too, as does remote-control software such
+as Chrome Remote Desktop or VNC, so a Mac keyboard shared through one gets
+the Mac shortcuts only with <code dir="auto">remap_other_programs</code> on, and then every other
+program’s keys get them as well. Windows never sees a held Cmd, so a key
+another program sends while Cmd is down arrives without it.</li>
+<li><strong>Input method editors.</strong> Some IMEs give Caps Lock a job of their own, such
+as the Japanese IME’s alphanumeric mode. With <code dir="auto">language_switch</code> on, Caps Lock
+switches the input language instead, so those IME functions need it off.
+Right Alt, which Korean keyboards often use as the Han/Eng key, passes
+through untouched.</li>
+<li><strong>Virtual keyboards.</strong> Some mouse and macro software, such as Logitech G Hub
+and Razer Synapse, types through a virtual keyboard driver instead of
+<code dir="auto">SendInput</code>. Its keys carry no injected flag and look like a real keyboard’s
+in the low-level hook, so Rekey remaps them: G Hub’s “Open Task View” sends
+Win+Tab, which arrives as Alt+Tab. Windows names a key’s device only in raw
+input, which it makes after every low-level hook has passed the key, and
+Rekey holds Cmd back inside its hook. A button bound to the shortcut with
+Ctrl added works: Ctrl+Win+Tab arrives as Win+Tab.</li>
+</ol>
+<div class="sl-heading-wrapper level-h2"><h2 id="later">Later</h2><a class="sl-anchor-link" href="#later"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Later”</span></a></div>
+<div class="sl-heading-wrapper level-h3"><h3 id="running-as-administrator-at-sign-in">Running as administrator at sign-in</h3><a class="sl-anchor-link" href="#running-as-administrator-at-sign-in"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Running as administrator at sign-in”</span></a></div>
+<p>A “Run as administrator” switch would need a Task Scheduler task that starts
+<code dir="auto">rekey.exe</code> with highest privileges at sign-in. Rekey installs per user, so
+<code dir="auto">rekey.exe</code> sits in a folder the user’s unelevated programs can write. Any of
+them could replace it and get administrator rights at the next sign-in with no
+UAC prompt.</p>
+<p>A safe version runs a protected copy:</p>
+<ol>
+<li>Switching it on shows one UAC prompt. The elevated step copies <code dir="auto">rekey.exe</code>
+and <code dir="auto">WebView2Loader.dll</code> into an admin-only folder under <code dir="auto">Program Files</code> and
+creates the task, pointing at that copy.</li>
+<li>After each update, Rekey shows one UAC prompt to refresh the copy. Until then
+the task keeps starting the old version.</li>
+<li>Switching it off shows one UAC prompt, which deletes the task and the copy.</li>
+</ol>
+</div>
+								<div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3>
+	<a href="/rekey/shortcuts/" rel="prev" data-astro-cid-b5raizh3>
+		<svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg>
+		<span data-astro-cid-b5raizh3>
+			Previous
+			<br data-astro-cid-b5raizh3>
+			<span class="link-title" data-astro-cid-b5raizh3>Shortcuts</span>
+		</span>
+	</a>
+	<a href="/rekey/security/" rel="next" data-astro-cid-b5raizh3>
+		<svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg>
+		<span data-astro-cid-b5raizh3>
+			Next
+			<br data-astro-cid-b5raizh3>
+			<span class="link-title" data-astro-cid-b5raizh3>Security</span>
+		</span>
+	</a>
+</div>
+<footer class="site-footer docs" data-astro-cid-nns7i3if>
+  <div class="footer-grid" data-astro-cid-nns7i3if>
+    <div data-astro-cid-nns7i3if>
+      <a class="brand" href="/rekey/" data-astro-cid-nns7i3if><span class="brand-lockup" data-astro-cid-6xnqtudh>
+  <img src="/rekey/assets/icon.svg" alt="" width="28" height="28" data-astro-cid-6xnqtudh>
+  <span data-astro-cid-6xnqtudh>Rekey</span>
+</span></a>
+      <p class="footer-text" data-astro-cid-nns7i3if>
+        Free and open source under the <a href="https://github.com/uvw/rekey/blob/main/LICENSE" data-astro-cid-nns7i3if>MIT license</a>.
+      </p>
+    </div>
+    <nav aria-label="Project links" data-astro-cid-nns7i3if>
+      <ul class="footer-links" data-astro-cid-nns7i3if>
+        <li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey" data-astro-cid-nns7i3if>GitHub</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/releases/latest" data-astro-cid-nns7i3if>Releases</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/discussions" data-astro-cid-nns7i3if>Questions and ideas</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/issues" data-astro-cid-nns7i3if>Report a problem</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="https://github.com/uvw/rekey/blob/main/docs/contributing.md" data-astro-cid-nns7i3if>Contributing</a>
+            </li><li data-astro-cid-nns7i3if>
+              <a href="/rekey/privacy/" data-astro-cid-nns7i3if>Privacy</a>
+            </li>
+      </ul>
+    </nav>
+    <p class="legal" data-astro-cid-nns7i3if>
+      Rekey isn't affiliated with Apple or Microsoft.
+    </p>
+  </div>
+</footer>
+							</div>
+</div>
+						
+				</main>
+			</div>
+</div>
+		</div>
+</div>
+	</body>
+</html>
