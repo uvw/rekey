@@ -106,13 +106,21 @@ jobs:
           $draft = @(if ($env:SUBMIT -ne "true") { "--noCommit" })
           msstore publish $msix[0].FullName --appId $env:STORE_PRODUCT_ID --replacePackages @draft
           exit $LASTEXITCODE
+      # The log is public, and the draft holds a link that can replace its upload,
+      # so this prints only the fields it names.
       - name: Show the draft, then delete it
         if: inputs.submit != true
         shell: pwsh
         env:
           MSSTORE_CLIENT_ASSERTION_FILE: ${{ runner.temp }}\github-token
         run: |
-          msstore submission get $env:STORE_PRODUCT_ID
+          $json = msstore submission get $env:STORE_PRODUCT_ID
           $shown = $LASTEXITCODE
+          if ($shown -eq 0) {
+            $draft = $json | Out-String | ConvertFrom-Json
+            "Status: $($draft.Status), publishes: $($draft.TargetPublishMode)"
+            $draft.ApplicationPackages | ForEach-Object { "Package: $($_.FileName), $($_.FileStatus)" }
+            $draft.StatusDetails.Errors | ForEach-Object { "Error: $($_.Code), $($_.Details)" }
+          }
           msstore submission delete $env:STORE_PRODUCT_ID --no-confirm
           if ($LASTEXITCODE -ne 0 -or $shown -ne 0) { exit 1 }
