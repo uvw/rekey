@@ -82,13 +82,39 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP "msstore"
           Expand-Archive $zip $dir
           $dir | Out-File -Append $env:GITHUB_PATH
-      # msstore reads GitHub's token from a file, never from the command line. The
-      # token lasts minutes, so each call that signs in gets a new one.
-      # The log is public, and a draft's JSON holds a link that can replace its
-      # upload, so this prints only the fields it names. Never add --verbose,
-      # which prints that link too.
-      - name: Send the package
+      # Both steps below load these. msstore reads GitHub's token from a file,
+      # never from the command line. The token lasts minutes, so each call that
+      # signs in gets a new one.
+      - name: Write the Partner Center helpers
         shell: pwsh
+        run: |
+          Set-Content "$env:RUNNER_TEMP/store.ps1" @'
+          $app = $env:STORE_PRODUCT_ID
+          function Stop-Job([string]$why) { Write-Host "::error::$why"; exit 1 }
+          function Update-Token {
+            $url = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
+            $token = (Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
+            Write-Host "::add-mask::$token"
+            Set-Content $env:MSSTORE_CLIENT_ASSERTION_FILE $token -NoNewline
+          }
+          # The ID of the submission that's open in Partner Center, if any. An
+          # answer without the app and its published submission is an error, not
+          # "none open".
+          function Get-OpenSubmission {
+            Update-Token
+            $json = msstore apps get $app
+            if ($LASTEXITCODE -ne 0) { Stop-Job "Couldn't read the app from Partner Center" }
+            $found = $json | Out-String | ConvertFrom-Json
+            if ($found.Id -ne $app -or -not $found.LastPublishedApplicationSubmission.Id) {
+              Stop-Job "Partner Center's answer doesn't name $app and its published submission"
+            }
+            $found.PendingApplicationSubmission.Id
+          }
+          '@
+      - name: Send the package
+        id: send
+        shell: pwsh
+        timeout-minutes: 20
         env:
           TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
           SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
@@ -96,23 +122,9 @@ jobs:
           SUBMIT: ${{ inputs.submit == true }}
           MSSTORE_CLIENT_ASSERTION_FILE: ${{ runner.temp }}\github-token
         run: |
-          $app = $env:STORE_PRODUCT_ID
-          $submit = $env:SUBMIT -eq "true"
-          function Update-Token {
-            $url = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
-            $token = (Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
-            Write-Host "::add-mask::$token"
-            Set-Content $env:MSSTORE_CLIENT_ASSERTION_FILE $token -NoNewline
-          }
-          function Get-OpenSubmission {
-            Update-Token
-            $json = msstore apps get $app
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't read the app from Partner Center"; exit 1 }
-            ($json | Out-String | ConvertFrom-Json).PendingApplicationSubmission.Id
-          }
-
+          . "$env:RUNNER_TEMP/store.ps1"
           $msix = @(Get-ChildItem msix/Rekey_*_x64.msix)
-          if ($msix.Count -ne 1) { Write-Host "::error::Found $($msix.Count) packages, not one"; exit 1 }
+          if ($msix.Count -ne 1) { Stop-Job "Found $($msix.Count) packages, not one" }
           Update-Token
           msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientAssertion
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -121,33 +133,46 @@ jobs:
           # draft someone started in Partner Center.
           $open = Get-OpenSubmission
           if ($open) {
-            Write-Host "::error::Submission $open is already open in Partner Center. Finish or delete it there, then rerun this job."
-            exit 1
+            Stop-Job "Submission $open is already open in Partner Center. Finish or delete it there, then rerun this job."
           }
 
           Update-Token
+          "started=true" | Out-File -Append $env:GITHUB_OUTPUT
           # @() keeps one option an array. As a string, @draft would pass its letters.
-          $draft = @(if (-not $submit) { "--noCommit" })
+          $draft = @(if ($env:SUBMIT -ne "true") { "--noCommit" })
           msstore publish $msix[0].FullName --appId $app --replacePackages @draft
-          $code = $LASTEXITCODE
-
-          # The open submission is now this run's. Unless it was submitted, delete
-          # it, or it would stop the next run.
-          if (Get-OpenSubmission) {
-            Update-Token
-            $json = msstore submission get $app
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't read the submission"; exit 1 }
-            $sent = $json | Out-String | ConvertFrom-Json
-            Write-Host "Status: $($sent.Status), publishes: $($sent.TargetPublishMode)"
-            $sent.ApplicationPackages | ForEach-Object { Write-Host "Package: $($_.FileName), $($_.FileStatus)" }
-            $sent.StatusDetails.Errors | ForEach-Object { Write-Host "Error: $($_.Code), $($_.Details)" }
-            if ($sent.Status -eq "PendingCommit" -and (-not $submit -or $code -ne 0)) {
-              Update-Token
-              msstore submission delete $app --no-confirm
-              if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't delete the draft. Delete it in Partner Center."; exit 1 }
+          exit $LASTEXITCODE
+      # Runs after a failed, timed-out, or cancelled upload too, since a draft
+      # left behind would stop the next run. The log is public, and a draft's
+      # JSON holds a link that can replace its upload, so this prints only the
+      # fields it names. msstore publish --verbose prints that link too.
+      - name: Show the submission, and delete an unsent draft
+        if: always() && steps.send.outputs.started == 'true'
+        shell: pwsh
+        env:
+          SENT: ${{ steps.send.outcome == 'success' }}
+          SUBMITTED: ${{ inputs.submit == true && steps.send.outcome == 'success' }}
+          MSSTORE_CLIENT_ASSERTION_FILE: ${{ runner.temp }}\github-token
+        run: |
+          . "$env:RUNNER_TEMP/store.ps1"
+          if (-not (Get-OpenSubmission)) {
+            if ($env:SENT -eq "true" -and $env:SUBMITTED -ne "true") {
+              Stop-Job "msstore reported success, but Partner Center has no draft"
             }
-          } elseif (-not $submit -and $code -eq 0) {
-            Write-Host "::error::msstore reported success, but Partner Center has no draft"
-            exit 1
+            "No submission is open"
+            exit 0
           }
-          exit $code
+          Update-Token
+          $json = msstore submission get $app
+          if ($LASTEXITCODE -ne 0) { Stop-Job "Couldn't read the submission" }
+          $open = $json | Out-String | ConvertFrom-Json
+          "Status: $($open.Status), publishes: $($open.TargetPublishMode)"
+          $open.ApplicationPackages | ForEach-Object { "Package: $($_.FileName), $($_.FileStatus)" }
+          $open.StatusDetails.Errors | ForEach-Object { "Error: $($_.Code), $($_.Details)" }
+          # PendingCommit means nobody submitted it. msstore treats a submission
+          # without an upload link as made in Partner Center, so that one stays.
+          if ($env:SUBMITTED -eq "true" -or $open.Status -ne "PendingCommit") { exit 0 }
+          if (-not $open.FileUploadUrl) { Stop-Job "This draft was made in Partner Center, so it stays" }
+          Update-Token
+          msstore submission delete $app --no-confirm
+          if ($LASTEXITCODE -ne 0) { Stop-Job "Couldn't delete the draft. Delete it in Partner Center." }

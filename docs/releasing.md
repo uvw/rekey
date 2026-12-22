@@ -669,7 +669,9 @@ Any workflow on `main` that names the environment can read them, so changes to
 
    The job never touches a submission that's already open in Partner Center. It
    stops and names it, so finish or delete that one, then
-   [rerun the job](#running-it-again).
+   [rerun the job](#running-it-again). Don't start an update in Partner Center
+   while the job runs: `msstore` deletes one that opens between the job's check
+   and its own.
 
 ### Testing the Store package
 
