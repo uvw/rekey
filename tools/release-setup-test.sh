@@ -84,7 +84,7 @@ status=0
 PATH="$dir/bin:$PATH" REKEY_TEST_INPUT="$dir/input" REKEY_TEST_LOG="$dir/gh.log" \
   REKEY_UPDATE_KEY_FILE="$rust_key" MINISIGN="${MINISIGN:-$dir/no-minisign}" \
   bash -x "$dir/repo/tools/release-setup.sh" RELEASE_PLEASE_TOKEN REKEY_UPDATE_SIGNING_KEY \
-  WINGET_TOKEN PARTNER_CENTER_CLIENT_SECRET COPILOT_TOKEN >"$dir/out" 2>"$dir/trace" || status=$?
+  WINGET_TOKEN PARTNER_CENTER_CLIENT_ID COPILOT_TOKEN >"$dir/out" 2>"$dir/trace" || status=$?
 if ((status)); then
   echo "release-setup.sh failed with exit code $status:" >&2
   grep -v "$token" "$dir/out" "$dir/trace" | tail -n 20 >&2
@@ -99,7 +99,7 @@ for secret in "$token" "$secret_hex" "${secret_hex:24:16}" "$(key_line "$rust_ke
   fi
 done
 for want in "RELEASE_PLEASE_TOKEN=$token" "WINGET_TOKEN=$token" \
-  "PARTNER_CENTER_CLIENT_SECRET=$token" "COPILOT_TOKEN=$token" "$saved_line"; do
+  "PARTNER_CENTER_CLIENT_ID=$token" "COPILOT_TOKEN=$token" "$saved_line"; do
   grep -qF -- "$want" "$dir/gh.log" || {
     echo "FAIL: gh didn't receive ${want%%=*}" >&2
     failed=1
