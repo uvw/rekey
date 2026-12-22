@@ -22,8 +22,12 @@ Rekey runs on 64-bit Windows 11. Get the latest version from the
    the notification area; select it to open settings again.
 
 The GitHub downloads aren't code-signed yet, so Windows SmartScreen warns on
-first launch. Select **More info**, then **Run anyway**. A Microsoft Store
-edition is coming.
+first launch. Select **More info**, then **Run anyway**.
+
+Rekey is also in the [Microsoft Store][store], as Rekey for Mac Keyboards.
+Microsoft signs that edition, so it installs without the warning, and the Store
+keeps it up to date. Run one copy only: uninstall a GitHub copy before you
+install that one.
 
 The release also has an MSI package, `Rekey_<version>_x64.msi`, and a portable
 ZIP, `Rekey_<version>_x64_portable.zip`, that runs from any folder.
@@ -84,6 +88,7 @@ the licenses of the code from other projects that ships with it. The [privacy
 policy][privacy] says what Rekey stores and sends: no keys, and nothing about
 you.
 
+[store]: https://apps.microsoft.com/detail/9P8N5HWP4BBX
 [install]: https://github.com/uvw/rekey/blob/main/docs/install.md
 [troubleshooting]:
   https://github.com/uvw/rekey/blob/main/docs/troubleshooting.md
