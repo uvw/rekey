@@ -667,6 +667,10 @@ Any workflow on `main` that names the environment can read them, so changes to
       bash tools/release-setup.sh STORE_PRODUCT_ID=9P8N5HWP4BBX
       ```
 
+   The job never touches a submission that's already open in Partner Center. It
+   stops and names it, so finish or delete that one, then
+   [rerun the job](#running-it-again).
+
 ### Testing the Store package
 
 `installer/test-elevated.ps1` sideloads a test build as "Rekey Install Test" and

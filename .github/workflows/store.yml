@@ -82,10 +82,12 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP "msstore"
           Expand-Archive $zip $dir
           $dir | Out-File -Append $env:GITHUB_PATH
-      # GitHub's token lasts minutes, so one step fetches it and signs in with
-      # it. msstore reads it from the file, never from the command line.
+      # msstore reads GitHub's token from a file, never from the command line. The
+      # token lasts minutes, so each call that signs in gets a new one.
+      # The log is public, and a draft's JSON holds a link that can replace its
+      # upload, so this prints only the fields it names. Never add --verbose,
+      # which prints that link too.
       - name: Send the package
-        id: send
         shell: pwsh
         env:
           TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
@@ -94,33 +96,58 @@ jobs:
           SUBMIT: ${{ inputs.submit == true }}
           MSSTORE_CLIENT_ASSERTION_FILE: ${{ runner.temp }}\github-token
         run: |
-          $url = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
-          $token = (Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
-          Write-Output "::add-mask::$token"
-          Set-Content $env:MSSTORE_CLIENT_ASSERTION_FILE $token -NoNewline
+          $app = $env:STORE_PRODUCT_ID
+          $submit = $env:SUBMIT -eq "true"
+          function Update-Token {
+            $url = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
+            $token = (Invoke-RestMethod $url -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
+            Write-Host "::add-mask::$token"
+            Set-Content $env:MSSTORE_CLIENT_ASSERTION_FILE $token -NoNewline
+          }
+          function Get-OpenSubmission {
+            Update-Token
+            $json = msstore apps get $app
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't read the app from Partner Center"; exit 1 }
+            ($json | Out-String | ConvertFrom-Json).PendingApplicationSubmission.Id
+          }
+
+          $msix = @(Get-ChildItem msix/Rekey_*_x64.msix)
+          if ($msix.Count -ne 1) { Write-Host "::error::Found $($msix.Count) packages, not one"; exit 1 }
+          Update-Token
           msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientAssertion
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $msix = @(Get-ChildItem msix/Rekey_*_x64.msix)
-          if ($msix.Count -ne 1) { Write-Error "Found $($msix.Count) packages, not one"; exit 1 }
-          # @() keeps one option an array. As a string, @draft would pass its letters.
-          $draft = @(if ($env:SUBMIT -ne "true") { "--noCommit" })
-          msstore publish $msix[0].FullName --appId $env:STORE_PRODUCT_ID --replacePackages @draft
-          exit $LASTEXITCODE
-      # The log is public, and the draft holds a link that can replace its upload,
-      # so this prints only the fields it names.
-      - name: Show the draft, then delete it
-        if: inputs.submit != true
-        shell: pwsh
-        env:
-          MSSTORE_CLIENT_ASSERTION_FILE: ${{ runner.temp }}\github-token
-        run: |
-          $json = msstore submission get $env:STORE_PRODUCT_ID
-          $shown = $LASTEXITCODE
-          if ($shown -eq 0) {
-            $draft = $json | Out-String | ConvertFrom-Json
-            "Status: $($draft.Status), publishes: $($draft.TargetPublishMode)"
-            $draft.ApplicationPackages | ForEach-Object { "Package: $($_.FileName), $($_.FileStatus)" }
-            $draft.StatusDetails.Errors | ForEach-Object { "Error: $($_.Code), $($_.Details)" }
+
+          # msstore publish deletes an open submission without asking, such as a
+          # draft someone started in Partner Center.
+          $open = Get-OpenSubmission
+          if ($open) {
+            Write-Host "::error::Submission $open is already open in Partner Center. Finish or delete it there, then rerun this job."
+            exit 1
           }
-          msstore submission delete $env:STORE_PRODUCT_ID --no-confirm
-          if ($LASTEXITCODE -ne 0 -or $shown -ne 0) { exit 1 }
+
+          Update-Token
+          # @() keeps one option an array. As a string, @draft would pass its letters.
+          $draft = @(if (-not $submit) { "--noCommit" })
+          msstore publish $msix[0].FullName --appId $app --replacePackages @draft
+          $code = $LASTEXITCODE
+
+          # The open submission is now this run's. Unless it was submitted, delete
+          # it, or it would stop the next run.
+          if (Get-OpenSubmission) {
+            Update-Token
+            $json = msstore submission get $app
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't read the submission"; exit 1 }
+            $sent = $json | Out-String | ConvertFrom-Json
+            Write-Host "Status: $($sent.Status), publishes: $($sent.TargetPublishMode)"
+            $sent.ApplicationPackages | ForEach-Object { Write-Host "Package: $($_.FileName), $($_.FileStatus)" }
+            $sent.StatusDetails.Errors | ForEach-Object { Write-Host "Error: $($_.Code), $($_.Details)" }
+            if ($sent.Status -eq "PendingCommit" -and (-not $submit -or $code -ne 0)) {
+              Update-Token
+              msstore submission delete $app --no-confirm
+              if ($LASTEXITCODE -ne 0) { Write-Host "::error::Couldn't delete the draft. Delete it in Partner Center."; exit 1 }
+            }
+          } elseif (-not $submit -and $code -eq 0) {
+            Write-Host "::error::msstore reported success, but Partner Center has no draft"
+            exit 1
+          }
+          exit $code
