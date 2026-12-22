@@ -622,16 +622,50 @@ Any workflow on `main` that names the environment can read them, so changes to
    pwsh installer/build.ps1 -Msix
    ```
 
-5. For the workflow, add a Microsoft Entra application with the Manager role,
-   under `Account settings, User management, Microsoft Entra applications`. Add
-   its values as the `release` environment's secrets `PARTNER_CENTER_TENANT_ID`,
-   `PARTNER_CENTER_SELLER_ID`, `PARTNER_CENTER_CLIENT_ID`, and
-   `PARTNER_CENTER_CLIENT_SECRET`, then turn the Store job on:
+5. For the workflow, give GitHub its own login. It stores no password: Microsoft
+   trusts the token GitHub gives the release workflow.
 
-   ```sh
-   bash tools/release-setup.sh PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID \
-     PARTNER_CENTER_CLIENT_ID PARTNER_CENTER_CLIENT_SECRET STORE_PRODUCT_ID=9P8N5HWP4BBX
-   ```
+   1. Under `Account settings, Tenants`, select **Create Microsoft Entra ID**.
+      Make a new directory, never one from work. One serves every app in the
+      account.
+   2. Sign in to `Account settings, User management` with the new directory's
+      admin account. Under **Microsoft Entra applications**, create one named
+      `github-store-publish`, with only the **Developer** role. Its reply URL is
+      never used, so give it a page you own.
+   3. In the [Entra admin center](https://entra.microsoft.com), open the
+      application's **Certificates & secrets**, then **Federated credentials**.
+      Add one with the scenario **Other issuer**, the issuer
+      `https://token.actions.githubusercontent.com`, and this subject, which is
+      the `release` environment of this repository:
+
+      ```text
+      repo:uvw@1078682/rekey@1503794108:environment:release
+      ```
+
+      `gh api repos/uvw/rekey/actions/oidc/customization/sub` prints the part
+      before `:environment`. The numbers are the IDs of the owner and the
+      repository, so nobody else can take over the name.
+
+   4. Add the three IDs the workflow signs in with. The seller ID is under
+      `Account settings, Legal info, Developer`:
+
+      ```sh
+      bash tools/release-setup.sh PARTNER_CENTER_TENANT_ID PARTNER_CENTER_SELLER_ID \
+        PARTNER_CENTER_CLIENT_ID
+      ```
+
+   5. Test it with the package of a release workflow run, such as a dry run. It
+      uploads a draft, prints it, and deletes it, and can't submit anything:
+
+      ```sh
+      gh workflow run store.yml --ref main -f run-id=<run>
+      ```
+
+   6. Turn the Store job on, so each release submits its package:
+
+      ```sh
+      bash tools/release-setup.sh STORE_PRODUCT_ID=9P8N5HWP4BBX
+      ```
 
 ### Testing the Store package
 

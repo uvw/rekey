@@ -227,7 +227,7 @@ jobs:
     secrets: inherit # zizmor: ignore[secrets-inherit]
     # A called job can only narrow these.
     permissions:
-      actions: read # the SignPath jobs read artifacts
+      actions: read # the SignPath and Microsoft Store jobs read artifacts
       attestations: write # Attest provenance stores the attestation
       contents: write # Publish uploads the files, and Website pushes gh-pages
-      id-token: write # Attest provenance signs the attestation
+      id-token: write # Attest provenance and Microsoft Store prove who they are
