@@ -9,6 +9,7 @@ import {
   ICON,
   REPO,
   SITE,
+  STORE,
   docPages,
   downloads,
   guidePages,
@@ -39,7 +40,7 @@ const softwareApplication = {
   license: "https://opensource.org/license/mit",
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  sameAs: REPO,
+  sameAs: [REPO, STORE],
 };
 
 const fromCmd = (mac: string) => {
@@ -251,13 +252,20 @@ const docs = [
             </ol>
             <p class="smartscreen">
               These downloads aren't code-signed yet, so Windows may show "Windows protected your
-              PC." Select <strong>More info</strong>, then <strong>Run anyway</strong>. A Microsoft
-              Store edition is coming.
+              PC." Select <strong>More info</strong>, then <strong>Run anyway</strong>. The Microsoft
+              Store edition installs without that warning.
             </p>
           </div>
           <div class="install-side">
             <h3>Other downloads</h3>
             <ul class="other-downloads">
+              <li>
+                <a href={STORE}>Microsoft Store</a>
+                <p>
+                  Listed as Rekey for Mac Keyboards. Microsoft signs it, and the Store keeps it up
+                  to date. Uninstall any other copy of Rekey first.
+                </p>
+              </li>
               <li>
                 <a href={downloads.msi}>MSI package</a>
                 <p>

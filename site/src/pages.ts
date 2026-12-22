@@ -6,6 +6,7 @@ export const SITE = "https://uvw.github.io";
 export const BASE = "/rekey/";
 export const REPO = "https://github.com/uvw/rekey";
 export const LATEST_RELEASE = `${REPO}/releases/latest`;
+export const STORE = "https://apps.microsoft.com/detail/9P8N5HWP4BBX";
 
 /** The app icon every page and the favicon show, from public/. */
 export const ICON_FILE = "assets/icon.svg";

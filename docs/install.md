@@ -3,10 +3,10 @@
 ## Summary
 
 Rekey comes as a setup program, an MSI package, and a portable ZIP from GitHub.
-All three install for your account only and need no admin rights. A Microsoft
-Store edition is coming. This page covers each one, switching over from
-PowerToys Keyboard Manager or an AutoHotkey script, starting Rekey with Windows,
-updating, and uninstalling.
+All three install for your account only and need no admin rights. The Microsoft
+Store has its own [edition](#microsoft-store-edition). This page covers each
+one, switching over from PowerToys Keyboard Manager or an AutoHotkey script,
+starting Rekey with Windows, updating, and uninstalling.
 
 Rekey needs 64-bit Windows 11, which ships the WebView2 runtime the settings
 window uses.
@@ -87,9 +87,9 @@ Rekey keeps its files in two folders. The
 
 ### Microsoft Store edition
 
-The Microsoft Store edition, listed as Rekey for Mac Keyboards, is coming. It's
-the same Rekey, signed by the Store, so SmartScreen doesn't warn. It differs
-from the GitHub downloads in three ways:
+The [Microsoft Store edition](https://apps.microsoft.com/detail/9P8N5HWP4BBX) is
+listed as Rekey for Mac Keyboards. It's the same Rekey, signed by the Store, so
+SmartScreen doesn't warn. It differs from the GitHub downloads in three ways:
 
 1. **Files.** If a GitHub copy left the folders above, the Store edition uses
    them and keeps your settings. Otherwise Windows keeps its files apart, under
