@@ -102,8 +102,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $msix = @(Get-ChildItem msix/Rekey_*_x64.msix)
           if ($msix.Count -ne 1) { Write-Error "Found $($msix.Count) packages, not one"; exit 1 }
-          $draft = if ($env:SUBMIT -eq "true") { @() } else { @("--noCommit") }
-          msstore publish $msix[0].FullName --appId $env:STORE_PRODUCT_ID @draft
+          # @() keeps one option an array. As a string, @draft would pass its letters.
+          $draft = @(if ($env:SUBMIT -ne "true") { "--noCommit" })
+          msstore publish $msix[0].FullName --appId $env:STORE_PRODUCT_ID --replacePackages @draft
           exit $LASTEXITCODE
       - name: Show the draft, then delete it
         if: inputs.submit != true
